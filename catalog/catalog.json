@@ -9,5 +9,16 @@
     "env": {
       "MAILSTUDIO_BASE_URL": "{public_url}/{slug}"
     }
+  },
+  {
+    "slug": "ledger",
+    "name": "LedgerStudio",
+    "description": "Simple, free bookkeeping: quotes and invoices, bills, bank reconciliation, GST or sales tax, and clean books for your accountant.",
+    "version": "0.9.17",
+    "image": "ghcr.io/studioappsorg/ledgerstudio@sha256:REPLACE-WITH-THE-DIGEST-FROM-THE-0.9.17-RELEASE",
+    "port": 8080,
+    "env": {
+      "LEDGERSTUDIO_BASE_URL": "{public_url}/{slug}"
+    }
   }
 ]

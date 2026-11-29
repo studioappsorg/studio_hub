@@ -127,6 +127,14 @@ database (its copy of the people, and API keys) in `data/_apps/mail/`. MailStudi
 and `X-Forwarded-For` only from `STUDIO_GATEWAY_IPS`, and answers the hub's signed calls at
 `/_studio/…`. On a server you don't do any of this: install it from Account > Apps (below).
 
+### LedgerStudio behind StudioHub
+
+LedgerStudio 0.9.17 and later (from studioappsorg/ledger_studio) runs behind the hub the same
+way, at `/ledger`, with roles Owner, Bookkeeper and Accountant (read only). A person's role applies
+to every set of books in the account. Each account's books go in `data/<account>/ledger/books/`,
+and LedgerStudio's own main database (the list of books, its copy of the people, API keys) in
+`data/_apps/ledger/`. On a server, install it from Account > Apps.
+
 ## Moving an app's own logins over
 
 When an app is turned on for an account, StudioHub asks it for any logins it kept itself and
@@ -311,6 +319,14 @@ pinned by digest from GHCR tests the download too):
 
 ```sh
 sudo install/mail-test.sh --hub-image studiohub:test --mail-image mailstudio:test --edge-script ../studio-edge/edge.sh
+```
+
+MailStudio and LedgerStudio installed side by side from the catalog, and each used through the
+hub's sign-in:
+
+```sh
+sudo install/apps-test.sh --hub-image studiohub:test --mail-image mailstudio:test \
+  --ledger-image ledgerstudio:test --edge-script ../studio-edge/edge.sh
 ```
 
 ## Project layout

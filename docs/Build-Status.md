@@ -46,6 +46,14 @@ as a patch (`mail_studio-0.9.1-studiohub.patch`) on top of its 0.9 accounts work
   `/data/<account>/` theirs before provisioning, and again after a restore or an import. Before,
   an app running as 10001 couldn't have made its folder in it.
 
+- **LedgerStudio 0.9.17 runs behind the hub too** (29 Nov 2026), at `/ledger`, and is in the
+  catalog beside MailStudio. Its roles are Owner, Bookkeeper and Accountant, and a person's role
+  applies to every set of books in the account. Its books are in `/data/<account>/ledger/books/`,
+  its main database in `/data/_apps/ledger/`. `install/apps-test.sh` installs both apps on one
+  server and uses each through the hub (16 checks, passing on real Docker with local images).
+  **`_apps/<app>/` isn't in the hub's backups yet**, and for LedgerStudio that folder lists the
+  books, so a restore without it would leave the books unlisted.
+
 ### How it was tested
 - `install/mail-test.sh`, 14 checks on real Docker. `bootstrap.sh` sets up the shared Caddy and
   the hub, the catalog offers MailStudio, and the runner installs it: started as user 10001 on
@@ -68,6 +76,9 @@ as a patch (`mail_studio-0.9.1-studiohub.patch`) on top of its 0.9 accounts work
 3. Put MailStudio's digest in `catalog/catalog.json` and upload it to
    `https://getstudioapps.com/catalog.json`. Publish `edge.sh` (see below).
 4. On the test server: `install/mail-test.sh --pull` with the real images.
+5. For LedgerStudio: tag **v0.9.17** in studioappsorg/ledger_studio, make the
+   `ghcr.io/studioappsorg/ledgerstudio` package public, put its digest in `catalog/catalog.json`,
+   then on the test server `install/apps-test.sh --pull` with the real images.
 
 ## Shared Caddy (25 Nov 2026)
 
