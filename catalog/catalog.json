@@ -3,8 +3,8 @@
     "slug": "mail",
     "name": "MailStudio",
     "description": "Email campaigns and newsletters: lists, a section editor, and sending through your provider.",
-    "version": "0.9.1",
-    "image": "ghcr.io/studioappsorg/mailstudio@sha256:REPLACE-WITH-THE-DIGEST-FROM-THE-0.9.1-RELEASE",
+    "version": "0.9.2",
+    "image": "ghcr.io/studioappsorg/mailstudio@sha256:55213538280cde93ef6b88094fc880e3de26544c52ec420b05e228defc71beb2",
     "port": 8080,
     "env": {
       "MAILSTUDIO_BASE_URL": "{public_url}/{slug}"
@@ -14,8 +14,8 @@
     "slug": "ledger",
     "name": "LedgerStudio",
     "description": "Simple, free bookkeeping: quotes and invoices, bills, bank reconciliation, GST or sales tax, and clean books for your accountant.",
-    "version": "0.9.17",
-    "image": "ghcr.io/studioappsorg/ledgerstudio@sha256:REPLACE-WITH-THE-DIGEST-FROM-THE-0.9.17-RELEASE",
+    "version": "0.9.18",
+    "image": "ghcr.io/studioappsorg/ledgerstudio@sha256:8f082b167f81a3fe99823c6bd867530729ceb135db112379de62598de8cd2b65",
     "port": 8080,
     "env": {
       "LEDGERSTUDIO_BASE_URL": "{public_url}/{slug}"
