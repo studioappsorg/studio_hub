@@ -94,6 +94,10 @@ def rotate(settings: Settings, *, now: datetime | None = None) -> SigningKey | N
         settings.keys_dir.mkdir(parents=True, exist_ok=True)
         key = Ed25519PrivateKey.generate()
         kid = new_id("key")
+        # The newest key is the one whose ID sorts last. Two IDs made in the same millisecond
+        # sort by their random part, so make sure the new one really comes after the old one.
+        while keys and kid <= keys[0].kid:
+            kid = new_id("key")
         pem = key.private_bytes(
             serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
         )
