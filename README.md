@@ -182,7 +182,7 @@ From the command line: `studiohub install-app|update-app|remove-app --slug … [
 
 | Variable | Meaning |
 | --- | --- |
-| `STUDIOHUB_REGISTRY` | Where images may come from, e.g. `registry.getstudioapps.com/` |
+| `STUDIOHUB_REGISTRY` | Where images may come from, e.g. `ghcr.io/studioappsorg/` |
 | `STUDIOHUB_IMAGE_VERIFY_COMMAND` | Run before using an image; `{image}` is filled in |
 | `STUDIOHUB_CATALOG` | JSON file: `[{slug, name, description, version, image, port, env}]`; `env` values may use `{public_url}` and `{slug}` |
 | `STUDIOHUB_CATALOG_URL` | Where the catalog is published; fetched into `STUDIOHUB_CATALOG` (see "The app catalog") |
@@ -236,7 +236,7 @@ Account exports and backups hold `<account>/`; `_apps/<app>/` isn't in them.
 On a fresh Ubuntu or Debian server:
 
 ```sh
-curl -fsSL https://get.getstudioapps.com/bootstrap.sh | sudo bash
+curl -fsSL https://getstudioapps.com/hub | sudo bash
 ```
 
 `install/bootstrap.sh` installs Docker, then the server's **shared Caddy**: the `studioapps`

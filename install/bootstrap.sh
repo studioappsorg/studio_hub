@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # StudioHub bootstrap: turns a fresh Ubuntu or Debian server into a Studio Apps server.
 #
-#   curl -fsSL https://get.getstudioapps.com/bootstrap.sh | sudo bash
+#   curl -fsSL https://getstudioapps.com/hub | sudo bash
 #
 # It installs Docker, the server's shared Caddy (the `studioapps` command, from studio-edge)
 # and StudioHub, and prints the one-time setup code. Everything else (your address, your

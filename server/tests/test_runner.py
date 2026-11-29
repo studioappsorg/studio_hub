@@ -18,7 +18,7 @@ from studiohub.db import connect, transaction
 from studiohub.docker import FakeDocker
 from tests.conftest import OWNER, CaptureMailer, accept_invite
 
-REG = "registry.getstudioapps.com/"
+REG = "ghcr.io/studioappsorg/"
 V1 = f"{REG}echo@sha256:{'1' * 64}"
 V2 = f"{REG}echo@sha256:{'2' * 64}"
 BROKEN = f"{REG}echo@sha256:{'b' * 64}"

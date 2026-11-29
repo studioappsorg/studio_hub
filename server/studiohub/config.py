@@ -60,7 +60,7 @@ class Settings:
     """How long a deleted account can still be brought back (STUDIOHUB_DELETE_GRACE_DAYS)."""
 
     registry: str = ""
-    """Where app images may come from, e.g. "registry.getstudioapps.com/" (STUDIOHUB_REGISTRY).
+    """Where app images may come from, e.g. "ghcr.io/studioappsorg/" (STUDIOHUB_REGISTRY).
     Empty: the runner refuses every image."""
 
     image_verify_command: str = ""

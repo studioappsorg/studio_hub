@@ -7,5 +7,5 @@ packages:
   - curl
   - ca-certificates
 runcmd:
-  - [bash, -c, "curl -fsSL https://get.getstudioapps.com/bootstrap.sh | bash 2>&1 | tee /var/log/studiohub-bootstrap.log"]
+  - [bash, -c, "curl -fsSL https://getstudioapps.com/hub | bash 2>&1 | tee /var/log/studiohub-bootstrap.log"]
 final_message: "Studio Apps: open http://$PUBLIC_IPV4/ and enter the setup code from /opt/studioapps/studiohub/setup-code"

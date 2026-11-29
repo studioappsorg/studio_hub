@@ -26,7 +26,7 @@ from studiohub.edge import Edge
 from tests.test_gateway_live import CADDY, OWNER, ROOT, _free_port, _wait
 
 pytestmark = pytest.mark.skipif(not CADDY, reason="caddy not installed")
-REG = "registry.getstudioapps.com/"
+REG = "ghcr.io/studioappsorg/"
 VERSIONS = {
     f"{REG}echo@sha256:{c * 64}": (v, c == "b") for c, v in (("1", "1.0.0"), ("2", "2.0.0"), ("b", "3.0.0"))
 }
