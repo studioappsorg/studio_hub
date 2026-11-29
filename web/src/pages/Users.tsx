@@ -1,0 +1,181 @@
+import { useState } from 'preact/hooks';
+import { api, type App, type ManagedUser, type RecoveryRequest } from '../api';
+import { Link } from '../router';
+import { useSession } from '../session';
+import { AccountTabs } from './AccountTabs';
+import { Button, CopyText, describe, formatDate, Loading, Notice, PageHeader, useLoad } from '../ui';
+
+export const ROLE_NAMES = { owner: 'Owner', admin: 'Admin', member: 'Member' } as const;
+
+export function StatusBadge({ status }: { status: ManagedUser['status'] }) {
+  if (status === 'active') return null;
+  return <span class={`badge badge--${status}`}>{status === 'invited' ? 'Invited' : 'Suspended'}</span>;
+}
+
+/** Everyone in the account, the apps each can open, and anyone waiting for help getting back in. */
+export function Users() {
+  const [data, reload] = useLoad(() =>
+    Promise.all([
+      api<{ data: ManagedUser[] }>('/users'),
+      api<{ data: App[] }>('/apps'),
+      api<{ data: RecoveryRequest[] }>('/recovery-requests'),
+    ]),
+  );
+
+  return (
+    <>
+      <AccountTabs />
+      <PageHeader
+        title="People"
+        intro="Everyone who can sign in here, and the apps each person can open."
+        actions={
+          <Link href="/account/users/new" class="btn btn--primary">
+            Invite someone
+          </Link>
+        }
+      />
+      <Loading result={data}>
+        {() => {
+          if (data.state !== 'ready') return null;
+          const [users, apps, recovery] = data.data;
+          const appNames = Object.fromEntries(apps.data.map((a) => [a.slug, a]));
+          return (
+            <>
+              <SupportAccess />
+              {recovery.data.map((r) => (
+                <RecoveryNotice key={r.id} request={r} onDone={reload} />
+              ))}
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Person</th>
+                    <th>Account role</th>
+                    <th>Apps</th>
+                    <th>Last signed in</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {users.data.map((u) => (
+                    <tr key={u.id}>
+                      <td>
+                        <Link href={`/account/users/${u.id}`} class="row-link">
+                          <strong>{u.name || u.email}</strong>
+                        </Link>
+                        <StatusBadge status={u.status} />
+                        {u.name && <div class="muted small">{u.email}</div>}
+                        {u.moved_from.length > 0 && (
+                          <div class="small">
+                            Moved from {u.moved_from.join(' and ')}: still to choose a password
+                          </div>
+                        )}
+                      </td>
+                      <td>{ROLE_NAMES[u.role]}</td>
+                      <td>
+                        {Object.keys(u.grants).length ? (
+                          Object.entries(u.grants).map(([slug, role]) => {
+                            const app = appNames[slug];
+                            const roleName = app?.roles.find((r) => r.id === role)?.name ?? role;
+                            return (
+                              <div key={slug} class="small">
+                                {app?.name ?? slug} <span class="muted">· {roleName}</span>
+                              </div>
+                            );
+                          })
+                        ) : (
+                          <span class="muted small">None</span>
+                        )}
+                      </td>
+                      <td class="muted small">{formatDate(u.last_login_at)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          );
+        }}
+      </Loading>
+    </>
+  );
+}
+
+function RecoveryNotice({ request, onDone }: { request: RecoveryRequest; onDone: () => void }) {
+  const { session } = useSession();
+  const [link, setLink] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const act = (what: 'approve' | 'decline') => {
+    setBusy(true);
+    setError(null);
+    api<{ link: string } | undefined>(`/recovery-requests/${request.id}/${what}`, 'POST')
+      .then((r) => (r ? setLink(r.link) : onDone()))
+      .catch((e: unknown) => setError(describe(e)))
+      .finally(() => setBusy(false));
+  };
+  const who = request.name || request.email;
+  return (
+    <Notice tone={link ? 'success' : 'info'}>
+      {link ? (
+        <div class="stack">
+          <p>
+            Give {who} this link in person or by phone, not by email. It works once, within 24 hours, and lets
+            them choose a new password.
+          </p>
+          <CopyText text={link} />
+          <div>
+            <Button onClick={onDone}>Done</Button>
+          </div>
+        </div>
+      ) : (
+        <div class="notice__row">
+          <span>
+            <strong>{who}</strong> can't get into their email and asked for help signing in ({formatDate(request.requested_at)}).
+            {request.user_id === session.user.id && ' Someone else needs to approve this.'}
+          </span>
+          <span class="row-actions">
+            <Button variant="primary" busy={busy} onClick={() => act('approve')}>
+              Make a reset link
+            </Button>
+            <Button busy={busy} onClick={() => act('decline')}>
+              Decline
+            </Button>
+          </span>
+        </div>
+      )}
+      {error && <p class="field__error small">{error}</p>}
+    </Notice>
+  );
+}
+
+/** For owners on hosted Studio Apps: let support in as an admin, and take that away again. */
+function SupportAccess() {
+  const { session } = useSession();
+  const [state, reload] = useLoad(() =>
+    session.user.role === 'owner'
+      ? api<{ email: string; enabled: boolean; status: string | null }>('/support').catch(() => null)
+      : Promise.resolve(null),
+  );
+  const [busy, setBusy] = useState(false);
+  if (state.state !== 'ready' || !state.data) return null;
+  const s = state.data;
+  const toggle = () => {
+    setBusy(true);
+    void api('/support', s.enabled ? 'DELETE' : 'POST').finally(() => {
+      setBusy(false);
+      reload();
+    });
+  };
+  return (
+    <Notice tone="info">
+      <div class="notice__row">
+        <span>
+          {s.enabled
+            ? `Studio Apps support (${s.email}) can help as an admin${s.status === 'invited' ? ' once they accept' : ''}.`
+            : 'Need a hand? Let Studio Apps support in as an admin. You can take that away again at any time.'}
+        </span>
+        <Button busy={busy} onClick={toggle}>
+          {s.enabled ? 'Remove support access' : 'Let support in'}
+        </Button>
+      </div>
+    </Notice>
+  );
+}

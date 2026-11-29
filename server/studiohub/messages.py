@@ -1,0 +1,99 @@
+"""The words of the hub's emails. Plain text: they're short, and every client shows them."""
+
+from __future__ import annotations
+
+from .mailer import Email
+
+
+def invite(*, to: str, name: str, inviter: str, account: str, link: str) -> Email:
+    greeting = f"Hi {name}," if name else "Hi,"
+    return Email(
+        to=to,
+        subject=f"{inviter} invited you to {account}",
+        text=f"""{greeting}
+
+{inviter} has invited you to use Studio Apps at {account}.
+
+Choose a password to get started:
+
+{link}
+
+This link works once and lasts 7 days. If you weren't expecting it, you can ignore this email.
+""",
+    )
+
+
+def reset(*, to: str, name: str, account: str, link: str) -> Email:
+    greeting = f"Hi {name}," if name else "Hi,"
+    return Email(
+        to=to,
+        subject=f"Reset your password for {account}",
+        text=f"""{greeting}
+
+Someone asked to reset your Studio Apps password at {account}. If it was you, choose a new one here:
+
+{link}
+
+This link works once and lasts 2 hours. If you didn't ask, ignore this email: your password stays the same.
+""",
+    )
+
+
+def welcome(*, to: str, name: str, account: str, address: str, link: str) -> Email:
+    greeting = f"Hi {name}," if name else "Hi,"
+    return Email(
+        to=to,
+        subject=f"Finish setting up {account} on Studio Apps",
+        text=f"""{greeting}
+
+Your Studio Apps account for {account} is ready at:
+
+{address}
+
+Choose a password to finish setting it up (this also confirms your email address):
+
+{link}
+
+This link works once and lasts 7 days. If you didn't sign up, ignore this email and nothing more happens.
+""",
+    )
+
+
+def moved(*, to: str, name: str, app: str, account: str, link: str) -> Email:
+    greeting = f"Hi {name}," if name else "Hi,"
+    return Email(
+        to=to,
+        subject=f"{app} now signs in with Studio Apps",
+        text=f"""{greeting}
+
+{app} at {account} now uses Studio Apps for signing in: one email and password for every
+Studio app your team uses. Your work in {app} is all still there.
+
+Choose your Studio Apps password here:
+
+{link}
+
+This link works once and lasts 7 days. Your old {app} password stops working once you've chosen
+the new one.
+""",
+    )
+
+
+def imported(*, to: str, name: str, app: str, account: str, people: list[str], address: str) -> Email:
+    greeting = f"Hi {name}," if name else "Hi,"
+    listing = "\n".join(f"  - {p}" for p in people)
+    return Email(
+        to=to,
+        subject=f"{len(people)} {app} login{'s' if len(people) != 1 else ''} moved to Studio Apps",
+        text=f"""{greeting}
+
+These people had their own {app} logins at {account}. They now sign in with Studio Apps:
+
+{listing}
+
+Each has been emailed a link to choose a Studio Apps password. Until they do, they can't sign in.
+You can see who's still to do it, and send their link again, under Account > People:
+
+{address}/account
+""",
+    )

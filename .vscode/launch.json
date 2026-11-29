@@ -1,0 +1,42 @@
+{
+  // Press F5 on a fresh checkout and everything happens in order:
+  //   1. .venv is created and the server installed into it (only when needed)
+  //   2. the web app's packages are installed (only when needed)
+  //   3. the server starts on port 8090 under the debugger (`serve --dev`), which
+  //      builds the web app, rebuilds it whenever you save, and
+  //   4. opens your browser at http://localhost:8090
+  // Needs Python 3.12+ and Node.js 22+ installed.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "StudioHub",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "studiohub.cli",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "windows": { "python": "${workspaceFolder}/.venv/Scripts/python.exe" },
+      "args": ["serve", "--port", "8090", "--dev"],
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "STUDIOHUB_DATA_DIR": "${workspaceFolder}/data",
+        "STUDIOHUB_BASE_URL": "http://localhost:8090"
+      },
+      "preLaunchTask": "setup: everything",
+      "justMyCode": true,
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Tests: this file",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "windows": { "python": "${workspaceFolder}/.venv/Scripts/python.exe" },
+      "preLaunchTask": "setup: everything",
+      "args": ["-q", "${file}"],
+      "cwd": "${workspaceFolder}/server",
+      "justMyCode": false,
+      "console": "integratedTerminal"
+    }
+  ]
+}

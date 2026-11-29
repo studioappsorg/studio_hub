@@ -1,0 +1,187 @@
+"""The little of Docker's Engine API the runner needs, over its Unix socket.
+
+Kept behind the `Docker` protocol so the runner can be tested without Docker, and so
+another container runtime could stand in later.
+"""
+
+from __future__ import annotations
+
+import http.client
+import json
+import socket
+import urllib.parse
+from dataclasses import dataclass, field
+from typing import Any, Protocol
+
+
+@dataclass
+class Container:
+    name: str
+    image: str
+    env: dict[str, str]
+    binds: list[str]
+    network: str
+    running: bool = False
+    aliases: list[str] = field(default_factory=list)
+
+
+class Docker(Protocol):
+    def pull(self, image: str) -> None: ...
+    def create(
+        self, name: str, image: str, env: dict[str, str], binds: list[str], network: str,
+        aliases: list[str] | None = None,
+    ) -> None: ...  # fmt: skip
+    def start(self, name: str) -> None: ...
+    def stop(self, name: str) -> None: ...
+    def remove(self, name: str) -> None: ...
+    def exists(self, name: str) -> bool: ...
+    def exec(self, name: str, command: list[str]) -> tuple[int, str]: ...
+
+
+class _UnixConnection(http.client.HTTPConnection):
+    def __init__(self, path: str) -> None:
+        super().__init__("localhost", timeout=300)
+        self.socket_path = path
+
+    def connect(self) -> None:
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.settimeout(300)
+        self.sock.connect(self.socket_path)
+
+
+class DockerError(RuntimeError):
+    pass
+
+
+class EngineDocker:
+    """Talks to dockerd through /var/run/docker.sock (mounted into the hub's container)."""
+
+    API = "/v1.43"
+
+    def __init__(self, socket_path: str) -> None:
+        self.socket_path = socket_path
+
+    def _raw(self, method: str, path: str, body: Any = None, ok: tuple[int, ...] = (200, 201, 204)) -> bytes:
+        conn = _UnixConnection(self.socket_path)
+        try:
+            payload = json.dumps(body).encode() if body is not None else None
+            headers = {"Content-Type": "application/json"} if payload is not None else {}
+            conn.request(method, self.API + path, body=payload, headers=headers)
+            response = conn.getresponse()
+            data = response.read()
+            if response.status not in ok:
+                raise DockerError(f"{method} {path}: {response.status} {data[:300].decode(errors='replace')}")
+            return data
+        finally:
+            conn.close()
+
+    def _request(
+        self, method: str, path: str, body: Any = None, ok: tuple[int, ...] = (200, 201, 204)
+    ) -> Any:
+        data = self._raw(method, path, body, ok)
+        return json.loads(data) if data.strip().startswith((b"{", b"[")) else None
+
+    def pull(self, image: str) -> None:
+        name, _, digest = image.partition("@")
+        query = urllib.parse.urlencode({"fromImage": name, "tag": digest} if digest else {"fromImage": image})
+        self._request("POST", f"/images/create?{query}")
+
+    def create(
+        self, name: str, image: str, env: dict[str, str], binds: list[str], network: str,
+        aliases: list[str] | None = None,
+    ) -> None:  # fmt: skip
+        body: dict[str, Any] = {
+            "Image": image,
+            "Env": [f"{k}={v}" for k, v in env.items()],
+            "HostConfig": {
+                "Binds": binds,
+                "NetworkMode": network,
+                "RestartPolicy": {"Name": "unless-stopped"},
+                "SecurityOpt": ["no-new-privileges:true"],
+            },
+        }
+        if aliases:
+            body["NetworkingConfig"] = {"EndpointsConfig": {network: {"Aliases": aliases}}}
+        self._request("POST", f"/containers/create?name={urllib.parse.quote(name)}", body)
+
+    def start(self, name: str) -> None:
+        self._request("POST", f"/containers/{urllib.parse.quote(name)}/start", ok=(204, 304))
+
+    def stop(self, name: str) -> None:
+        self._request("POST", f"/containers/{urllib.parse.quote(name)}/stop?t=20", ok=(204, 304, 404))
+
+    def remove(self, name: str) -> None:
+        self._request("DELETE", f"/containers/{urllib.parse.quote(name)}?force=true", ok=(204, 404))
+
+    def exists(self, name: str) -> bool:
+        try:
+            self._request("GET", f"/containers/{urllib.parse.quote(name)}/json")
+            return True
+        except DockerError:
+            return False
+
+    def exec(self, name: str, command: list[str]) -> tuple[int, str]:
+        """Runs `command` in a running container, like `docker exec`: (exit code, its output)."""
+        created = self._request(
+            "POST",
+            f"/containers/{urllib.parse.quote(name)}/exec",
+            {"Cmd": command, "AttachStdout": True, "AttachStderr": True},
+        )
+        exec_id = urllib.parse.quote(created["Id"])
+        stream = self._raw("POST", f"/exec/{exec_id}/start", {"Detach": False, "Tty": False})
+        code = self._request("GET", f"/exec/{exec_id}/json")["ExitCode"]
+        return int(code if code is not None else 1), _demux(stream)
+
+
+def _demux(stream: bytes) -> str:
+    """Docker's attach stream: frames of an 8-byte header (stream, 0, 0, 0, size) then the data."""
+    out, at = bytearray(), 0
+    while at + 8 <= len(stream):
+        size = int.from_bytes(stream[at + 4 : at + 8], "big")
+        out += stream[at + 8 : at + 8 + size]
+        at += 8 + size
+    return out.decode(errors="replace")
+
+
+@dataclass
+class FakeDocker:
+    """An in-memory Docker for tests: records what the runner asked for."""
+
+    containers: dict[str, Container] = field(default_factory=dict)
+    pulled: list[str] = field(default_factory=list)
+    calls: list[str] = field(default_factory=list)
+    exec_result: tuple[int, str] = (0, "")
+    """What every exec answers; set it to (1, "…") to have Caddy refuse a configuration."""
+
+    def pull(self, image: str) -> None:
+        self.calls.append(f"pull {image}")
+        self.pulled.append(image)
+
+    def create(
+        self, name: str, image: str, env: dict[str, str], binds: list[str], network: str,
+        aliases: list[str] | None = None,
+    ) -> None:  # fmt: skip
+        self.calls.append(f"create {name}")
+        if name in self.containers:
+            raise DockerError(f"{name} already exists")
+        self.containers[name] = Container(name, image, env, binds, network, aliases=list(aliases or []))
+
+    def start(self, name: str) -> None:
+        self.calls.append(f"start {name}")
+        self.containers[name].running = True
+
+    def stop(self, name: str) -> None:
+        self.calls.append(f"stop {name}")
+        if name in self.containers:
+            self.containers[name].running = False
+
+    def remove(self, name: str) -> None:
+        self.calls.append(f"remove {name}")
+        self.containers.pop(name, None)
+
+    def exists(self, name: str) -> bool:
+        return name in self.containers
+
+    def exec(self, name: str, command: list[str]) -> tuple[int, str]:
+        self.calls.append(f"exec {name} {' '.join(command)}")
+        return self.exec_result

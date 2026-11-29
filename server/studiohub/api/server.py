@@ -1,0 +1,98 @@
+"""/_hub/server/…: installing, updating and removing apps on a self-hosted server.
+
+Owners only, and only self-hosted: on hosted Studio Apps the operator runs these from the
+command line. The work itself is done by the runner, one job at a time, with a log.
+"""
+
+from __future__ import annotations
+
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, Request
+from pydantic import Field
+
+from .. import runner
+from ..config import Settings
+from ..db import transaction
+from ..deps import Db, Owner
+from ..errors import ProblemError
+from ..schemas import Strict
+
+router = APIRouter(prefix="/server", tags=["Server"])
+
+
+def _self_hosted(request: Request) -> Settings:
+    settings: Settings = request.app.state.settings
+    if settings.hosted:
+        raise ProblemError(404, "not-found", "Not found", None)
+    return settings
+
+
+@router.post("/catalog/refresh", summary="Check for new apps and versions now")
+def refresh_catalog(request: Request, conn: Db, owner: Owner) -> dict[str, Any]:
+    settings = _self_hosted(request)
+    fetch = getattr(request.app.state, "catalog_fetch", None) or runner.fetch_bytes
+    try:
+        runner.refresh_catalog(settings, fetch)
+    except Exception as exc:
+        raise ProblemError(502, "catalog-failed", "Couldn't get the list of apps", str(exc)) from exc
+    return catalog(request, conn, owner)
+
+
+@router.get("/catalog", summary="Apps that can be installed here, and what's installed")
+def catalog(request: Request, conn: Db, owner: Owner) -> dict[str, Any]:
+    settings = _self_hosted(request)
+    installed = {r["slug"]: r for r in conn.execute("SELECT slug, image, version, status FROM apps")}
+    data = []
+    for entry in runner.catalog(settings):
+        have = installed.get(entry.get("slug", ""))
+        data.append(
+            {
+                "slug": entry.get("slug"),
+                "name": entry.get("name"),
+                "description": entry.get("description", ""),
+                "image": entry.get("image"),
+                "version": entry.get("version", ""),
+                "installed": bool(have and have["status"] == "installed"),
+                "installed_version": have["version"] if have else None,
+                "update_available": bool(
+                    have and have["status"] == "installed" and have["image"] != entry.get("image")
+                ),
+            }
+        )
+    return {"data": data, "refreshable": bool(settings.catalog_url)}
+
+
+@router.get("/installs", summary="Recent installs and updates, with what happened")
+def installs(request: Request, conn: Db, owner: Owner) -> dict[str, Any]:
+    _self_hosted(request)
+    rows = conn.execute(
+        "SELECT id, type, slug, image, status, log, created_at, finished_at FROM installs"
+        " ORDER BY created_at DESC LIMIT 20"
+    ).fetchall()
+    return {"data": [dict(r) for r in rows]}
+
+
+class InstallRequest(Strict):
+    type: Literal["install_app", "update_app", "remove_app"]
+    slug: Annotated[str, Field(min_length=2, max_length=31, pattern=r"^[a-z][a-z0-9-]+$")]
+
+
+@router.post("/installs", status_code=202, summary="Install, update or remove an app")
+def request_install(body: InstallRequest, request: Request, conn: Db, owner: Owner) -> dict[str, Any]:
+    """The image always comes from the catalog, never from the request."""
+    settings = _self_hosted(request)
+    image = ""
+    if body.type != "remove_app":
+        entry = next((e for e in runner.catalog(settings) if e.get("slug") == body.slug), None)
+        if entry is None:
+            raise ProblemError(404, "not-in-catalog", "That app isn't available here", None)
+        image = str(entry["image"])
+    with transaction(conn):
+        busy = conn.execute(
+            "SELECT 1 FROM installs WHERE slug = ? AND status IN ('pending', 'running')", (body.slug,)
+        ).fetchone()
+        if busy:
+            raise ProblemError(409, "busy", "That app is already being changed", "Wait for it to finish.")
+        install_id = runner.request(conn, body.type, body.slug, image, owner.user_id)
+    return {"id": install_id, "status": "pending"}

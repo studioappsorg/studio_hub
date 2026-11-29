@@ -1,0 +1,195 @@
+"""Studio apps known to this install: manifests, which accounts use them, and grants.
+
+An app describes itself in a manifest (served at /_studio/manifest and baked into its
+image). The hub never hard-codes an app's roles: the role dropdowns come from here.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sqlite3
+from typing import Annotated, Any
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from .db import now
+from .ids import new_id
+
+# Paths the hub's own web app uses; an app can't be served at one of these.
+HUB_PATHS = frozenset(
+    {"_hub", "_studio", "account", "invite", "reset", "forgot", "recover", "me", "well-known"}
+)
+_SLUG = re.compile(r"^[a-z][a-z0-9-]{1,30}$")
+
+
+class Role(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_-]{0,30}$")]
+    name: Annotated[str, Field(min_length=1, max_length=60)]
+
+
+class Manifest(BaseModel):
+    """What an app tells the hub about itself. Unknown keys are kept but ignored, so a
+    newer app still registers with an older hub."""
+
+    model_config = ConfigDict(extra="allow")
+    slug: str
+    name: Annotated[str, Field(min_length=1, max_length=60)]
+    version: Annotated[str, Field(max_length=40)] = ""
+    contract: int = 1
+    roles: Annotated[list[Role], Field(min_length=1)]
+    default_role: str
+    icon: str | None = None
+    port: int = 8080
+    public_paths: Annotated[list[str], Field(default_factory=list, max_length=50)]
+    """Paths under the app that work without signing in, such as unsubscribe links and
+    webhooks: prefixes relative to the app, like "/u/" or "/webhooks/"."""
+
+    api_paths: Annotated[list[str], Field(default_factory=list, max_length=20)]
+    """Paths under the app that scripts may call with the app's own API keys (an
+    `Authorization` header) instead of a StudioHub sign-in, like "/api/v1/"."""
+
+    @field_validator("public_paths", "api_paths")
+    @classmethod
+    def _public_paths(cls, value: list[str]) -> list[str]:
+        for path in value:
+            if not path.startswith("/") or ".." in path or "//" in path or len(path) > 100:
+                raise ValueError(f"public path {path!r} must start with / and stay inside the app")
+        return value
+
+    @field_validator("slug")
+    @classmethod
+    def _slug(cls, value: str) -> str:
+        if not _SLUG.match(value) or value in HUB_PATHS:
+            raise ValueError("must be 2 to 31 lowercase letters, numbers or hyphens, and not a hub path")
+        return value
+
+    @model_validator(mode="after")
+    def _default_role(self) -> Manifest:
+        if self.default_role not in {r.id for r in self.roles}:
+            raise ValueError("default_role must be one of the roles")
+        return self
+
+    def role_ids(self) -> list[str]:
+        return [r.id for r in self.roles]
+
+
+def manifest_of(row: sqlite3.Row) -> Manifest:
+    return Manifest.model_validate(json.loads(row["manifest"]))
+
+
+def register(conn: sqlite3.Connection, manifest: Manifest, upstream: str) -> str:
+    """Add an app, or update it when its slug is already known. Returns its ID."""
+    existing = conn.execute("SELECT id FROM apps WHERE slug = ?", (manifest.slug,)).fetchone()
+    data = manifest.model_dump_json()
+    if existing:
+        conn.execute(
+            "UPDATE apps SET name = ?, version = ?, manifest = ?, upstream = ? WHERE id = ?",
+            (manifest.name, manifest.version, data, upstream, existing["id"]),
+        )
+        app_id: str = existing["id"]
+        # A role the new version dropped falls back to its default role, so nobody silently loses access.
+        roles = manifest.role_ids()
+        conn.execute(
+            f"UPDATE grants SET role = ? WHERE app_id = ? AND role NOT IN ({','.join('?' * len(roles))})",
+            (manifest.default_role, app_id, *roles),
+        )
+        return app_id
+    app_id = new_id("app")
+    conn.execute(
+        "INSERT INTO apps (id, slug, name, version, manifest, upstream, created_at)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (app_id, manifest.slug, manifest.name, manifest.version, data, upstream, now()),
+    )
+    return app_id
+
+
+def enable(conn: sqlite3.Connection, account_id: str, app_id: str) -> None:
+    """Turn an app on for an account, and ask the app to set up the account's folder."""
+    from . import jobs
+
+    added = conn.execute(
+        "INSERT OR IGNORE INTO account_apps (account_id, app_id, enabled_at) VALUES (?, ?, ?)",
+        (account_id, app_id, now()),
+    ).rowcount
+    if added:
+        jobs.enqueue(conn, "provision", app_id, account_id)
+        jobs.enqueue(conn, "import_local", app_id, account_id)  # any logins the app kept itself
+
+
+def new_credential(conn: sqlite3.Connection, app_id: str, credential: str | None = None) -> str:
+    """A fresh credential for the app install to call the hub's API with. Shown once."""
+    import hashlib
+    import secrets
+
+    credential = credential or "shc_" + secrets.token_urlsafe(32)
+    conn.execute(
+        "UPDATE apps SET credential_hash = ? WHERE id = ?",
+        (hashlib.sha256(credential.encode()).hexdigest(), app_id),
+    )
+    return credential
+
+
+def account_apps(conn: sqlite3.Connection, account_id: str) -> list[sqlite3.Row]:
+    """Installed apps this account uses, by name."""
+    rows: list[sqlite3.Row] = conn.execute(
+        "SELECT a.* FROM apps a JOIN account_apps aa ON aa.app_id = a.id"
+        " WHERE aa.account_id = ? AND a.status = 'installed' ORDER BY a.name",
+        (account_id,),
+    ).fetchall()
+    return rows
+
+
+def app_by_slug(conn: sqlite3.Connection, account_id: str, slug: str) -> sqlite3.Row | None:
+    """An installed app this account uses, or None."""
+    row: sqlite3.Row | None = conn.execute(
+        "SELECT a.* FROM apps a JOIN account_apps aa ON aa.app_id = a.id"
+        " WHERE aa.account_id = ? AND a.slug = ? AND a.status = 'installed'",
+        (account_id, slug),
+    ).fetchone()
+    return row
+
+
+def public_app(row: sqlite3.Row) -> dict[str, Any]:
+    manifest = manifest_of(row)
+    return {
+        "id": row["id"],
+        "slug": row["slug"],
+        "name": row["name"],
+        "version": row["version"],
+        "path": f"/{row['slug']}/",
+        "icon": manifest.icon,
+        "roles": [r.model_dump() for r in manifest.roles],
+        "default_role": manifest.default_role,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Grants
+
+
+def grants_for_user(conn: sqlite3.Connection, user_id: str) -> dict[str, str]:
+    """{app slug: role} for every installed app the user may open."""
+    rows = conn.execute(
+        "SELECT a.slug, g.role FROM grants g JOIN apps a ON a.id = g.app_id"
+        " JOIN users u ON u.id = g.user_id"
+        " JOIN account_apps aa ON aa.app_id = a.id AND aa.account_id = u.account_id"
+        " WHERE g.user_id = ? AND a.status = 'installed'",
+        (user_id,),
+    ).fetchall()
+    return {r["slug"]: r["role"] for r in rows}
+
+
+def set_grant(conn: sqlite3.Connection, user_id: str, app: sqlite3.Row, role: str) -> None:
+    if role not in manifest_of(app).role_ids():
+        raise ValueError(f"{app['name']} has no role {role!r}")
+    conn.execute(
+        "INSERT INTO grants (user_id, app_id, role, created_at) VALUES (?, ?, ?, ?)"
+        " ON CONFLICT (user_id, app_id) DO UPDATE SET role = excluded.role",
+        (user_id, app["id"], role, now()),
+    )
+
+
+def remove_grant(conn: sqlite3.Connection, user_id: str, app_id: str) -> None:
+    conn.execute("DELETE FROM grants WHERE user_id = ? AND app_id = ?", (user_id, app_id))

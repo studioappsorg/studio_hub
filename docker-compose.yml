@@ -1,0 +1,13 @@
+# Development and test-server stack:  docker compose up --build
+services:
+  hub:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    ports:
+      - "8090:8090"
+    environment:
+      STUDIOHUB_BASE_URL: http://localhost:8090
+    volumes:
+      # A bind mount, not a named volume: account folders sit beside _hub/ in here.
+      - ./data:/data

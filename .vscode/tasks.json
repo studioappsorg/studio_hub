@@ -1,0 +1,50 @@
+{
+  // Terminal → Run Task… lists these.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      // F5 runs this first. Each step is skipped when nothing has changed.
+      "label": "setup: everything",
+      "type": "shell",
+      "command": "python3 scripts/dev-setup.py",
+      "windows": { "command": "py -3 scripts\\dev-setup.py" },
+      "options": { "cwd": "${workspaceFolder}" },
+      "presentation": { "reveal": "always", "panel": "shared", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "web: build",
+      "type": "shell",
+      "command": "npm run build",
+      "options": { "cwd": "${workspaceFolder}/web" },
+      "group": "build",
+      "problemMatcher": "$tsc"
+    },
+    {
+      "label": "web: watch",
+      "type": "shell",
+      "command": "npm run dev",
+      "options": { "cwd": "${workspaceFolder}/web" },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "esbuild",
+        "pattern": { "regexp": "^✘ \\[ERROR\\] (.*)$", "message": 1 },
+        "background": {
+          "activesBegin": true,
+          "beginsPattern": "\\[watch\\] build started",
+          "endsPattern": "\\[watch\\] build finished"
+        }
+      }
+    },
+    {
+      "label": "check: everything",
+      "type": "shell",
+      "command": "cd server && ../.venv/bin/ruff check . && ../.venv/bin/ruff format --check . && ../.venv/bin/mypy studiohub && ../.venv/bin/pytest -q && cd ../web && npm run typecheck && npm run build",
+      "windows": {
+        "command": "cd server; ..\\.venv\\Scripts\\ruff check .; ..\\.venv\\Scripts\\ruff format --check .; ..\\.venv\\Scripts\\mypy studiohub; ..\\.venv\\Scripts\\pytest -q; cd ..\\web; npm run typecheck; npm run build"
+      },
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    }
+  ]
+}

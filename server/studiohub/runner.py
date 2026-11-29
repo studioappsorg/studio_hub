@@ -1,0 +1,487 @@
+"""The runner: installs, updates and removes Studio apps on this server.
+
+Owners ask for an install or update; the hub writes it to `installs`, and the runner carries
+it out step by step, logging each step for the owner to read. It never runs arbitrary
+commands: only these job types, only images from STUDIOHUB_REGISTRY pinned by digest (and
+checked by STUDIOHUB_IMAGE_VERIFY_COMMAND, when set).
+
+An update starts the new version beside the old one and checks its health before Caddy is
+switched over; if it isn't healthy, the new container is removed and the old one carries on.
+Routes live in StudioHub's site file in the server's shared Caddy (see edge.py), rewritten
+from the hub's list of apps after every change, so the gateway always matches it.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import json
+import logging
+import os
+import secrets
+import shlex
+import sqlite3
+import subprocess
+import threading
+import time
+import urllib.error
+import urllib.request
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
+
+from . import apps, jobs
+from .config import Settings
+from .db import connect, now, transaction
+from .docker import Docker
+from .edge import Edge, SiteWriter, docker_caddy
+from .gateway import caddyfile
+from .ids import new_id
+
+log = logging.getLogger("studiohub")
+
+HttpGet = Callable[[str], tuple[int, bytes]]
+
+
+def http_get(url: str) -> tuple[int, bytes]:
+    try:
+        with urllib.request.urlopen(url, timeout=5) as response:  # an address the runner chose
+            return int(response.status), response.read()
+    except urllib.error.HTTPError as exc:
+        return exc.code, exc.read()
+    except (OSError, ValueError):
+        return 0, b""
+
+
+def site_writer(settings: Settings, docker: Docker) -> SiteWriter | None:
+    """Writes the hub's site file into the shared Caddy, when the hub runs behind one."""
+    if not settings.edge_sites_dir:
+        return None
+    return Edge(Path(settings.edge_sites_dir), docker_caddy(docker, settings.edge_container)).writer()
+
+
+class RefusedImage(ValueError):
+    pass
+
+
+def check_image(settings: Settings, image: str) -> None:
+    """Only images from our registry, pinned to an exact digest, and verified when a check is set."""
+    if not settings.registry or not image.startswith(settings.registry):
+        raise RefusedImage(f"{image} isn't from the Studio Apps registry ({settings.registry or 'none set'})")
+    _name, at, digest = image.partition("@")
+    if not at or not digest.startswith("sha256:") or len(digest) != 71:
+        raise RefusedImage(f"{image} must be pinned by digest (…@sha256:<64 hex>)")
+    if settings.image_verify_command:
+        command = settings.image_verify_command.replace("{image}", shlex.quote(image))
+        result = subprocess.run(command, shell=True, capture_output=True, text=True, timeout=300)
+        if result.returncode != 0:
+            raise RefusedImage(f"{image} failed verification: {(result.stderr or result.stdout)[-300:]}")
+
+
+def catalog(settings: Settings) -> list[dict[str, Any]]:
+    """Apps the owner can install: from the STUDIOHUB_CATALOG file."""
+    if not settings.catalog or not os.path.isfile(settings.catalog):
+        return []
+    with open(settings.catalog, encoding="utf-8") as handle:
+        entries: list[dict[str, Any]] = json.load(handle)
+    return entries
+
+
+CATALOG_LIMIT = 1_000_000
+"""The most a catalog may weigh, in bytes."""
+
+FetchBytes = Callable[[str], bytes]
+
+
+def fetch_bytes(url: str) -> bytes:
+    request = urllib.request.Request(url, headers={"Accept": "application/json"})
+    with urllib.request.urlopen(request, timeout=20) as response:  # the operator's catalog address
+        data: bytes = response.read(CATALOG_LIMIT + 1)
+    if len(data) > CATALOG_LIMIT:
+        raise ValueError("The catalog is too big")
+    return data
+
+
+def catalog_entry_problem(settings: Settings, entry: Any) -> str | None:
+    """Why a catalog entry can't be offered, or None. Its image must pass the same checks as
+    an install (our registry, pinned by digest), so a tampered catalog can't point anywhere else."""
+    if not isinstance(entry, dict):
+        return "not an object"
+    slug, name, image = entry.get("slug"), entry.get("name"), entry.get("image")
+    if not isinstance(slug, str) or not apps._SLUG.match(slug) or slug in apps.HUB_PATHS:
+        return f"bad slug {slug!r}"
+    if not isinstance(name, str) or not 1 <= len(name) <= 60:
+        return f"{slug}: bad name"
+    if not isinstance(image, str):
+        return f"{slug}: no image"
+    if not isinstance(entry.get("port", 8080), int) or not isinstance(entry.get("env", {}), dict):
+        return f"{slug}: bad port or env"
+    try:
+        check_image(dataclasses.replace(settings, image_verify_command=""), image)
+    except RefusedImage as exc:
+        return f"{slug}: {exc}"
+    return None
+
+
+def catalog_is_stale(settings: Settings) -> bool:
+    if not settings.catalog_url or not settings.catalog:
+        return False
+    try:
+        age = time.time() - os.path.getmtime(settings.catalog)
+    except OSError:
+        return True
+    return age >= settings.catalog_every_hours * 3600
+
+
+def refresh_catalog(settings: Settings, fetch: FetchBytes = fetch_bytes) -> int:
+    """Fetch the published catalog into the STUDIOHUB_CATALOG file. Entries that fail the
+    checks are left out (and logged); if nothing usable arrives the old file is kept.
+    Returns how many apps it now offers."""
+    if not settings.catalog_url or not settings.catalog:
+        raise RuntimeError("No catalog address is set (STUDIOHUB_CATALOG_URL)")
+    if not settings.catalog_url.startswith("https://") and not settings.catalog_url.startswith("http://127."):
+        raise RuntimeError("The catalog must come over https")
+    entries = json.loads(fetch(settings.catalog_url))
+    if not isinstance(entries, list):
+        raise ValueError("The catalog isn't a list of apps")
+    kept = []
+    for entry in entries:
+        problem = catalog_entry_problem(settings, entry)
+        if problem:
+            log.warning("Catalog entry left out: %s", problem)
+        else:
+            kept.append(entry)
+    if entries and not kept:
+        raise ValueError("No app in the catalog passed the checks, so the old one was kept")
+    target = Path(settings.catalog)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_suffix(".tmp")
+    temporary.write_text(json.dumps(kept, indent=2), encoding="utf-8")
+    temporary.replace(target)
+    return len(kept)
+
+
+def _state(conn: sqlite3.Connection, key: str, default: str) -> str:
+    row = conn.execute("SELECT value FROM server_state WHERE key = ?", (key,)).fetchone()
+    return str(row["value"]) if row else default
+
+
+def _set_state(conn: sqlite3.Connection, key: str, value: str) -> None:
+    conn.execute(
+        "INSERT INTO server_state (key, value) VALUES (?, ?)"
+        " ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+        (key, value),
+    )
+
+
+def routes_config(settings: Settings, conn: sqlite3.Connection) -> str:
+    """The hub's site file for the shared Caddy, from the hub's list of apps."""
+    rows = conn.execute("SELECT * FROM apps WHERE status = 'installed' ORDER BY slug").fetchall()
+    extra = ""
+    if settings.caddy_extra and os.path.isfile(settings.caddy_extra):
+        with open(settings.caddy_extra, encoding="utf-8") as handle:
+            extra = handle.read()
+    site = settings.caddy_site
+    # Once the hub has a name, its old address (the server's IP) sends people on to it.
+    named = not settings.hosted and not site.startswith((":", "http://")) and settings.public_ip
+    return caddyfile(
+        rows,
+        site=site,
+        hub=_state(conn, "hub_upstream", settings.hub_upstream),
+        extra=extra,
+        snippet="studiohub",
+        redirect_from=f"http://{settings.public_ip}" if named else "",
+    )
+
+
+def request(
+    conn: sqlite3.Connection, kind: str, slug: str = "", image: str = "", by: str | None = None
+) -> str:
+    install_id = new_id("install")
+    conn.execute(
+        "INSERT INTO installs (id, type, slug, image, requested_by, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+        (install_id, kind, slug, image, by, now()),
+    )
+    return install_id
+
+
+class Runner:
+    def __init__(
+        self,
+        settings: Settings,
+        docker: Docker,
+        *,
+        get: HttpGet = http_get,
+        write_site: SiteWriter | None = None,
+        upstream_for: Callable[[str, int], str] | None = None,
+        exit_process: Callable[[], None] | None = None,
+        health_timeout: float = 60.0,
+        poll: float = 1.0,
+    ) -> None:
+        self.settings = settings
+        self.docker = docker
+        self.get = get
+        self.write_site = write_site or site_writer(settings, docker)
+        self.upstream_for = upstream_for or (lambda container, port: f"http://{container}:{port}")
+        self.exit_process = exit_process or (lambda: os._exit(0))
+        self.health_timeout = health_timeout
+        self.poll = poll
+        self._log: list[str] = []
+
+    # ------------------------------------------------------------------ helpers
+
+    def say(self, line: str) -> None:
+        self._log.append(f"{now()[11:19]} {line}")
+        log.info("Runner: %s", line)
+
+    def _healthy(self, upstream: str, path: str = "/_studio/health") -> bool:
+        deadline = time.monotonic() + self.health_timeout
+        while time.monotonic() < deadline:
+            status, _ = self.get(upstream + path)
+            if status == 200:
+                return True
+            time.sleep(self.poll)
+        return False
+
+    def _container_name(self, slug: str, image: str) -> str:
+        return f"{slug}-{image.rpartition('@sha256:')[2][:12]}"
+
+    def _app_env(self, slug: str, credential: str, entry: dict[str, Any]) -> dict[str, str]:
+        # Where people reach the app: one address self-hosted; each account's own when hosted,
+        # where the app fills in {account} itself (MAILSTUDIO_BASE_URL=https://{account}.…/mail).
+        parts = urlsplit(self.settings.base_url)
+        port = f":{parts.port}" if parts.port else ""
+        public = (
+            f"{parts.scheme}://{{account}}.{self.settings.domain}{port}"
+            if self.settings.hosted
+            else self.settings.base_url
+        )
+        env = {
+            "STUDIO_HUB": "on",
+            "STUDIO_BASE_PATH": f"/{slug}",
+            "STUDIO_HUB_URL": self.settings.app_hub_url or f"http://{self.settings.hub_upstream}",
+            "STUDIO_APP_CREDENTIAL": credential,
+            "STUDIO_GATEWAY_IPS": self.settings.gateway_ip,
+        }
+        for key, value in dict(entry.get("env", {})).items():
+            env[str(key)] = str(value).replace("{public_url}", public).replace("{slug}", slug)
+        return env
+
+    def reload_routes(self, conn: sqlite3.Connection) -> None:
+        if self.write_site is None:
+            self.say("No shared Caddy here (no STUDIOHUB_EDGE_SITES): routes left as they are")
+            return
+        self.write_site(routes_config(self.settings, conn))
+        count = conn.execute("SELECT COUNT(*) FROM apps WHERE status = 'installed'").fetchone()[0]
+        self.say(f"Gateway routes reloaded ({count} app{'s' if count != 1 else ''})")
+
+    # ------------------------------------------------------------------ jobs
+
+    def _entry(self, slug: str) -> dict[str, Any]:
+        for entry in catalog(self.settings):
+            if entry.get("slug") == slug:
+                return entry
+        return {"slug": slug, "port": 8080}
+
+    def _app_folder(self, slug: str) -> None:
+        """/data/_apps/<slug>/: the app's own, for what isn't any one account's (MailStudio keeps
+        its people and API keys there). Account data stays in /data/<account>/<slug>/."""
+        from .backups import give_to_apps
+
+        give_to_apps(self.settings, self.settings.data_dir / "_apps" / slug)
+
+    def install_app(self, conn: sqlite3.Connection, slug: str, image: str) -> None:
+        check_image(self.settings, image)
+        self.say(f"Image accepted: {image}")
+        entry = self._entry(slug)
+        port = int(entry.get("port", 8080))
+        container = self._container_name(slug, image)
+        credential = "shc_" + secrets.token_urlsafe(32)
+        self.docker.pull(image)
+        self.say("Image downloaded")
+        self._app_folder(slug)
+        host_data = self.settings.host_data_dir or str(self.settings.data_dir)
+        self.docker.create(
+            container,
+            image,
+            self._app_env(slug, credential, entry),
+            [f"{host_data}:/data"],
+            self.settings.docker_network,
+        )
+        self.docker.start(container)
+        upstream = self.upstream_for(container, port)
+        self.say(f"Started {container}; waiting for it to be healthy")
+        if not self._healthy(upstream):
+            self.docker.stop(container)
+            self.docker.remove(container)
+            raise RuntimeError(f"{container} didn't become healthy, so it was removed")
+        status, body = self.get(upstream + "/_studio/manifest")
+        if status != 200:
+            raise RuntimeError(f"{container} has no manifest ({status})")
+        manifest = apps.Manifest.model_validate_json(body)
+        if manifest.slug != slug:
+            raise RuntimeError(f"The image is {manifest.slug!r}, not {slug!r}")
+        with transaction(conn):
+            app_id = apps.register(conn, manifest, upstream)
+            apps.new_credential(conn, app_id, credential)
+            conn.execute(
+                "UPDATE apps SET image = ?, container = ?, status = 'installed' WHERE id = ?",
+                (image, container, app_id),
+            )
+            installed = conn.execute("SELECT * FROM apps WHERE id = ?", (app_id,)).fetchone()
+            role = "owner" if "owner" in manifest.role_ids() else manifest.default_role
+            for account in conn.execute("SELECT id FROM accounts WHERE status = 'active'").fetchall():
+                apps.enable(conn, account["id"], app_id)
+                # Whoever owns the account can open it straight away, as after a hosted signup.
+                for owner in conn.execute(
+                    "SELECT u.id FROM users u JOIN account_roles r ON r.user_id = u.id"
+                    " WHERE u.account_id = ? AND r.role = 'owner' AND u.status = 'active'",
+                    (account["id"],),
+                ).fetchall():
+                    if apps.grants_for_user(conn, owner["id"]).get(slug) is None:
+                        apps.set_grant(conn, owner["id"], installed, role)
+                        jobs.user_changed(conn, owner["id"], account["id"], [app_id])
+        self.say(f"{manifest.name} {manifest.version} installed and turned on")
+        self.reload_routes(conn)
+
+    def update_app(self, conn: sqlite3.Connection, slug: str, image: str) -> None:
+        app = conn.execute("SELECT * FROM apps WHERE slug = ?", (slug,)).fetchone()
+        if app is None or not app["container"]:
+            raise RuntimeError(f"{slug} isn't installed by the runner, so it can't be updated here")
+        if app["image"] == image:
+            self.say("Already running that version")
+            return
+        check_image(self.settings, image)
+        self.say(f"Image accepted: {image}")
+        entry = self._entry(slug)
+        port = int(entry.get("port", 8080))
+        new = self._container_name(slug, image)
+        old = app["container"]
+        credential = "shc_" + secrets.token_urlsafe(32)
+        self.docker.pull(image)
+        self.say("Image downloaded")
+        if self.docker.exists(new):
+            self.docker.remove(new)
+        host_data = self.settings.host_data_dir or str(self.settings.data_dir)
+        self._app_folder(slug)
+        self.docker.create(new, image, self._app_env(slug, credential, entry), [f"{host_data}:/data"],
+                           self.settings.docker_network)  # fmt: skip
+        self.docker.start(new)
+        upstream = self.upstream_for(new, port)
+        self.say(f"Started {new} beside {old}; checking it's healthy")
+        if not self._healthy(upstream):
+            self.docker.stop(new)
+            self.docker.remove(new)
+            self.say(f"{new} wasn't healthy: removed it; {old} carries on as before")
+            raise RuntimeError("The new version didn't start properly, so the old one was kept")
+        status, body = self.get(upstream + "/_studio/manifest")
+        manifest = apps.Manifest.model_validate_json(body) if status == 200 else apps.manifest_of(app)
+        with transaction(conn):
+            apps.register(conn, manifest, upstream)
+            apps.new_credential(conn, app["id"], credential)
+            conn.execute(
+                "UPDATE apps SET image = ?, previous_image = ?, container = ? WHERE id = ?",
+                (image, app["image"], new, app["id"]),
+            )
+        self.reload_routes(conn)
+        self.docker.stop(old)
+        self.docker.remove(old)
+        self.say(f"Switched to {manifest.name} {manifest.version}; removed {old}")
+
+    def remove_app(self, conn: sqlite3.Connection, slug: str) -> None:
+        app = conn.execute("SELECT * FROM apps WHERE slug = ?", (slug,)).fetchone()
+        if app is None:
+            raise RuntimeError(f"No app {slug!r}")
+        with transaction(conn):
+            conn.execute("UPDATE apps SET status = 'disabled' WHERE id = ?", (app["id"],))
+            for account_id in [r["account_id"] for r in conn.execute(
+                "SELECT account_id FROM account_apps WHERE app_id = ?", (app["id"],)
+            )]:  # fmt: skip
+                jobs.enqueue(conn, "deprovision", app["id"], account_id)
+        self.reload_routes(conn)
+        if app["container"]:
+            self.docker.stop(app["container"])
+            self.docker.remove(app["container"])
+        self.say(f"{app['name']} removed. Its data is kept, in case it's installed again")
+
+    def update_hub(self, conn: sqlite3.Connection, image: str) -> None:
+        """Start the new hub beside this one, switch Caddy to it once it's healthy, then stop."""
+        check_image(self.settings, image)
+        self.docker.pull(image)
+        new = self._container_name("studiohub", image)
+        if self.docker.exists(new):
+            self.docker.remove(new)
+        env = {k: v for k, v in os.environ.items() if k.startswith("STUDIOHUB_")}
+        env["STUDIOHUB_HUB_UPSTREAM"] = f"{new}:8090"
+        host_data = self.settings.host_data_dir or str(self.settings.data_dir)
+        binds = [f"{host_data}:/data", f"{self.settings.docker_socket}:/var/run/docker.sock"]
+        if self.settings.edge_sites_dir and self.settings.host_edge_sites:
+            binds.append(f"{self.settings.host_edge_sites}:{self.settings.edge_sites_dir}")
+        # Apps reach the hub by this name, so it carries over to the new one.
+        self.docker.create(new, image, env, binds, self.settings.docker_network, aliases=["studiohub-app"])
+        self.docker.start(new)
+        upstream = self.upstream_for(new, 8090)
+        self.say(f"Started {new}; checking it's healthy")
+        if not self._healthy(upstream, "/_hub/health"):
+            self.docker.stop(new)
+            self.docker.remove(new)
+            raise RuntimeError("The new StudioHub didn't start properly, so this one carries on")
+        with transaction(conn):
+            _set_state(conn, "hub_upstream", upstream.split("://", 1)[1])
+            _set_state(conn, "previous_hub_image", _state(conn, "hub_image", ""))
+            _set_state(conn, "hub_image", image)
+        self.reload_routes(conn)
+        self.say("Switched the gateway to the new StudioHub; this one is stopping")
+
+    # ------------------------------------------------------------------ running
+
+    def tick(self) -> bool:
+        """Run the oldest waiting job. Returns whether there was one."""
+        conn = connect(self.settings.database_path)
+        try:
+            with transaction(conn):
+                job = conn.execute(
+                    "SELECT * FROM installs WHERE status = 'pending' ORDER BY created_at LIMIT 1"
+                ).fetchone()
+                if job is None:
+                    return False
+                conn.execute("UPDATE installs SET status = 'running' WHERE id = ?", (job["id"],))
+            self._log = []
+            stopping = False
+            try:
+                kind = job["type"]
+                if kind == "install_app":
+                    self.install_app(conn, job["slug"], job["image"])
+                elif kind == "update_app":
+                    self.update_app(conn, job["slug"], job["image"])
+                elif kind == "remove_app":
+                    self.remove_app(conn, job["slug"])
+                elif kind == "update_hub":
+                    self.update_hub(conn, job["image"])
+                    stopping = True
+                elif kind == "reload_routes":
+                    self.reload_routes(conn)
+                status = "done"
+            except Exception as exc:
+                self.say(f"Stopped: {exc}")
+                status = "failed"
+            with transaction(conn):
+                conn.execute(
+                    "UPDATE installs SET status = ?, log = ?, finished_at = ? WHERE id = ?",
+                    (status, "\n".join(self._log), now(), job["id"]),
+                )
+            if stopping and status == "done":
+                threading.Timer(2.0, self.exit_process).start()
+            return True
+        finally:
+            conn.close()
+
+    def run(self, stop: threading.Event, idle_seconds: float = 2.0) -> None:
+        while not stop.is_set():
+            try:
+                busy = self.tick()
+            except Exception:
+                log.exception("Runner tick failed")
+                busy = False
+            if not busy:
+                stop.wait(idle_seconds)

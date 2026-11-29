@@ -1,0 +1,150 @@
+import { useState } from 'preact/hooks';
+import { api, type App, type ManagedUser } from '../api';
+import { Link, navigate } from '../router';
+import { useSession } from '../session';
+import { Button, describe, formatDate, Loading, Notice, PageHeader, Select, useLoad } from '../ui';
+import { AppAccess } from './AppAccess';
+import { ROLE_NAMES, StatusBadge } from './Users';
+
+/** One person: their apps and roles, account role, and suspend / remove / resend invite. */
+export function UserDetail({ id }: { id: string }) {
+  const { session } = useSession();
+  const [data, reload] = useLoad(
+    () => Promise.all([api<ManagedUser>(`/users/${id}`), api<{ data: App[] }>('/apps')]),
+    [id],
+  );
+  const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(
+    new URLSearchParams(location.search).has('invited')
+      ? { tone: 'success', text: 'Invite sent.' }
+      : new URLSearchParams(location.search).has('email-failed')
+        ? { tone: 'error', text: "They're added, but the invite email couldn't be sent. Check the mail server, then send it again." }
+        : null,
+  );
+  const [busy, setBusy] = useState(false);
+
+  const run = (action: () => Promise<unknown>, done?: string) => {
+    setBusy(true);
+    setMessage(null);
+    action()
+      .then(() => {
+        if (done) setMessage({ tone: 'success', text: done });
+        reload();
+      })
+      .catch((e: unknown) => setMessage({ tone: 'error', text: describe(e) }))
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <Loading result={data}>
+      {() => {
+        if (data.state !== 'ready') return null;
+        const [user, apps] = data.data;
+        const self = user.id === session.user.id;
+        const isOwner = session.user.role === 'owner';
+        const canManage = !self && user.role !== 'owner' && (user.role === 'member' || isOwner);
+        const canChangeApps = self || user.role === 'member' || isOwner;
+        return (
+          <>
+            <p class="small">
+              <Link href="/account">← People</Link>
+            </p>
+            <PageHeader
+              title={user.name || user.email}
+              intro={`${user.email} · ${ROLE_NAMES[user.role]} · last signed in ${formatDate(user.last_login_at)}`}
+            />
+            {message && <Notice tone={message.tone}>{message.text}</Notice>}
+            <section class="card">
+              <h2 class="card__title">
+                Apps <StatusBadge status={user.status} />
+              </h2>
+              <p class="muted small">Choose which apps {self ? 'you' : 'they'} can open, and the role in each.</p>
+              <AppAccess
+                apps={apps.data}
+                grants={user.grants}
+                disabled={busy || !canChangeApps}
+                onChange={(slug, role) =>
+                  run(() =>
+                    role
+                      ? api(`/users/${id}/apps/${slug}`, 'PUT', { role })
+                      : api(`/users/${id}/apps/${slug}`, 'DELETE'),
+                  'Saved.')
+                }
+              />
+            </section>
+            {canManage && (
+              <section class="card">
+                <h2 class="card__title">Account</h2>
+                <div class="form narrow">
+                  {isOwner && (
+                    <Select
+                      label="Account role"
+                      value={user.role}
+                      onValue={(role) => run(() => api(`/users/${id}`, 'PATCH', { role }), 'Saved.')}
+                      options={[
+                        ['member', 'Member'],
+                        ['admin', 'Admin'],
+                      ]}
+                    />
+                  )}
+                  <div class="row-actions row-actions--left">
+                    {user.status === 'invited' && (
+                      <Button busy={busy} onClick={() => run(() => api(`/users/${id}/invite`, 'POST'), 'Invite sent again.')}>
+                        Send the invite again
+                      </Button>
+                    )}
+                    {user.status === 'active' && (
+                      <Button
+                        busy={busy}
+                        onClick={() =>
+                          confirm(`Suspend ${user.name || user.email}? They'll be signed out at once.`) &&
+                          run(() => api(`/users/${id}`, 'PATCH', { status: 'suspended' }), 'Suspended.')
+                        }
+                      >
+                        Suspend
+                      </Button>
+                    )}
+                    {user.status === 'suspended' && (
+                      <Button busy={busy} onClick={() => run(() => api(`/users/${id}`, 'PATCH', { status: 'active' }), 'Access restored.')}>
+                        Restore access
+                      </Button>
+                    )}
+                    {isOwner && user.role === 'admin' && user.status === 'active' && (
+                      <Button
+                        busy={busy}
+                        onClick={() => {
+                          const password = prompt(
+                            `Make ${user.name || user.email} the owner? You'll become an admin. Enter your password to confirm.`,
+                          );
+                          if (password)
+                            run(async () => {
+                              await api('/account/owner', 'POST', { user_id: user.id, password });
+                              location.assign('/account');
+                            });
+                        }}
+                      >
+                        Make owner
+                      </Button>
+                    )}
+                    <Button
+                      variant="danger"
+                      busy={busy}
+                      onClick={() =>
+                        confirm(`Remove ${user.name || user.email}? This can't be undone.`) &&
+                        run(async () => {
+                          await api(`/users/${id}`, 'DELETE');
+                          navigate('/account', { replace: true });
+                        })
+                      }
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                </div>
+              </section>
+            )}
+          </>
+        );
+      }}
+    </Loading>
+  );
+}

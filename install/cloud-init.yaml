@@ -1,0 +1,11 @@
+#cloud-config
+# Paste this as "user data" (or "cloud-init") when creating a server at Vultr, DigitalOcean,
+# Hetzner or most others. The server sets itself up; the setup code appears in the provider's
+# console and in /opt/studioapps/studiohub/setup-code.
+package_update: true
+packages:
+  - curl
+  - ca-certificates
+runcmd:
+  - [bash, -c, "curl -fsSL https://get.getstudioapps.com/bootstrap.sh | bash 2>&1 | tee /var/log/studiohub-bootstrap.log"]
+final_message: "Studio Apps: open http://$PUBLIC_IPV4/ and enter the setup code from /opt/studioapps/studiohub/setup-code"

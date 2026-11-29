@@ -1,0 +1,12 @@
+{
+  "slug": "echo",
+  "name": "Echo",
+  "version": "1.0.0",
+  "contract": 1,
+  "roles": [
+    { "id": "owner", "name": "Owner" },
+    { "id": "viewer", "name": "Viewer" }
+  ],
+  "default_role": "viewer",
+  "public_paths": ["/public/"]
+}

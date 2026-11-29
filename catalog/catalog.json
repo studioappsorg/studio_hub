@@ -1,0 +1,13 @@
+[
+  {
+    "slug": "mail",
+    "name": "MailStudio",
+    "description": "Email campaigns and newsletters: lists, a section editor, and sending through your provider.",
+    "version": "0.9.1",
+    "image": "ghcr.io/studioappsorg/mailstudio@sha256:REPLACE-WITH-THE-DIGEST-FROM-THE-0.9.1-RELEASE",
+    "port": 8080,
+    "env": {
+      "MAILSTUDIO_BASE_URL": "{public_url}/{slug}"
+    }
+  }
+]

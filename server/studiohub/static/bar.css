@@ -1,0 +1,39 @@
+/* The StudioHub bar. Its own colours (the Studio Apps palette), keyed to the page's data-theme. */
+.shb {
+  --shb-bg: #e9e3d6; --shb-text: #2f2a22; --shb-muted: #6b604f; --shb-border: #ddd3c0;
+  --shb-menu: #faf7f1; --shb-hover: #f2ede3; --shb-accent: #4768da;
+  position: relative; z-index: 1000; display: flex; justify-content: space-between; align-items: center;
+  height: 34px; padding: 0 14px; background: var(--shb-bg); color: var(--shb-text);
+  border-bottom: 1px solid var(--shb-border);
+  font: 600 13px/1.2 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+}
+[data-theme="dark"] .shb {
+  --shb-bg: #111b2c; --shb-text: #e9eef8; --shb-muted: #9dabc6; --shb-border: #283a5a;
+  --shb-menu: #1f2e4a; --shb-hover: #283a5a; --shb-accent: #4a8be3;
+}
+.shb-left, .shb-right { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.shb-left { position: relative; }
+.shb button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.shb-switch, .shb-link {
+  display: inline-flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px;
+  color: var(--shb-muted); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.shb-switch:hover, .shb-link:hover, .shb-switch[aria-expanded="true"] { background: var(--shb-hover); color: var(--shb-text); }
+.shb-switch:focus-visible, .shb-link:focus-visible, .shb-item:focus-visible { outline: 2px solid var(--shb-accent); outline-offset: 1px; }
+.shb-brand { color: var(--shb-text); }
+.shb-grid {
+  width: 12px; height: 12px; flex: none;
+  background: radial-gradient(circle, currentColor 1.4px, transparent 1.6px) 0 0 / 4px 4px;
+}
+.shb-menu {
+  position: absolute; top: 30px; left: 0; min-width: 220px; padding: 6px;
+  background: var(--shb-menu); border: 1px solid var(--shb-border); border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .18);
+}
+.shb-menu[hidden] { display: none; }
+.shb-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 7px; color: var(--shb-text); text-decoration: none; }
+.shb-item:hover { background: var(--shb-hover); }
+.shb-item.is-current { color: var(--shb-accent); }
+.shb-item img, .shb-dot { width: 20px; height: 20px; border-radius: 5px; flex: none; }
+.shb-dot { background: var(--shb-hover); }
+.shb-item:first-child { color: var(--shb-muted); border-bottom: 1px solid var(--shb-border); border-radius: 7px 7px 0 0; margin-bottom: 4px; }

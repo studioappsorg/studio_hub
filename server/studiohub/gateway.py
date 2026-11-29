@@ -1,0 +1,187 @@
+"""The gateway check: Caddy asks the hub about every request to an app path.
+
+Caddy's `forward_auth` sends the hub a GET carrying the original request's headers
+(including its cookies) plus X-Forwarded-Method and X-Forwarded-Uri. The hub answers:
+
+- 200 with X-Studio-* headers: let it through, and tell the app who this is.
+- 200 with only the account: a public path of the app (an unsubscribe link, a webhook),
+  or a script calling the app's API with the app's own key; the app checks the key.
+  The other headers come empty, and apps treat an empty X-Studio-* header as absent.
+- 404 for /<app>/_studio/…: those endpoints are for the hub alone, never a browser.
+- 302 to the sign-in page, or to "no access": the browser follows it.
+- 401/403/404 problem JSON: for requests that aren't page loads.
+
+Caddy strips any X-Studio-* header the browser sent before asking, and copies only the
+hub's answer onto the request to the app, so an app can trust these headers as long as
+it accepts them only from the gateway.
+"""
+
+from __future__ import annotations
+
+import hmac
+import sqlite3
+from urllib.parse import quote, urlsplit
+
+from fastapi import Request
+
+from . import accounts, apps
+from .tenancy import current_account
+
+HEADERS = (
+    "X-Studio-Account",
+    "X-Studio-Account-Id",
+    "X-Studio-User",
+    "X-Studio-Email",
+    "X-Studio-Name",
+    "X-Studio-Role",
+    "X-Studio-Csrf",
+)
+"""Every header the hub may send to an app. The Caddyfile copies exactly these."""
+
+_SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+
+class Verdict:
+    """What the hub tells the gateway. `status` 200 lets the request through."""
+
+    def __init__(
+        self,
+        status: int,
+        headers: dict[str, str] | None = None,
+        location: str | None = None,
+        reason: str = "",
+    ) -> None:
+        self.status = status
+        self.headers = headers or {}
+        self.location = location
+        self.reason = reason
+
+
+def _wants_page(request: Request, method: str) -> bool:
+    """A browser loading a page, which can follow a redirect; not a fetch from a script."""
+    return method in ("GET", "HEAD") and "text/html" in request.headers.get("accept", "")
+
+
+def _public(manifest: apps.Manifest, rest: str) -> bool:
+    return any(rest.startswith(prefix) for prefix in manifest.public_paths)
+
+
+def check(request: Request, conn: sqlite3.Connection) -> Verdict:
+    method = request.headers.get("x-forwarded-method", "GET").upper()
+    uri = request.headers.get("x-forwarded-uri", "/")
+    path = urlsplit(uri).path
+    slug, _, rest = path.lstrip("/").partition("/")
+    rest = "/" + rest
+    page = _wants_page(request, method)
+
+    account = current_account(conn, request)
+    app = apps.app_by_slug(conn, account["id"], slug) if account else None
+    if account is None or app is None:
+        return Verdict(404, reason="No such app here.")
+    if account["delete_after"]:
+        return Verdict(410, reason="This account is being deleted.")
+    if rest.startswith("/_studio/") or rest == "/_studio":
+        return Verdict(404, reason="Not found.")
+    manifest = apps.manifest_of(app)
+    # Every header is always sent, even empty: Caddy before 2.10 otherwise passes its own
+    # unfilled placeholders to the app for headers the hub didn't send.
+    account_only = {
+        **dict.fromkeys(HEADERS, ""),
+        "X-Studio-Account": account["username"],
+        "X-Studio-Account-Id": account["id"],
+    }
+    if _public(manifest, rest):
+        return Verdict(200, headers=account_only)
+    if request.headers.get("authorization") and any(rest.startswith(p) for p in manifest.api_paths):
+        return Verdict(200, headers=account_only)
+
+    token = request.cookies.get(accounts.SESSION_COOKIE)
+    session = accounts.load_session(conn, token) if token else None
+    if session is None or session.account_id != account["id"]:
+        if page:
+            return Verdict(302, location=f"/?next={quote(uri, safe='/')}")
+        return Verdict(401, reason="Please sign in.")
+
+    role = apps.grants_for_user(conn, session.user_id).get(slug)
+    if role is None:
+        if page:
+            return Verdict(302, location=f"/no-access?app={quote(app['name'])}")
+        return Verdict(403, reason=f"You don't have access to {app['name']}.")
+
+    if method not in _SAFE_METHODS:
+        sent = request.headers.get("x-csrf-token", "")
+        if not (sent and hmac.compare_digest(sent, session.csrf_token)):
+            return Verdict(403, reason="Missing security token. Reload the page and try again.")
+
+    return Verdict(
+        200,
+        headers={
+            "X-Studio-Account": account["username"],
+            "X-Studio-Account-Id": account["id"],
+            "X-Studio-User": session.user_id,
+            "X-Studio-Email": session.email,
+            # Header values must be ASCII; names may not be, so they travel percent-encoded.
+            "X-Studio-Name": quote(session.name),
+            "X-Studio-Role": role,
+            "X-Studio-Csrf": session.csrf_token,
+        },
+    )
+
+
+def caddyfile(
+    rows: list[sqlite3.Row],
+    *,
+    site: str,
+    hub: str,
+    extra: str = "",
+    snippet: str = "",
+    redirect_from: str = "",
+) -> str:
+    """Caddy configuration routing each app through the hub's check: one site block.
+
+    `site` is the hub's address (":8000", "http://203.0.113.10", "studio.example.com");
+    `hub` is where Caddy reaches the hub; `extra` goes inside the block (a tls block, say).
+    Behind the shared Caddy (studio-edge), `snippet` names this site's log in the edge's
+    shared `studio` settings, and `redirect_from` (the server's IP) sends visitors on to `site`.
+    """
+    copy = " ".join(HEADERS)
+    blocks = []
+    for row in rows:
+        slug = row["slug"]
+        blocks.append(
+            f"""
+\t# {row["name"]}
+\tredir /{slug} /{slug}/ 308
+\thandle /{slug}/* {{
+\t\tforward_auth {hub} {{
+\t\t\turi /_hub/auth
+\t\t\tcopy_headers {copy}
+\t\t}}
+\t\treverse_proxy {row["upstream"].removeprefix("http://")}
+\t}}"""
+        )
+    shared = f"\timport studio {snippet}\n" if snippet else ""
+    inner = "".join(f"\t{line}\n" for line in extra.strip().splitlines()) if extra.strip() else ""
+    header = (
+        "# Written by StudioHub, which rewrites it whenever its apps change. Don't edit it here.\n"
+        if snippet
+        else "# Generated by StudioHub. Every app path goes through StudioHub's check first.\n"
+    )
+    moved = (
+        f"\n# The server's address, from before it had a name.\n{redirect_from} {{\n"
+        f"\tredir https://{site}{{uri}} 308\n}}\n"
+        if redirect_from
+        else ""
+    )
+    return f"""{header}{site} {{
+{shared}{inner}
+\t# Never let a browser pretend to be the hub: drop any X-Studio-* header it sends.
+\trequest_header -X-Studio-*
+{"".join(blocks)}
+
+\t# Everything else is StudioHub: sign-in, the dashboard and the account screens.
+\thandle {{
+\t\treverse_proxy {hub}
+\t}}
+}}
+{moved}"""

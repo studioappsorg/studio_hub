@@ -1,0 +1,66 @@
+# Checks every push and pull request: server tests (with a real Caddy, so the gateway and
+# shared-Caddy tests run), linting and types, the web app, and the install scripts.
+# The release workflow runs the same checks first.
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  CADDY_VERSION: "2.10.2"
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: server/pyproject.toml
+      - name: Caddy, for the live gateway tests
+        run: |
+          curl -fsSL "https://github.com/caddyserver/caddy/releases/download/v${CADDY_VERSION}/caddy_${CADDY_VERSION}_linux_amd64.tar.gz" | tar -xz -C "$RUNNER_TEMP" caddy
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy studiohub
+      - run: pytest -q
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint the install scripts
+        run: shellcheck install/*.sh scripts/*.sh
+      - name: Bootstrap dry run
+        run: STUDIOHUB_PUBLIC_IP=203.0.113.10 bash install/bootstrap.sh --dry-run --dir "$RUNNER_TEMP/hub" < /dev/null
+      - name: Catalog
+        run: python3 -c "import json; json.load(open('catalog/catalog.json'))"
