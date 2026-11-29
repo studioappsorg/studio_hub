@@ -84,7 +84,9 @@ class EngineDocker:
     def pull(self, image: str) -> None:
         name, _, digest = image.partition("@")
         query = urllib.parse.urlencode({"fromImage": name, "tag": digest} if digest else {"fromImage": image})
-        self._request("POST", f"/images/create?{query}")
+        # Docker answers a pull with a stream of progress messages, one JSON object per line,
+        # and reports a failed download as a message in that stream, not as an HTTP error.
+        _pull_problem(self._raw("POST", f"/images/create?{query}"), image)
 
     def create(
         self, name: str, image: str, env: dict[str, str], binds: list[str], network: str,
@@ -131,6 +133,21 @@ class EngineDocker:
         stream = self._raw("POST", f"/exec/{exec_id}/start", {"Detach": False, "Tty": False})
         code = self._request("GET", f"/exec/{exec_id}/json")["ExitCode"]
         return int(code if code is not None else 1), _demux(stream)
+
+
+def _pull_problem(stream: bytes, image: str) -> None:
+    """Raise DockerError if a pull's progress stream reports an error."""
+    for line in stream.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            message = json.loads(line)
+        except ValueError:
+            continue  # not a progress message: nothing to report
+        if isinstance(message, dict) and (message.get("error") or message.get("errorDetail")):
+            detail = message.get("error") or message["errorDetail"].get("message", "")
+            raise DockerError(f"Couldn't download {image}: {detail}")
 
 
 def _demux(stream: bytes) -> str:
