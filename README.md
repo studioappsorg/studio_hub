@@ -209,18 +209,18 @@ fetched catalog passes, the hub keeps the one it had.
 
 The catalog lives in this repository, `catalog/catalog.json`. To publish an app version:
 
-1. Tag the app's release (`git tag -a v0.9.1 && git push origin v0.9.1` in MailStudio). Its
-   release workflow pushes the image to GHCR and writes the digest in the run's summary.
-   `scripts/catalog-entry.sh ghcr.io/studioappsorg/mailstudio:0.9.1` prints the same.
-2. **Make the GHCR package public** the first time (GitHub → Packages → mailstudio → Package
+1. Release the app (in Campaign: Actions → Release → Run workflow with `0.10.0`, or push the tag
+   `v0.10.0`). Its release workflow pushes the image to GHCR and writes the digest in the run's summary.
+   `scripts/catalog-entry.sh ghcr.io/studioappsorg/campaign:0.10.0` prints the same.
+2. **Make the GHCR package public** the first time (GitHub → Packages → campaign → Package
    settings → Change visibility). Servers pull images without signing in.
 3. Put the `version` and `image` in `catalog/catalog.json`, and upload the file to the catalog
    address. Hubs offer the update within six hours, or at once with the button.
 
 ```json
-{"slug": "mail", "name": "MailStudio", "description": "…", "version": "0.9.1",
- "image": "ghcr.io/studioappsorg/mailstudio@sha256:…", "port": 8080,
- "env": {"MAILSTUDIO_BASE_URL": "{public_url}/{slug}"}}
+{"slug": "mail", "name": "Campaign", "description": "…", "version": "0.10.0",
+ "image": "ghcr.io/studioappsorg/campaign@sha256:…", "port": 8080,
+ "env": {"CAMPAIGN_BASE_URL": "{public_url}/{slug}"}}
 ```
 
 Installing starts the app on the `studioapps` network as user 10001, gives it the whole data

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prints an app's catalog entry for a released image, pinned by its digest:
 #
-#   scripts/catalog-entry.sh ghcr.io/studioappsorg/mailstudio:0.9.1
+#   scripts/catalog-entry.sh ghcr.io/studioappsorg/campaign:0.10.0
 #
 # Paste the "image" line into catalog/catalog.json (or the whole entry, for a new app), then
 # publish the file at the hub's catalog address (STUDIOHUB_CATALOG_URL). Needs Docker with
