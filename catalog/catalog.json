@@ -31,5 +31,16 @@
     "env": {
       "PAGES_BASE_URL": "{public_url}/{slug}"
     }
+  },
+  {
+    "slug": "timekeeper",
+    "name": "Timekeeper",
+    "description": "Appointment booking: booking pages customers use without an account, your team's hours and calendars, reminders, and no double bookings.",
+    "version": "0.11.0",
+    "image": "ghcr.io/studioappsorg/timekeeper@sha256:505005ae143ea185ec58a018ebbcbffd2b8f0fa7390669e9a7eea584b39a2d47",
+    "port": 8080,
+    "env": {
+      "TIMEKEEPER_BASE_URL": "{public_url}/{slug}"
+    }
   }
 ]
