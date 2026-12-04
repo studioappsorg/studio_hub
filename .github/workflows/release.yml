@@ -1,27 +1,71 @@
-# Publishes a release when a version tag is pushed (git tag -a v0.2.0 && git push origin v0.2.0):
+# Publishes a release, started from Actions → Release → Run workflow (on main, with the version;
+# the release makes the tag) or by pushing a version tag (git tag -a v0.2.0 && git push origin v0.2.0):
+#   0. checks the version is the one in server/pyproject.toml and isn't released yet;
 #   1. runs all the checks (ci.yml);
 #   2. builds the image for Intel/AMD and ARM servers and pushes it to GHCR, tagged with the
 #      version (and latest, unless it's a pre-release);
-#   3. writes the image's digest in the run's summary, for pinning in install/bootstrap.sh.
+#   3. writes the image's digest in the run's summary, for pinning in install/bootstrap.sh;
+#   4. creates a GitHub release, with that digest in its notes.
 name: Release
 
 on:
   push:
     tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, as in server/pyproject.toml (e.g. 1.2.3)"
+        required: true
+        type: string
 
 permissions:
   contents: read
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 env:
+  # v1.2.3: the pushed tag, or "v" + the version typed into Run workflow.
+  TAG: ${{ github.event_name == 'workflow_dispatch' && format('v{0}', inputs.version) || github.ref_name }}
   IMAGE: ghcr.io/${{ github.repository_owner }}/studiohub
 
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: The version is the one in the code, and not released yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${TAG#v}
+          if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::'$version' isn't a version like 1.2.3 or 1.2.3-rc.1"; exit 1
+          fi
+          if [[ $GITHUB_EVENT_NAME == workflow_dispatch && $GITHUB_REF != refs/heads/main ]]; then
+            echo "::error::Run it on main (Use workflow from: main), not ${GITHUB_REF#refs/heads/}"; exit 1
+          fi
+          code=$(sed -n 's/^version = "\(.*\)"$/\1/p' server/pyproject.toml)
+          if [[ $code != "$version" ]]; then
+            echo "::error::server/pyproject.toml says $code, not $version. Set the version first."; exit 1
+          fi
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::$TAG is already released"; exit 1
+          fi
+          if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]] && git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "::error::The tag $TAG already exists; push it again, or delete it first"; exit 1
+          fi
+
   checks:
+    needs: version
     uses: ./.github/workflows/ci.yml
 
   image:
     needs: checks
     runs-on: ubuntu-latest
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
     permissions:
       contents: read
       packages: write
@@ -39,9 +83,9 @@ jobs:
         with:
           images: ${{ env.IMAGE }}
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable=${{ !contains(github.ref, '-') }}
+            type=semver,pattern={{version}},value=${{ env.TAG }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ env.TAG }}
+            type=raw,value=latest,enable=${{ !contains(env.TAG, '-') }}
       - id: build
         uses: docker/build-push-action@v6
         with:
@@ -58,7 +102,7 @@ jobs:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
           {
-            echo "### StudioHub ${GITHUB_REF_NAME#v}"
+            echo "### StudioHub ${TAG#v}"
             echo
             echo "Pin it in install/bootstrap.sh:"
             echo
@@ -66,3 +110,30 @@ jobs:
             echo "${IMAGE}@${DIGEST}"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ needs.image.outputs.digest }}
+        run: |
+          version=${TAG#v}
+          prerelease=""
+          case $version in *-*) prerelease="--prerelease" ;; esac
+          {
+            echo "Image: \`${IMAGE}:${version}\`"
+            echo
+            echo "Pin it in install/bootstrap.sh:"
+            echo
+            echo '```'
+            echo "${IMAGE}@${DIGEST}"
+            echo '```'
+          } > notes.md
+          # --target: from Run workflow the tag doesn't exist yet, so it's made on this commit.
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "StudioHub ${version}" --notes-file notes.md $prerelease
