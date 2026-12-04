@@ -20,5 +20,16 @@
     "env": {
       "LEDGER_BASE_URL": "{public_url}/{slug}"
     }
+  },
+  {
+    "slug": "pages",
+    "name": "Pages",
+    "description": "Websites built from templates and sections: a blog, downloads, forms from Forms and newsletter signups from Campaign.",
+    "version": "0.20.4",
+    "image": "ghcr.io/studioappsorg/pages@sha256:6354833d329902c206e9f7074fcac90fa738fe3e6ba9ae7b02fa10c63a27f531",
+    "port": 8080,
+    "env": {
+      "PAGES_BASE_URL": "{public_url}/{slug}"
+    }
   }
 ]
