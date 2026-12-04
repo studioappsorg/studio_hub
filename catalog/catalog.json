@@ -42,5 +42,16 @@
     "env": {
       "TIMEKEEPER_BASE_URL": "{public_url}/{slug}"
     }
+  },
+  {
+    "slug": "forms",
+    "name": "Forms",
+    "description": "Forms for your website: quote requests, bookings and enquiries, with file uploads, an inbox of answers and emails to you and the sender.",
+    "version": "0.11.0",
+    "image": "ghcr.io/studioappsorg/forms@sha256:86f0b3cb3ea5dbcadf3b4d20c32d64fcecbe09e0170bcd14c15f848dba0ebc17",
+    "port": 8080,
+    "env": {
+      "FORMS_BASE_URL": "{public_url}/{slug}"
+    }
   }
 ]
