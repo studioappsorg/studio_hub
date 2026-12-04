@@ -7,6 +7,9 @@ license = "MIT"
 requires-python = ">=3.12"
 dependencies = [
   "fastapi>=0.115",
+  # FastAPI 0.165's built-in telemetry calls get_logger() the pre-1.46 way; 1.46.0 changed it
+  # (5 Dec 2026) and every request fails. Lift once FastAPI catches up.
+  "opentelemetry-api<1.46",
   "uvicorn[standard]>=0.30",
   "pydantic>=2.7",
   "email-validator>=2.1",
