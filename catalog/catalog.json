@@ -53,5 +53,13 @@
     "env": {
       "FORMS_BASE_URL": "{public_url}/{slug}"
     }
+  },
+  {
+    "slug": "_hub",
+    "kind": "hub",
+    "name": "StudioHub",
+    "version": "0.1.3",
+    "image": "ghcr.io/studioappsorg/studiohub@sha256:7db1c7206842d9ba6dc744d7896d76e423f4b4c5ecaacd9f3c20175f3a154686",
+    "notes": "Updates itself from the Apps screen; the app bar's height for apps."
   }
 ]
