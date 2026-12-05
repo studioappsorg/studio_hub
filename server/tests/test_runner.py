@@ -410,3 +410,24 @@ def test_automatic_studiohub_updates(server: Settings, made: tuple[TestClient, d
     conn = connect(server.database_path)
     assert runner.auto_update_hub(hosted, conn, __version__) is None
     conn.close()
+
+
+def test_the_old_hub_stops_its_container_so_docker_doesnt_restart_it(
+    server: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Docker restarts a hub whose process just ends ("unless-stopped"); one that's stopped stays
+    stopped, so two hubs never run side by side after an update."""
+    docker = FakeDocker()
+    r = runner.Runner(server, docker, get=FakeApps(docker), write_site=lambda _: None)
+    docker.create("0123456789ab", f"{REG}studiohub@sha256:{'0' * 64}", {}, [], "studioapps")
+    docker.start("0123456789ab")
+    monkeypatch.setenv("HOSTNAME", "0123456789ab")
+    ended: list[int] = []
+    monkeypatch.setattr(runner.os, "_exit", lambda code: ended.append(code))
+    r.exit_process()
+    assert "stop 0123456789ab" in docker.calls and not docker.containers["0123456789ab"].running
+    assert ended == [0]
+    # Outside a container (no such name), it simply ends.
+    monkeypatch.setenv("HOSTNAME", "my-laptop")
+    r.exit_process()
+    assert ended == [0, 0] and docker.calls.count("stop 0123456789ab") == 1

@@ -95,7 +95,7 @@ def catalog(settings: Settings) -> list[dict[str, Any]]:
 
 HUB_SLUG = "_hub"
 """The catalog lists the newest StudioHub as an entry with this slug and `"kind": "hub"`.
-Hubs before 0.1.3 leave it out (a slug they reserve), so they never offer it as an app."""
+Hubs before 0.1.4 leave it out (a slug they reserve), so they never offer it as an app."""
 
 HUB_UPDATES = ("notify", "auto")
 """How StudioHub updates itself: tell the owner there's a new version, or install it."""
@@ -327,10 +327,23 @@ class Runner:
         self.get = get
         self.write_site = write_site or site_writer(settings, docker)
         self.upstream_for = upstream_for or (lambda container, port: f"http://{container}:{port}")
-        self.exit_process = exit_process or (lambda: os._exit(0))
+        self.exit_process = exit_process or self._stop_self
         self.health_timeout = health_timeout
         self.poll = poll
         self._log: list[str] = []
+
+    def _stop_self(self) -> None:
+        """Stop this StudioHub once the new one has taken over. Its container is stopped through
+        Docker, not just left: Docker restarts a container whose process ends (the hub's restart
+        policy is "unless-stopped"), but leaves one that was stopped. Inside a container its name
+        is the hostname. Ending the process is the fallback."""
+        me = os.environ.get("HOSTNAME", "")
+        try:
+            if me and self.docker.exists(me):
+                self.docker.stop(me)  # Docker ends this process as part of stopping it
+        except Exception:
+            log.exception("Couldn't stop this StudioHub's container; ending the process instead")
+        os._exit(0)
 
     # ------------------------------------------------------------------ helpers
 

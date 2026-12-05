@@ -236,10 +236,10 @@ The catalog lives in this repository, `catalog/catalog.json`. To publish an app 
 ### Updating StudioHub itself
 
 The catalog also names the newest StudioHub, in an entry with the slug `_hub` and `"kind": "hub"`
-(hubs before 0.1.3 leave it out, since they reserve that slug):
+(hubs before 0.1.4 leave it out, since they reserve that slug):
 
 ```json
-{"slug": "_hub", "kind": "hub", "name": "StudioHub", "version": "0.1.3",
+{"slug": "_hub", "kind": "hub", "name": "StudioHub", "version": "0.1.4",
  "image": "ghcr.io/studioappsorg/studiohub@sha256:…", "notes": "One line on what's new (optional)"}
 ```
 
@@ -258,8 +258,8 @@ and a version that isn't healthy is removed while the old one keeps running. Hos
 is updated by its operator, never by itself.
 
 To publish a StudioHub version: release it (Actions → Release → Run workflow), then put its
-`version` and `image` (from the run's summary) in the `_hub` entry. A hub older than 0.1.3 is
-updated once from the command line (`studiohub update-hub --image …`); from 0.1.3 on, from the
+`version` and `image` (from the run's summary) in the `_hub` entry. A hub older than 0.1.4 is
+updated once from the command line (`studiohub update-hub --image …`); from 0.1.4 on, from the
 Apps screen.
 
 Installing starts the app on the `studioapps` network as user 10001, gives it the whole data
