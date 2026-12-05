@@ -178,13 +178,13 @@ Goal: the owner can see that everything's running, read an app's log without SSH
   - last 500 lines, with download
   - secret patterns masked
   - read-only through the runner; no command execution
-- [ ] **Server screen** (owner, self-hosted only):
+- [x] **Server screen** (owner, self-hosted only):
   - **Domain change:** DNS check, certificate, switch-over, then a new runner job `reconfigure_app` recreates each app with its new base URL. The old domain redirects for 30 days, and the change can be undone within 30 days. The screen warns that passkeys need adding again
   - **Server mail:** the current email screen, plus "Send a test" and the relay option
   - **Backups:** how often, how many to keep, and an off-site target (S3-compatible, Backblaze B2, SFTP) with "Test". `STUDIOHUB_BACKUP_COMMAND` stays as Advanced
   - **Updates:** automatic or notify only, for the hub and per app, with an update window
   - **Support access** moves here
-- [ ] Settings from environment variables move into `server_state`. An environment variable still wins, and the screen shows "set on the server"
+- [x] Settings from environment variables move into `server_state`. An environment variable still wins, and the screen shows "set on the server" (kept in `_hub/settings.env` instead; see Build-Status)
 - [x] Server backups also include `/data/_apps/` and `/data/_hub/`
 
 **Contract 2 rule, starting with Ledger**
