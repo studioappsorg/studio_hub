@@ -13,7 +13,20 @@ from fastapi import APIRouter, FastAPI
 
 from . import __version__, errors, web
 from .accounts import LoginThrottle
-from .api import account, app_api, apps, auth, backups, bar, gateway, server, setup_wizard, system, users
+from .api import (
+    account,
+    app_api,
+    apps,
+    auth,
+    backups,
+    bar,
+    gateway,
+    home,
+    server,
+    setup_wizard,
+    system,
+    users,
+)
 from .config import Settings
 from .db import migrate
 from .docker import EngineDocker
@@ -73,7 +86,8 @@ def create_app(
     errors.install(app)
 
     hub = APIRouter(prefix="/_hub")
-    for module in (system, auth, users, apps, gateway, bar, app_api, backups, account, server, setup_wizard):
+    modules = (system, auth, users, apps, gateway, bar, app_api, backups, account, server, setup_wizard, home)
+    for module in modules:
         hub.include_router(module.router)
     hub.include_router(users.recovery_router)
     app.include_router(hub)

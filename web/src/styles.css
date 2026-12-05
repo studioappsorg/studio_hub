@@ -1,264 +1,5 @@
-/* StudioHub web app. Colours come from --ui-* tokens, switched by [data-theme].
-   The palette is the Studio Apps standard, shared with LedgerStudio and MailStudio. */
-
-:root {
-  /* Studio Apps standard palette (shared with LedgerStudio).
-     Light: warm linen, with the Studio Apps blue as the accent. */
-  --ui-scrollbar: rgba(60, 50, 35, .22);
-  --ui-scrollbar-hover: rgba(60, 50, 35, .42);
-  --ui-bg: #f1ece2;
-  --ui-surface: #faf7f1;
-  --ui-surface-hover: #f2ede3;
-  --ui-border: #e2d9c8;
-  --ui-input-border: #d5cab6;
-  --ui-text: #2f2a22;
-  --ui-label: #5c5244;
-  --ui-muted: #7a6f5e;
-  --ui-accent: #4768da;
-  --ui-accent-hover: #3656c7;
-  --ui-accent-soft: #e3e5ee;
-  --ui-accent-text: #3552b8;
-  --ui-danger: #b83c33;
-  --ui-danger-soft: #f6e5dd;
-  --ui-success: #237a4b;
-  --ui-success-soft: #e3ede0;
-  --ui-focus: #4768da33;
-  --ui-link: var(--ui-accent-text);
-  --radius: 10px;
-
-  /* "only" stops browsers that darken pages by themselves (Chrome's auto dark mode,
-     Edge, Samsung Internet) from turning the linen theme dark. */
-  color-scheme: only light;
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
-  font-size: 15px;
-  line-height: 1.5;
-  color: var(--ui-text);
-  background: var(--ui-bg);
-}
-
-:root[data-theme="dark"] {
-  /* Dark: MindForce navy and blue, identical to LedgerStudio. */
-  --ui-scrollbar: rgba(200, 215, 240, .22);
-  --ui-scrollbar-hover: rgba(200, 215, 240, .42);
-  --ui-bg: #172338;
-  --ui-surface: #1f2e4a;
-  --ui-surface-hover: #283a5a;
-  --ui-border: #31446a;
-  --ui-input-border: #435a85;
-  --ui-text: #e9eef8;
-  --ui-label: #c2cde2;
-  --ui-muted: #9dabc6;
-  --ui-accent: #3b7dd8;
-  --ui-accent-hover: #4a8be3;
-  --ui-accent-soft: #25406a;
-  --ui-accent-text: #cfe1fb;
-  --ui-danger: #f29890;
-  --ui-danger-soft: #45283a;
-  --ui-success: #86d6a8;
-  --ui-success-soft: #1f3f3a;
-  --ui-focus: #5b9bea44;
-  --ui-link: #8db9f2;
-  color-scheme: dark;
-}
-
-*, *::before, *::after { box-sizing: border-box; }
-body { margin: 0; }
-h1, h2, h3, p { margin: 0; }
-button, input, select, textarea { font: inherit; color: inherit; }
-a { color: var(--ui-link); }
-code { font-size: 0.9em; }
-.muted { color: var(--ui-muted); }
-.small { font-size: 13px; }
-
-/* ---- Brand ------------------------------------------------------------- */
-
-.brand { font-size: 19px; font-weight: 800; letter-spacing: -0.5px; }
-.brand__accent { color: var(--ui-accent); }
-a.brand--link { color: inherit; text-decoration: none; white-space: nowrap; }
-a.brand--link:hover .brand__accent { text-decoration: underline; }
-
-/* ---- Buttons ----------------------------------------------------------- */
-
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 9px 15px;
-  border: 1px solid var(--ui-input-border);
-  border-radius: 9px;
-  background: var(--ui-surface);
-  font-weight: 600;
-  font-size: 14px;
-  cursor: pointer;
-}
-.btn:hover:not(:disabled) { background: var(--ui-surface-hover); }
-.btn:disabled { opacity: 0.55; cursor: not-allowed; }
-.btn--primary { background: var(--ui-accent); border-color: var(--ui-accent); color: #fff; }
-.btn--primary:hover:not(:disabled) { background: var(--ui-accent-hover); }
-.btn--danger { color: var(--ui-danger); }
-.btn:focus-visible, .app-bar__link:focus-visible, .setup-nudge:focus-visible, .brand--link:focus-visible, .field input:focus { outline: none; box-shadow: 0 0 0 3px var(--ui-focus); }
-
-/* ---- Forms ------------------------------------------------------------- */
-
-.field { display: flex; flex-direction: column; gap: 6px; }
-.field > span { color: var(--ui-label); font-size: 13px; font-weight: 700; }
-.field input, .field select, .field textarea {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--ui-input-border);
-  border-radius: 8px;
-  background: var(--ui-surface);
-}
-.field input:focus, .field select:focus, .field textarea:focus { border-color: var(--ui-accent); outline: 3px solid var(--ui-focus); }
-.field textarea { resize: vertical; min-height: 96px; line-height: 1.5; }
-.field input[type="color"] { padding: 2px; height: 36px; }
-.field__head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.field__head > span, .field__head > label { color: var(--ui-label); font-size: 13px; font-weight: 700; }
-.field__error { color: var(--ui-danger); }
-.form { display: flex; flex-direction: column; gap: 16px; border: 0; margin: 0; padding: 0; min-width: 0; }
-.hint { color: var(--ui-muted); font-size: 13px; }
-.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.actions { display: flex; gap: 10px; }
-
-/* ---- Cards, notices, empty states -------------------------------------- */
-
-.card {
-  background: var(--ui-surface);
-  border: 1px solid var(--ui-border);
-  border-radius: var(--radius);
-  padding: 24px;
-}
-/* Every screen's content is the same width: the .content column. */
-.form-card { display: flex; flex-direction: column; gap: 16px; margin-bottom: 24px; }
-.form-card h2 { font-size: 17px; }
-
-.notice { padding: 11px 14px; border-radius: 9px; font-size: 14px; background: var(--ui-accent-soft); }
-.notice--error { background: var(--ui-danger-soft); color: var(--ui-danger); }
-.notice--success { background: var(--ui-success-soft); color: var(--ui-success); }
-
-.empty {
-  padding: 48px 24px;
-  border: 1px dashed var(--ui-input-border);
-  border-radius: var(--radius);
-  text-align: center;
-  color: var(--ui-muted);
-}
-.empty h2 { margin-bottom: 8px; color: var(--ui-text); font-size: 17px; }
-
-/* ---- Login and setup --------------------------------------------------- */
-
-.auth { display: grid; place-items: center; min-height: 100vh; padding: 24px; }
-.auth__card { display: flex; flex-direction: column; gap: 16px; width: min(420px, 100%); padding: 32px; }
-.auth__card h1 { font-size: 22px; letter-spacing: -0.3px; }
-
-/* ---- Signed-in layout -------------------------------------------------- */
-
-.shell { display: flex; flex-direction: column; min-height: 100vh; }
-
-/* The app bar: logo, sections, setup reminder and account, across the top of every screen. */
-.app-bar {
-  position: sticky; top: 0; z-index: 20;
-  display: flex; align-items: center; gap: 6px 22px; flex-wrap: wrap; padding: 8px 20px;
-  background: var(--ui-surface); border-bottom: 1px solid var(--ui-border);
-}
-.app-bar .brand { font-size: 18px; }
-.app-bar__nav { display: flex; gap: 2px; }
-.app-bar__link {
-  display: inline-flex; align-items: center; padding: 6px 11px; border-radius: 8px;
-  font-size: 14px; font-weight: 600; color: var(--ui-muted); text-decoration: none; white-space: nowrap;
-}
-.app-bar__link:hover { background: var(--ui-surface-hover); color: var(--ui-text); }
-.app-bar__link.is-active { background: var(--ui-accent-soft); color: var(--ui-accent-text); }
-.app-bar__button { border: 0; background: none; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600; }
-.app-bar__user { display: flex; align-items: center; gap: 2px; margin-left: auto; min-width: 0; }
-.app-bar__user > a { max-width: 220px; overflow: hidden; text-overflow: ellipsis; display: block; line-height: 1.5; }
-
-.content { padding: 32px 40px 64px; max-width: 1180px; width: 100%; margin: 0 auto; }
-.page-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 24px; }
-.page-header h1 { font-size: 24px; letter-spacing: -0.4px; margin-bottom: 4px; }
-
-/* ---- Tables and badges ------------------------------------------------- */
-
-.table {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-  background: var(--ui-surface);
-  border: 1px solid var(--ui-border);
-  border-radius: var(--radius);
-  overflow: hidden;
-}
-.table th, .table td { padding: 12px 16px; text-align: left; vertical-align: top; }
-.table th { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ui-muted); }
-.table td { border-top: 1px solid var(--ui-border); }
-.table__actions { text-align: right; }
-
-.badge {
-  display: inline-block;
-  margin-left: 6px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 700;
-  background: var(--ui-surface-hover);
-  color: var(--ui-muted);
-}
-.table td > .badge:first-child { margin-left: 0; }
-.badge--sending, .badge--scheduled { background: var(--ui-accent-soft); color: var(--ui-accent-text); }
-.badge--sent { background: var(--ui-success-soft); color: var(--ui-success); }
-.badge--paused, .badge--cancelled { background: var(--ui-danger-soft); color: var(--ui-danger); }
-
-/* ---- Everyday screens ------------------------------------------------- */
-
-a.btn { text-decoration: none; color: inherit; }
-a.btn--primary { color: #fff; }
-.page-header__actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-.crumbs { margin-bottom: 10px; font-size: 14px; }
-.crumbs a { text-decoration: none; font-weight: 600; }
-.card__title { font-size: 17px; margin-bottom: 14px; }
-.card + .card, .columns + .card, .card + .danger-zone, .table + .danger-zone { margin-top: 20px; }
-.notice + .notice, .notice + .table, .notice + .card { margin-top: 12px; }
-.page-header + .notice { margin-bottom: 16px; }
-
-.toolbar { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 16px; }
-.toolbar .field { flex: 1; min-width: 200px; }
-.toolbar > .btn { margin-bottom: 1px; }
-.toolbar input.search, .toolbar > select {
-  padding: 9px 12px; border: 1px solid var(--ui-input-border); border-radius: 8px; background: var(--ui-surface);
-}
-.toolbar input.search { flex: 1; min-width: 200px; }
-.toolbar__link { margin-left: auto; align-self: center; font-size: 14px; }
-.more { display: flex; justify-content: center; margin-top: 16px; }
-.row-actions { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-.row-actions .btn { padding: 6px 10px; font-size: 13px; }
-
-.check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
-.check input { margin-top: 4px; accent-color: var(--ui-accent); }
-.check small { display: block; }
-.consent { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.consent legend { color: var(--ui-label); font-size: 13px; font-weight: 700; margin-bottom: 8px; padding: 0; }
-.consent > input:not([type]), .consent > input[type="datetime-local"] {
-  padding: 9px 12px; border: 1px solid var(--ui-input-border); border-radius: 8px; background: var(--ui-surface); width: 100%;
-}
-.inset { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 9px; background: var(--ui-surface-hover); }
-
-.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; align-items: start; }
-.columns .form-card { margin-bottom: 0; }
-.columns > .card + .card { margin-top: 0; }
-.facts { margin: 0; display: grid; gap: 6px; font-size: 14px; }
-.facts div { display: flex; gap: 10px; }
-.facts dt { color: var(--ui-muted); min-width: 110px; }
-.facts dd { margin: 0; }
-.plain-list { list-style: none; margin: 0; padding: 0; }
-.plain-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--ui-border); }
-.plain-list li:first-child { border-top: 0; }
-
-.table--plain { border: 0; border-radius: 0; background: none; }
-.table--plain th { padding-left: 0; }
-.table--plain td { padding-left: 0; }
-.table--compact th, .table--compact td { padding: 6px 12px 6px 0; font-size: 13px; white-space: nowrap; }
-.table-scroll { overflow-x: auto; max-width: 100%; }
+/* StudioHub's own styles. The shared look (tokens, toolbar, side panels, forms, cards) comes
+   from @studioapps/ui's ui.css, loaded first; the accent is its default, the Studio Apps blue. */
 
 /* ---- StudioHub: dashboard ---------------------------------------------- */
 
@@ -295,10 +36,31 @@ a.btn--primary { color: #fff; }
 .job summary { cursor: pointer; }
 .job__log { margin: 6px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--ui-bg); font-size: 12px; white-space: pre-wrap; }
 .table + .card { margin-top: 20px; }
-.btn--link { border: 0; background: none; color: var(--ui-link); text-decoration: underline; padding: 4px 0; }
 
 /* StudioHub's own version and updates, on the Apps screen */
 .hub-version { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding-bottom: 12px; }
 .hub-updates { display: flex; flex-wrap: wrap; gap: 6px 18px; border: 0; padding: 0 0 14px; margin: 0 0 12px; border-bottom: 1px solid var(--ui-border); }
 .hub-updates legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
 .hub-updates label { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ---- StudioHub: the side panels ------------------------------------------ */
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.checklist__steps { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.checklist__steps li { display: flex; align-items: center; gap: 8px; }
+.checklist__steps a { font-weight: 600; }
+.checklist__steps li.is-done { color: var(--ui-muted); }
+.checklist__mark {
+  flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--ui-input-border);
+  display: inline-grid; place-items: center; font-size: 12px; font-weight: 800; line-height: 1;
+}
+.is-done .checklist__mark { border-color: var(--ui-success); background: var(--ui-success); color: var(--ui-surface); }
+.panel-apps { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.panel-apps a {
+  display: flex; align-items: center; gap: 10px; padding: 6px 8px; margin: 0 -8px; border-radius: 8px;
+  color: var(--ui-text); text-decoration: none; font-weight: 600;
+}
+.panel-apps a:hover, .panel-apps a:focus-visible { background: var(--ui-surface-hover); outline: none; }
+.panel-apps img, .panel-apps__dot { width: 22px; height: 22px; border-radius: 6px; background: var(--ui-accent-soft); flex: none; }
+.help p + p { margin-top: 8px; }
+.glance .plain-list li { padding: 6px 0; }

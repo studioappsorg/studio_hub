@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { api, type Session } from '../api';
-import { Brand } from '../nav';
+import { HubBrand as Brand } from '../nav';
 import { Button, Field, Notice, useSubmit } from '../ui';
 
 /** Make a web-address name from a business name, the way the server's rules want it. */

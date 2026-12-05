@@ -1,62 +1,58 @@
-/** The bar across the top of every signed-in screen. */
+/** The toolbar across the top of every signed-in screen (design §3.3). */
 
-import { navigate, Link } from './router';
+import {
+  Brand, Menu, MenuAction, MenuLink, PanelButtons, settingsItem, Toolbar, useTheme, type ToolbarItem,
+} from '@studioapps/ui';
+import { navigate } from './router';
 import { useSession } from './session';
-import { useTheme } from './theme';
 
-export function Brand({ link = false }: { link?: boolean }) {
-  const mark = (
-    <>
-      Studio<span class="brand__accent">Hub</span>
-    </>
-  );
-  return link ? (
-    <Link href="/" class="brand brand--link">
-      {mark}
-    </Link>
-  ) : (
-    <div class="brand">{mark}</div>
-  );
+export function HubBrand({ link = false }: { link?: boolean }) {
+  return <Brand name="Studio" accent="Hub" href={link ? '/' : undefined} />;
 }
 
-export function AppBar() {
+/** Sections this person can use. Sections not built yet aren't shown at all. */
+export function sections(role: string, hosted: boolean, owner: string | null, counts: Record<string, number> = {}): ToolbarItem[] {
+  const admin = role === 'owner' || role === 'admin';
+  const items: ToolbarItem[] = [{ href: '/', label: 'Home' }];
+  if (!admin) return items;
+  items.push({ href: '/people', label: 'People', count: counts['/people'] });
+  items.push({ href: '/apps', label: 'Apps', count: counts['/apps'] });
+  if (hosted) {
+    items.push({ href: '/backups', label: 'Backups', count: counts['/backups'] });
+  } else {
+    items.push({
+      label: 'Server',
+      menu: [
+        { ...settingsItem('/server/email', role === 'owner', owner, 'Email'), hint: 'The mail server for invites and resets' },
+        { href: '/backups', label: 'Backups', hint: 'Every day, or now', count: counts['/backups'] },
+      ],
+    });
+  }
+  return items;
+}
+
+export function AppBar({ path, counts }: { path: string; counts: Record<string, number> }) {
   const { session, signOut } = useSession();
   const [theme, setTheme] = useTheme();
-  const admin = session.user.role === 'owner' || session.user.role === 'admin';
-  const here = location.pathname;
+  const who = session.user.name || session.user.email;
   return (
-    <header class="app-bar">
-      <Brand link />
-      <nav class="app-bar__nav" aria-label="Sections">
-        <Link href="/" class={`app-bar__link${here === '/' ? ' is-active' : ''}`}>
-          Apps
-        </Link>
-        {admin && (
-          <Link href="/account" class={`app-bar__link${here.startsWith('/account') ? ' is-active' : ''}`}>
-            Account
-          </Link>
-        )}
-      </nav>
-      <div class="app-bar__user">
-        <Link href="/me" class={`app-bar__link app-bar__who${here === '/me' ? ' is-active' : ''}`}>
-          {session.user.name || session.user.email} · {session.account.display_name}
-        </Link>
-        <button
-          type="button"
-          class="app-bar__link app-bar__button"
-          aria-label={theme === 'dark' ? 'Use the light theme' : 'Use the dark theme'}
-          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-        >
-          {theme === 'dark' ? 'Light' : 'Dark'}
-        </button>
-        <button
-          type="button"
-          class="app-bar__link app-bar__button"
-          onClick={() => void signOut().then(() => navigate('/', { replace: true }))}
-        >
-          Sign out
-        </button>
-      </div>
-    </header>
+    <Toolbar
+      brand={<HubBrand link />}
+      path={path}
+      items={sections(session.user.role, session.mode === 'hosted', session.owner_name, counts)}
+      end={
+        <>
+          <PanelButtons />
+          <Menu label={<span class="app-bar__who">{who} · {session.account.display_name}</span>} align="right" path={path}>
+            <MenuLink href="/me" label="Your details" hint="Name and password" />
+            <MenuAction
+              label={theme === 'dark' ? 'Use the light theme' : 'Use the dark theme'}
+              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+            />
+            <MenuAction label="Sign out" onClick={() => void signOut().then(() => navigate('/', { replace: true }))} />
+          </Menu>
+        </>
+      }
+    />
   );
 }

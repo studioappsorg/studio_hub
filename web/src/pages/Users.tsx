@@ -2,7 +2,6 @@ import { useState } from 'preact/hooks';
 import { api, type App, type ManagedUser, type RecoveryRequest } from '../api';
 import { Link } from '../router';
 import { useSession } from '../session';
-import { AccountTabs } from './AccountTabs';
 import { Button, CopyText, describe, formatDate, Loading, Notice, PageHeader, useLoad } from '../ui';
 
 export const ROLE_NAMES = { owner: 'Owner', admin: 'Admin', member: 'Member' } as const;
@@ -24,12 +23,11 @@ export function Users() {
 
   return (
     <>
-      <AccountTabs />
       <PageHeader
         title="People"
         intro="Everyone who can sign in here, and the apps each person can open."
         actions={
-          <Link href="/account/users/new" class="btn btn--primary">
+          <Link href="/people/new" class="btn btn--primary">
             Invite someone
           </Link>
         }
@@ -58,7 +56,7 @@ export function Users() {
                   {users.data.map((u) => (
                     <tr key={u.id}>
                       <td>
-                        <Link href={`/account/users/${u.id}`} class="row-link">
+                        <Link href={`/people/${u.id}`} class="row-link">
                           <strong>{u.name || u.email}</strong>
                         </Link>
                         <StatusBadge status={u.status} />

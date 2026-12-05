@@ -12,7 +12,7 @@ export function NoAccess() {
       <p class="muted">
         {admin ? (
           <>
-            You can give yourself access on <Link href={`/account/users/${session.user.id}`}>your page under People</Link>.
+            You can give yourself access on <Link href={`/people/${session.user.id}`}>your page under People</Link>.
           </>
         ) : (
           `Ask the owner of ${session.account.display_name} or an admin to give you access.`

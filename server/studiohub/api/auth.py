@@ -59,10 +59,17 @@ def _session_body(conn: Db, session: accounts.Session) -> dict[str, Any]:
     user = accounts.get_user(conn, session.user_id)
     account = conn.execute("SELECT * FROM accounts WHERE id = ?", (session.account_id,)).fetchone()
     assert user is not None and account is not None
+    owner = conn.execute(
+        "SELECT u.name, u.email FROM users u JOIN account_roles r ON r.user_id = u.id"
+        " WHERE u.account_id = ? AND r.role = 'owner'",
+        (session.account_id,),
+    ).fetchone()
     return {
         "user": accounts.public_user(user),
         "account": accounts.public_account(account),
         "csrf_token": session.csrf_token,
+        # Who to ask about things only the owner can change ("Ask Sam Lee").
+        "owner_name": (owner["name"] or owner["email"]) if owner else None,
     }
 
 

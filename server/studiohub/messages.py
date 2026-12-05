@@ -92,8 +92,8 @@ These people had their own {app} logins at {account}. They now sign in with Stud
 {listing}
 
 Each has been emailed a link to choose a Studio Apps password. Until they do, they can't sign in.
-You can see who's still to do it, and send their link again, under Account > People:
+You can see who's still to do it, and send their link again, under People:
 
-{address}/account
+{address}/people
 """,
     )

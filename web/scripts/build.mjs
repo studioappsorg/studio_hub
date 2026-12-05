@@ -19,7 +19,12 @@ const options = {
   logLevel: 'info',
 };
 
-const STATIC = [['index.html', 'dist/index.html'], ['src/styles.css', 'dist/styles.css']];
+// The shared look (@studioapps/ui) loads first, then the hub's own styles on top of it.
+const STATIC = [
+  ['index.html', 'dist/index.html'],
+  ['node_modules/@studioapps/ui/src/ui.css', 'dist/ui.css'],
+  ['src/styles.css', 'dist/styles.css'],
+];
 
 await mkdir('dist', { recursive: true });
 for (const [from, to] of STATIC) await copyFile(from, to);
