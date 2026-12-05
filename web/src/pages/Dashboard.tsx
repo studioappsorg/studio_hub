@@ -1,50 +1,142 @@
-import { api, type AppTile } from '../api';
+import { useState } from 'preact/hooks';
+import { api, type ActivityItem, type HomeTile, type HomeView } from '../api';
 import { Link } from '../router';
 import { useSession } from '../session';
 import { EmptyState, Loading, PageHeader, useLoad } from '../ui';
 
-/** The apps this person can open. A plain link: each app is its own page under this address. */
+const number = new Intl.NumberFormat();
+
+function shown(f: HomeTile['figures'][number]): string {
+  if (f.text) return f.text;
+  if (f.value === null) return '—';
+  return f.format === 'percent' ? `${number.format(f.value)}%` : number.format(f.value);
+}
+
+const when = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+
+/** Home (design §7): each app with its figures, and what's happened lately. Needs attention is
+ * in the left panel, as on every screen. Figures and activity come from the apps, filtered to
+ * what this person may see. */
 export function Dashboard() {
   const { session } = useSession();
-  const [apps] = useLoad(() => api<{ data: AppTile[] }>('/me/apps'));
+  const [home, reload] = useLoad(() => api<HomeView>('/me/home'));
   const admin = session.user.role === 'owner' || session.user.role === 'admin';
   const first = (session.user.name || session.user.email).split(/[\s@]/)[0];
 
   return (
     <>
       <PageHeader title={`Hello, ${first}`} intro={`Your apps at ${session.account.display_name}.`} />
-      <Loading result={apps}>
-        {() =>
-          apps.state === 'ready' && apps.data.data.length ? (
-            <ul class="app-grid">
-              {apps.data.data.map((app) => (
-                <li key={app.slug}>
-                  <a class="app-tile card" href={app.path}>
-                    {app.icon ? <img class="app-tile__icon" src={app.icon} alt="" /> : <span class="app-tile__icon" />}
-                    <span class="app-tile__name">{app.name}</span>
-                    <span class="muted small">{app.role}</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <EmptyState
-              title="No apps yet"
-              action={admin && (
-                <Link href="/apps" class="btn btn--primary">
-                  Add your first app
-                </Link>
-              )}
-            >
-              <p class="muted">
-                {admin
-                  ? 'Apps you add for your team will appear here.'
-                  : "Your account owner hasn't given you any apps yet. Ask them to add you."}
-              </p>
-            </EmptyState>
-          )
-        }
+      <Loading result={home}>
+        {() => {
+          if (home.state !== 'ready') return null;
+          const { tiles, activity } = home.data;
+          if (!tiles.length)
+            return (
+              <EmptyState
+                title="No apps yet"
+                action={admin && (
+                  <Link href="/apps" class="btn btn--primary">
+                    Add your first app
+                  </Link>
+                )}
+              >
+                <p class="muted">
+                  {admin
+                    ? 'Apps you add for your team will appear here.'
+                    : "Your account owner hasn't given you any apps yet. Ask them to add you."}
+                </p>
+              </EmptyState>
+            );
+          return (
+            <>
+              <ul class="app-grid">
+                {tiles.map((tile) => (
+                  <li key={tile.slug}>
+                    <Tile tile={tile} onChanged={reload} />
+                  </li>
+                ))}
+              </ul>
+              <Activity items={activity} />
+            </>
+          );
+        }}
       </Loading>
     </>
+  );
+}
+
+function Tile({ tile, onChanged }: { tile: HomeTile; onChanged: () => void }) {
+  const [choosing, setChoosing] = useState(false);
+  const [picked, setPicked] = useState<string[]>(tile.chosen);
+  const toggle = (id: string) =>
+    setPicked(picked.includes(id) ? picked.filter((p) => p !== id) : [...picked, id].slice(-2));
+  const save = () =>
+    void api(`/me/home/tiles/${tile.slug}`, 'PUT', { stats: picked }).then(() => {
+      setChoosing(false);
+      onChanged();
+    });
+
+  return (
+    <div class="app-tile card">
+      <a class="app-tile__head" href={tile.path}>
+        {tile.icon ? <img class="app-tile__icon" src={tile.icon} alt="" /> : <span class="app-tile__icon" />}
+        <span>
+          <span class="app-tile__name">{tile.name}</span>
+          <span class="muted small app-tile__role">{tile.role}</span>
+        </span>
+      </a>
+      {tile.figures.length > 0 && (
+        <dl class="app-tile__figures">
+          {tile.figures.map((f) => (
+            <a key={f.id} class="figure" href={f.link}>
+              <dt class="small muted">{f.label}</dt>
+              <dd>{shown(f)}</dd>
+            </a>
+          ))}
+        </dl>
+      )}
+      {tile.unavailable && <p class="small muted">Figures will be back when {tile.name} answers again.</p>}
+      {tile.available.length > 1 && !choosing && (
+        <button type="button" class="btn btn--link small app-tile__choose" onClick={() => { setPicked(tile.chosen); setChoosing(true); }}>
+          Choose figures
+        </button>
+      )}
+      {choosing && (
+        <fieldset class="app-tile__picker">
+          <legend class="small">Show up to two</legend>
+          {tile.available.map((s) => (
+            <label key={s.id} class="small">
+              <input type="checkbox" checked={picked.includes(s.id)} onChange={() => toggle(s.id)} /> {s.label}
+            </label>
+          ))}
+          <div class="row-actions row-actions--left">
+            <button type="button" class="btn btn--primary small" onClick={save}>Save</button>
+            <button type="button" class="btn btn--plain small" onClick={() => setChoosing(false)}>Cancel</button>
+          </div>
+        </fieldset>
+      )}
+    </div>
+  );
+}
+
+function Activity({ items }: { items: ActivityItem[] }) {
+  return (
+    <section class="card activity">
+      <h2 class="card__title">Recent activity</h2>
+      {items.length ? (
+        <ul class="activity__list">
+          {items.map((item, i) => (
+            <li key={i}>
+              <a href={item.link}>{item.text}</a>
+              <span class="small muted">
+                {item.app_name} · {when.format(new Date(item.at))}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="muted small">Nothing yet. Paid invoices, new bookings, form answers and the like show here as they happen.</p>
+      )}
+    </section>
   );
 }

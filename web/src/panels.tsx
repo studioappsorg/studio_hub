@@ -6,12 +6,12 @@
  */
 
 import { Link } from '@studioapps/ui';
-import type { AppTile, Attention } from './api';
+import { api, type AppTile, type Attention, type AttentionItem } from './api';
 import { useGlance } from './glance';
 import { helpFor } from './help';
 import type { Loaded } from './ui';
 
-export function NeedsAttention({ attention, apps }: { attention: Loaded<Attention>; apps: Loaded<{ data: AppTile[] }> }) {
+export function NeedsAttention({ attention, apps, onChanged }: { attention: Loaded<Attention>; apps: Loaded<{ data: AppTile[] }>; onChanged?: () => void }) {
   const data = attention.state === 'ready' ? attention.data : null;
   const checklist = data?.checklist ?? [];
   const items = data?.items ?? [];
@@ -46,9 +46,18 @@ export function NeedsAttention({ attention, apps }: { attention: Loaded<Attentio
           <ul class="needs__list">
             {items.map((item) => (
               <li key={item.key} class={`needs__item needs__item--${item.tone}`}>
-                <Link href={item.href} class="needs__link">
-                  <span class="needs__title">{item.title}</span>
-                </Link>
+                <div class="needs__row">
+                  {item.app ? (
+                    <a href={item.href} class="needs__link">
+                      <span class="needs__title">{item.title}</span>
+                    </a>
+                  ) : (
+                    <Link href={item.href} class="needs__link">
+                      <span class="needs__title">{item.title}</span>
+                    </Link>
+                  )}
+                  {onChanged && <PutAside item={item} onDone={onChanged} />}
+                </div>
                 {item.detail && <div class="needs__detail">{item.detail}</div>}
               </li>
             ))}
@@ -73,6 +82,21 @@ export function NeedsAttention({ attention, apps }: { attention: Loaded<Attentio
         </section>
       )}
     </>
+  );
+}
+
+/** Put an item aside for a day; it comes back sooner if there are more of it. */
+function PutAside({ item, onDone }: { item: AttentionItem; onDone: () => void }) {
+  return (
+    <button
+      type="button"
+      class="needs__aside"
+      title="Put aside for a day"
+      aria-label={`Put "${item.title}" aside for a day`}
+      onClick={() => void api(`/me/attention/${encodeURIComponent(item.key)}/dismiss`, 'POST', { count: item.count ?? 0 }).then(onDone)}
+    >
+      ×
+    </button>
   );
 }
 

@@ -143,6 +143,8 @@ class Event(Strict):
     actor: dict[str, Any] | None = None
     data: dict[str, Any] | None = None
     caused_by: Annotated[str | None, Field(max_length=100)] = None
+    link: Annotated[str | None, Field(max_length=300)] = None
+    """Where the record is, inside the app ("/ledger/invoices/inv_1"), for the activity feed."""
 
 
 _PLACEHOLDER = re.compile(r"\{([a-zA-Z0-9_.]+)\}")
@@ -178,7 +180,7 @@ def event(body: Event, conn: Db, app: CallingApp) -> Response:
             return Response(status_code=204)  # already have it
         conn.execute(
             "INSERT INTO events (id, app_id, account_id, type, payload, received_at, app_event_id,"
-            " occurred_at, caused_by, feed_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " occurred_at, caused_by, feed_text, link) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 new_id("event"),
                 app["id"],
@@ -190,6 +192,7 @@ def event(body: Event, conn: Db, app: CallingApp) -> Response:
                 body.occurred_at,
                 body.caused_by,
                 text,
+                body.link or "",
             ),
         )
         if body.type == "started" and isinstance(data.get("version"), str):
