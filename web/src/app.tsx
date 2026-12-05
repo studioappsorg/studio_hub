@@ -8,6 +8,7 @@ import { Backups, DeletionBanner } from './pages/Backups';
 import { Business, Joining, RoleNames, Sending } from './pages/Business';
 import { Dashboard } from './pages/Dashboard';
 import { Devices } from './pages/Devices';
+import { DomainSettings } from './pages/Domain';
 import { EmailSettings } from './pages/EmailSettings';
 import { History } from './pages/History';
 import { InviteUser } from './pages/InviteUser';
@@ -179,6 +180,12 @@ function Shell() {
     page = (
       <SettingsGate allowed={role === 'owner'} owner={session.owner_name}>
         <EmailSettings />
+      </SettingsGate>
+    );
+  else if (admin && selfHosted && path === '/server/domain')
+    page = (
+      <SettingsGate allowed={role === 'owner'} owner={session.owner_name}>
+        <DomainSettings />
       </SettingsGate>
     );
   else page = <NotFound />;

@@ -1,6 +1,7 @@
-"""/_hub/server/settings: the server's own settings after setup (design §9), owners on a
-self-hosted server only. Kept in `_hub/settings.env` with the domain, so they're in the
-server's backups. A setting the server's environment sets wins, and shows as "set on the server".
+"""/_hub/server/settings and /_hub/server/domain: the server's own settings after setup
+(design §9), owners on a self-hosted server only. The domain change is in domain.py.
+Settings are kept in `_hub/settings.env` with the domain, so they're in the server's backups.
+A setting the server's environment sets wins, and shows as "set on the server".
 Saving restarts the hub (a few seconds) so every part of it uses the new values."""
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from fastapi import APIRouter, Request
 from pydantic import EmailStr, Field
 
 from .. import audit
+from .. import domain as domains
 from ..config import SET_ON_SERVER, Settings, save_settings
 from ..deps import Db, Owner
 from ..errors import ProblemError
@@ -164,3 +166,87 @@ def test_offsite(body: OffsiteTest, request: Request, conn: Db, owner: Owner) ->
     worked = "it worked" if result.returncode == 0 else "it failed"
     audit.note(conn, request, owner, "backups", "server.backups_test", f"Tested the off-site copy: {worked}")
     return {"ok": result.returncode == 0, "output": output}
+
+
+# ---------------------------------------------------------------------------------- domain
+
+
+def _domain_tools(request: Request, settings: Settings) -> dict[str, Any]:
+    from ..docker import EngineDocker
+    from ..runner import http_get, site_writer
+
+    state = request.app.state
+    write = getattr(state, "site_writer", None)
+    if write is None and settings.edge_sites_dir:
+        write = site_writer(settings, EngineDocker(settings.docker_socket))
+    return {
+        "resolver": getattr(state, "resolver", domains.resolve),
+        "write": write,
+        "get": getattr(state, "http_get", http_get),
+        **getattr(state, "domain_timing", {}),
+    }
+
+
+@router.get("/domain", summary="The hub's domain, and the one before it while it still redirects")
+def get_domain(request: Request, conn: Db, owner: Owner) -> dict[str, Any]:
+    return domains.view(_self_hosted(request), conn)
+
+
+class DomainName(Strict):
+    domain: Annotated[str, Field(min_length=4, max_length=253)]
+
+
+@router.post("/domain/check", summary="Does a domain point at this server yet?")
+def check_domain(body: DomainName, request: Request, owner: Owner) -> dict[str, Any]:
+    settings = _self_hosted(request)
+    resolver = getattr(request.app.state, "resolver", domains.resolve)
+    return domains.dns(settings, resolver, domains.normalise(body.domain))
+
+
+class DomainChange(Strict):
+    domain: Annotated[str, Field(min_length=4, max_length=253)]
+    confirm: Annotated[str, Field(max_length=253)]
+    """The new domain typed again: a dangerous change is confirmed by typing its name."""
+
+
+def _move(request: Request, conn: Db, owner: Owner, domain: str, undo: bool) -> dict[str, Any]:
+    settings = _self_hosted(request)
+    result = domains.change(settings, conn, domain, by=owner.user_id, **_domain_tools(request, settings))
+    old = result["previous"] or settings.base_url
+    summary = (
+        f"Put the domain back to {domain} (it was {old})"
+        if undo
+        else f"Moved StudioHub from {old} to {domain}"
+    )
+    audit.note(conn, request, owner, "settings", "server.domain_undone" if undo else "server.domain",
+               summary, details={"domain": domain, "previous": result["previous"]})  # fmt: skip
+    return {**result, "restarting": restart_soon(settings)}
+
+
+@router.put("/domain", summary="Move StudioHub and its apps to a new domain")
+def put_domain(body: DomainChange, request: Request, conn: Db, owner: Owner) -> dict[str, Any]:
+    """Checks the DNS and the certificate first; if either isn't ready, nothing changes. The old
+    domain then redirects for 30 days, and the change can be undone in that time."""
+    domain = domains.normalise(body.domain)
+    if body.confirm.strip().lower() != domain:
+        raise ProblemError(422, "not-confirmed", "Type the new domain to confirm", None)
+    return _move(request, conn, owner, domain, undo=False)
+
+
+class DomainUndo(Strict):
+    confirm: Annotated[str, Field(max_length=253)]
+    """The previous domain typed again."""
+
+
+@router.post("/domain/undo", summary="Go back to the previous domain (within 30 days)")
+def undo_domain(body: DomainUndo, request: Request, conn: Db, owner: Owner) -> dict[str, Any]:
+    _self_hosted(request)
+    earlier = domains.previous(conn)
+    if earlier is None:
+        raise ProblemError(
+            409, "nothing-to-undo", "There's no domain change to undo",
+            f"A change can be undone for {domains.REDIRECT_DAYS} days.",
+        )  # fmt: skip
+    if body.confirm.strip().lower() != earlier[0]:
+        raise ProblemError(422, "not-confirmed", "Type the previous domain to confirm", None)
+    return _move(request, conn, owner, earlier[0], undo=True)

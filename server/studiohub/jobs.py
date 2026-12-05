@@ -279,6 +279,13 @@ class JobRunner:
                     log.info("A newer StudioHub is in the catalog; updating to it (automatic updates are on)")
             except Exception as exc:
                 log.warning("Couldn't start the automatic StudioHub update: %s", exc)
+            from .domain import expire
+            from .runner import request
+
+            if not self.settings.hosted and expire(conn):
+                log.info("The old domain's 30 days are over; it no longer redirects")
+                with transaction(conn):
+                    request(conn, "reload_routes")
             for account in due_for_backup(self.settings, conn):
                 try:
                     backup(self.settings, conn, account, "scheduled")

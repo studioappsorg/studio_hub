@@ -34,6 +34,7 @@ export function sections(role: string, hosted: boolean, owner: string | null, co
       menu: [
         { ...settingsItem('/server/email', role === 'owner', owner, 'Email'), hint: 'The mail server for invites and resets' },
         { href: '/backups', label: 'Backups', hint: 'Every day, or now', count: counts['/backups'] },
+        { ...settingsItem('/server/domain', role === 'owner', owner, 'Domain'), hint: 'The address of StudioHub and its apps' },
       ],
     });
   }

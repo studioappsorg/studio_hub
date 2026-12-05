@@ -12,16 +12,14 @@ from __future__ import annotations
 
 import dataclasses
 import os
-import re
-import socket
 import threading
-from collections.abc import Callable
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Request, Response
 from pydantic import EmailStr, Field
 
 from .. import audit, install
+from .. import domain as domains
 from ..config import Settings, save_settings
 from ..deps import Db, Owner
 from ..docker import EngineDocker
@@ -32,16 +30,10 @@ from ..runner import routes_config, site_writer
 from ..schemas import Strict
 
 router = APIRouter(prefix="/setup", tags=["Setup"])
-_HOSTNAME = re.compile(r"^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 
-Resolver = Callable[[str], set[str]]
-
-
-def resolve(domain: str) -> set[str]:
-    try:
-        return {str(info[4][0]) for info in socket.getaddrinfo(domain, None)}
-    except OSError:
-        return set()
+Resolver = domains.Resolver
+resolve = domains.resolve
+_domain = domains.normalise
 
 
 def _before_setup(request: Request, conn: Db, token: str) -> Settings:
@@ -91,29 +83,12 @@ class Domain(Strict):
     domain: Annotated[str, Field(min_length=4, max_length=253)]
 
 
-def _domain(value: str) -> str:
-    domain = value.strip().lower().removeprefix("https://").removeprefix("http://").strip("/")
-    if not _HOSTNAME.match(domain):
-        raise ProblemError(
-            422, "bad-domain", "That isn't a domain name", "For example: studio.yourbusiness.com"
-        )
-    return domain
-
-
 @router.post("/dns", summary="Does the domain point at this server yet?")
 def check_dns(body: Domain, request: Request, conn: Db) -> dict[str, Any]:
     settings = _before_setup(request, conn, body.token)
     domain = _domain(body.domain)
     resolver: Resolver = getattr(request.app.state, "resolver", resolve)
-    found = sorted(resolver(domain))
-    expected = settings.public_ip
-    return {
-        "domain": domain,
-        "expected": expected,
-        "found": found,
-        "ok": bool(found) and (not expected or expected in found),
-        "record": {"type": "A", "name": domain, "value": expected or "this server's IP address"},
-    }
+    return domains.dns(settings, resolver, domain)
 
 
 @router.post("/domain", summary="Use this domain from now on")
