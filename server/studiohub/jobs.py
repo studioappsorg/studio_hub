@@ -34,6 +34,11 @@ log = logging.getLogger("studiohub")
 BACKOFF = (10, 30, 120, 600, 1800, 3600, 3 * 3600, 6 * 3600)
 """Seconds to wait before each retry. After the last, the job is marked failed."""
 
+
+class Later(Exception):
+    """The job can't run yet; try again shortly without counting it as a failure."""
+
+
 Transport = Callable[[str, str, dict[str, str], bytes | None], tuple[int, bytes]]
 
 
@@ -67,7 +72,7 @@ def enqueue(
     user_id: str | None = None,
     payload: dict[str, Any] | None = None,
 ) -> None:
-    if kind in ("user", "sync"):
+    if kind in ("user", "sync", "settings", "settings_offer"):
         # The newest state is what gets sent, so one pending job per user (or account) is enough.
         pending = conn.execute(
             "SELECT 1 FROM jobs WHERE status = 'pending' AND type = ? AND app_id = ? AND account_id = ?"
@@ -146,14 +151,25 @@ class JobRunner:
         *,
         mailer: Mailer | None = None,
         batch: int = 20,
+        sender_factory: Any = None,
     ) -> None:
         self.settings = settings
         self.transport = transport
         self.mailer = mailer or configured_mailer(settings)
+        self.sender_factory = sender_factory
         self.batch = batch
         self._housekept = datetime.min.replace(tzinfo=UTC)
 
-    def _call(self, app: sqlite3.Row, method: str, path: str, body: dict[str, Any] | None = None) -> Any:
+    def _call(
+        self,
+        app: sqlite3.Row,
+        method: str,
+        path: str,
+        body: dict[str, Any] | None = None,
+        *,
+        missing_ok: bool = False,
+        headers: dict[str, str] | None = None,
+    ) -> Any:
         key = ensure_signing_key(self.settings)
         conn = connect(self.settings.database_path)
         try:
@@ -161,14 +177,14 @@ class JobRunner:
         finally:
             conn.close()
         token = jws.sign(key, {"iss": install, "aud": app["slug"], "sub": "studiohub"})
-        headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+        headers = {"Authorization": f"Bearer {token}", "Accept": "application/json", **(headers or {})}
         data = None
         if body is not None:
             headers["Content-Type"] = "application/json"
             data = json.dumps(body).encode()
         status, reply = self.transport(method, app["upstream"].rstrip("/") + path, headers, data)
-        if status == 404 and method == "DELETE":
-            return None  # already gone
+        if status == 404 and (method == "DELETE" or missing_ok):
+            return None  # already gone, or an app without this endpoint
         if not 200 <= status < 300:
             raise RuntimeError(f"{method} {path} answered {status}: {reply[:200].decode(errors='replace')}")
         return json.loads(reply) if reply.strip() else None
@@ -198,6 +214,23 @@ class JobRunner:
             self._call(app, "POST", f"{base}/deprovision", {})
         elif kind == "sync":
             self._call(app, "POST", f"{base}/sync", {})
+        elif kind == "settings_offer":
+            from . import business
+
+            have = self._call(app, "GET", f"{base}/settings", missing_ok=True) or {}
+            with transaction(conn):
+                business.record_offer(conn, job["account_id"], app["id"], dict(have.get("settings") or {}))
+        elif kind == "settings":
+            from . import business
+
+            asking = conn.execute(
+                "SELECT 1 FROM jobs WHERE status = 'pending' AND type = 'settings_offer' AND app_id = ?"
+                " AND account_id = ? AND id != ?",
+                (app["id"], job["account_id"], job["id"]),
+            ).fetchone()
+            if asking:
+                raise Later("Waiting to hear the app's own settings first")
+            self._call(app, "PUT", f"{base}/settings", business.document(conn, job["account_id"], app))
         elif kind == "import_local":
             from .imports import import_logins
 
@@ -245,11 +278,13 @@ class JobRunner:
                 except Exception:
                     log.exception("Backup of %s failed", account["username"])
             purge_due(self.settings, conn)
+            from .appmail import trim as trim_mail
             from .audit import trim
 
             with transaction(conn):
                 if gone := trim(conn):
                     log.info("Removed %d History entries over a year old", gone)
+                trim_mail(conn)
         finally:
             conn.close()
 
@@ -266,19 +301,34 @@ class JobRunner:
         try:
             due = conn.execute(
                 "SELECT * FROM jobs WHERE status = 'pending' AND next_attempt_at <= ?"
-                " ORDER BY next_attempt_at, created_at LIMIT ?",
+                " ORDER BY next_attempt_at, created_at, rowid LIMIT ?",
                 (_iso(at), self.batch),
             ).fetchall()
             for job in due:
                 try:
                     self._run(conn, job)
+                except Later as exc:
+                    with transaction(conn):
+                        conn.execute(
+                            "UPDATE jobs SET next_attempt_at = ?, last_error = ? WHERE id = ?",
+                            (_iso(at + timedelta(seconds=5)), str(exc), job["id"]),
+                        )
                 except Exception as exc:
                     self._failed(conn, job, str(exc), at)
                 else:
                     self._done(conn, job, at)
-            return len(due)
+            return len(due) + self.send_mail(conn, at)
         finally:
             conn.close()
+
+    def send_mail(self, conn: sqlite3.Connection, at: datetime) -> int:
+        """Email apps handed to the hub (design §5.3)."""
+        from . import appmail
+
+        return appmail.send_due(
+            conn, self.settings, call=self._call, server_mailer=self.mailer,
+            factory=self.sender_factory or appmail.sender_for, moment=at,
+        )  # fmt: skip
 
     def _done(self, conn: sqlite3.Connection, job: sqlite3.Row, at: datetime) -> None:
         with transaction(conn):

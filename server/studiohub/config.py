@@ -136,6 +136,10 @@ class Settings:
     smtp_password: str = ""
     mail_from: str = "StudioHub <no-reply@localhost>"
 
+    relay_host: str = ""
+    """The Studio Apps sending relay's SMTP server (STUDIOHUB_RELAY_HOST), for accounts whose
+    Business > Sending uses the relay. Empty: the relay isn't offered."""
+
     @property
     def secure_cookies(self) -> bool:
         return self.base_url.startswith("https://")
@@ -226,6 +230,7 @@ class Settings:
             smtp_security=os.environ.get("STUDIOHUB_SMTP_SECURITY", "starttls"),
             smtp_username=os.environ.get("STUDIOHUB_SMTP_USERNAME", ""),
             smtp_password=os.environ.get("STUDIOHUB_SMTP_PASSWORD", ""),
+            relay_host=os.environ.get("STUDIOHUB_RELAY_HOST", ""),
             mail_from=os.environ.get("STUDIOHUB_MAIL_FROM", "StudioHub <no-reply@localhost>"),
         )
 

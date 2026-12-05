@@ -15,6 +15,14 @@ export function sections(role: string, hosted: boolean, owner: string | null, co
   const admin = role === 'owner' || role === 'admin';
   const items: ToolbarItem[] = [{ href: '/', label: 'Home' }];
   if (!admin) return items;
+  items.push({
+    label: 'Business',
+    menu: [
+      { href: '/business', label: 'Details', hint: 'Name, logo, country and tax', count: counts['/business/joining'] },
+      { href: '/business/sending', label: 'Sending email', hint: 'How your apps send email', count: counts['/business/sending'] },
+      { href: '/business/roles', label: 'Role names', hint: 'What each role is called' },
+    ],
+  });
   items.push({ href: '/people', label: 'People', count: counts['/people'] });
   items.push({ href: '/apps', label: 'Apps', count: counts['/apps'] });
   items.push({ href: '/history', label: 'History' });

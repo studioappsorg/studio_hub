@@ -20,6 +20,7 @@ from .api import (
     auth,
     backups,
     bar,
+    business,
     gateway,
     history,
     home,
@@ -54,7 +55,12 @@ def create_app(
         stop = threading.Event()
         threads = []
         if settings.run_jobs:
-            pusher = JobRunner(settings, transport or http, mailer=app.state.mailer)
+            pusher = JobRunner(
+                settings,
+                transport or http,
+                mailer=app.state.mailer,
+                sender_factory=getattr(app.state, "mail_sender_factory", None),
+            )
             threads.append(
                 threading.Thread(target=pusher.run, args=(stop,), name="studiohub-jobs", daemon=True)
             )
@@ -101,6 +107,7 @@ def create_app(
         setup_wizard,
         home,
         history,
+        business,
     )
     for module in modules:
         hub.include_router(module.router)

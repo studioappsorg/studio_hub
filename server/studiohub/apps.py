@@ -143,9 +143,10 @@ def manifest_of(row: sqlite3.Row) -> Manifest:
 
 def register(conn: sqlite3.Connection, manifest: Manifest, upstream: str) -> str:
     """Add an app, or update it when its slug is already known. Returns its ID."""
-    existing = conn.execute("SELECT id FROM apps WHERE slug = ?", (manifest.slug,)).fetchone()
+    existing = conn.execute("SELECT id, manifest FROM apps WHERE slug = ?", (manifest.slug,)).fetchone()
     data = manifest.model_dump_json()
     if existing:
+        existing_manifest = Manifest.model_validate(json.loads(existing["manifest"]))
         conn.execute(
             "UPDATE apps SET name = ?, version = ?, manifest = ?, upstream = ? WHERE id = ?",
             (manifest.name, manifest.version, data, upstream, existing["id"]),
@@ -157,6 +158,12 @@ def register(conn: sqlite3.Connection, manifest: Manifest, upstream: str) -> str
             f"UPDATE grants SET role = ? WHERE app_id = ? AND role NOT IN ({','.join('?' * len(roles))})",
             (manifest.default_role, app_id, *roles),
         )
+        if manifest.uses_settings and not existing_manifest.uses_settings:
+            # Updated to a version that uses the shared settings: treat it as joining (design §5.4).
+            from . import business
+
+            for row in conn.execute("SELECT account_id FROM account_apps WHERE app_id = ?", (app_id,)):
+                business.app_joined(conn, row["account_id"], app_id)
         return app_id
     app_id = new_id("app")
     conn.execute(
@@ -178,6 +185,9 @@ def enable(conn: sqlite3.Connection, account_id: str, app_id: str) -> None:
     if added:
         jobs.enqueue(conn, "provision", app_id, account_id)
         jobs.enqueue(conn, "import_local", app_id, account_id)  # any logins the app kept itself
+        from . import business
+
+        business.app_joined(conn, account_id, app_id)
 
 
 def new_credential(conn: sqlite3.Connection, app_id: str, credential: str | None = None) -> str:

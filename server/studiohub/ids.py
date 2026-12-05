@@ -25,6 +25,8 @@ PREFIXES: Final = {
     "install": "ins",
     "session": "ses",
     "audit": "aud",
+    "mail": "mail",
+    "offer": "ofr",
 }
 
 

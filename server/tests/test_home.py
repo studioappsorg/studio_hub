@@ -27,7 +27,10 @@ def test_new_owner_sees_the_checklist_and_nothing_wrong(client: TestClient, owne
     body = attention(client)
     assert body["items"] == []
     steps = {s["key"]: s["done"] for s in body["checklist"]}
-    assert steps == {"email": False, "first-app": False, "team": False, "backups": False}
+    assert steps == {
+        "business": False, "sending": False, "email": False,
+        "first-app": False, "team": False, "backups": False,
+    }  # fmt: skip
     assert all(str(s["href"]).startswith("/") for s in body["checklist"])
 
 
@@ -68,7 +71,10 @@ def test_items_for_owners_and_admins(
     body = attention(client)
     assert "no-backup" not in [i["key"] for i in body["items"]]
     steps = {s["key"]: s["done"] for s in body["checklist"]}
-    assert steps == {"email": False, "first-app": True, "team": True, "backups": True}
+    assert steps == {
+        "business": False, "sending": False, "email": False,
+        "first-app": True, "team": True, "backups": True,
+    }  # fmt: skip
 
 
 def test_members_see_no_hub_items(
@@ -86,6 +92,7 @@ def test_checklist_goes_once_everything_is_done(
     app.state.settings = replace(settings, smtp_host="smtp.example.com")  # type: ignore[attr-defined]
     client.post("/_hub/users", json={"email": "bo@example.com"}, headers=with_apps)
     client.post("/_hub/backups", headers=with_apps)
+    client.put("/_hub/account/settings/profile", json={"business_name": "Acme"}, headers=with_apps)
     assert attention(client)["checklist"] == []
 
 

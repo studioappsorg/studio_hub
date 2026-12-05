@@ -79,3 +79,37 @@
 .history-entry .badge { margin-left: 6px; }
 .devices .badge { margin-left: 8px; }
 .panel-section.glance h3 { text-transform: none; letter-spacing: 0; color: var(--ui-text); font-size: 16px; }
+
+/* ---- Business (F2) -------------------------------------------------------- */
+
+.card__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.card__head h2 { margin: 0; }
+.span-2 { grid-column: 1 / -1; }
+.block { display: block; margin-top: 4px; }
+.colour-field { display: flex; align-items: flex-end; gap: 10px; }
+.colour-field .field { flex: 1; }
+.colour-field input[type="color"] { width: 44px; height: 40px; padding: 2px; border: 1px solid var(--ui-input-border); border-radius: 8px; background: var(--ui-surface); }
+.brand-files { display: grid; gap: 14px; margin-bottom: 16px; }
+.brand-file { display: grid; grid-template-columns: 140px 1fr; gap: 14px; align-items: center; }
+.brand-file small { display: block; }
+.brand-file__img { height: 72px; display: grid; place-items: center; border: 1px dashed var(--ui-border); border-radius: 8px; background: #fff; overflow: hidden; }
+.brand-file__img--dark { background: #172338; }
+.brand-file__img img { max-width: 120px; max-height: 60px; }
+.brand-file .btn:focus-within { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+.preview__label { margin: 0 0 6px; font-weight: 600; color: var(--ui-label); }
+/* The previews show the business's own look on white paper, whatever the theme. */
+.preview__paper { padding: 16px; border-radius: 8px; background: #fff; color: #2f2a22; border: 1px solid var(--ui-border); font-size: 14px; }
+.preview__top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.preview__title { font-size: 20px; font-weight: 700; }
+.preview__logo { max-width: 140px; max-height: 48px; display: block; margin-bottom: 8px; }
+.preview__table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+.preview__table td { padding: 4px 0; border-top: 1px solid #eee; }
+.preview__table td + td { text-align: right; }
+.preview__total td { font-weight: 700; }
+.preview__button { display: inline-block; padding: 8px 14px; border-radius: 6px; color: #fff; font-weight: 600; }
+.preview__footer { margin-top: 14px; color: #5c5244; }
+.offer { border: 0; padding: 0; margin: 12px 0 0; }
+.offer legend { font-weight: 700; display: flex; gap: 8px; align-items: center; }
+@media (max-width: 1100px) { .split { grid-template-columns: 1fr; } }
+.brand-file__img--dark .muted { color: #c9d3e6; }
