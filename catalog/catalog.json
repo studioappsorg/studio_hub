@@ -14,8 +14,8 @@
     "slug": "ledger",
     "name": "Ledger",
     "description": "Simple, free bookkeeping: quotes and invoices, bills, bank reconciliation, GST or sales tax, and clean books for your accountant.",
-    "version": "0.11.0",
-    "image": "ghcr.io/studioappsorg/ledger@sha256:38a59048f0dbd0d6fd7a8fdd3c817a6b878001fb450b512940d702dc2bd8181a",
+    "version": "0.12.0",
+    "image": "ghcr.io/studioappsorg/ledger@sha256:e4751b0209ba68702b4cbd3328917eda7b181fa95040d2973bed293e7c1658e2",
     "port": 8080,
     "env": {
       "LEDGER_BASE_URL": "{public_url}/{slug}"
@@ -58,8 +58,8 @@
     "slug": "_hub",
     "kind": "hub",
     "name": "StudioHub",
-    "version": "0.4.0",
-    "image": "ghcr.io/studioappsorg/studiohub@sha256:5467187bc740343cceaade39e467f283d9ea6ac945ffa526a9671bcd13df9d1e",
-    "notes": "Updates itself from the Apps screen; the app bar's height for apps."
+    "version": "0.5.0",
+    "image": "ghcr.io/studioappsorg/studiohub@sha256:8e30a527c4cb349f96b44497bebf24968926abd733c250cec935835700bb60c3",
+    "notes": "App health and logs, server backups, and Server settings: domain, updates per app with a window, off-site backups."
   }
 ]

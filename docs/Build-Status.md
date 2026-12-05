@@ -10,7 +10,7 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 | F0 | Shared UI kit and the two-panel shell (hub 0.2.0) | Built; studioapps-common v0.1.0 released |
 | F1 | Contract 2 groundwork, History and signed-in devices (hub 0.3.0) | Built; builds on F0 |
 | F2 | Shared business settings and email (hub 0.4.0, Campaign, Ledger) | Built; needs studioapps-common 0.2.1 released |
-| F3 | Health, logs, backups and server settings (hub 0.5.0, Ledger 0.12.0) | Built; real-server checks and release to go |
+| F3 | Health, logs, backups and server settings (hub 0.5.0, Ledger 0.12.0) | Released; real-server checks to go |
 | F4–F10 | | Not started |
 
 ### F0: shared UI kit and the two-panel shell (hub 0.2.0)
@@ -203,9 +203,10 @@ from Actions → Release → Run workflow; Claude Code sessions can't push tags 
   versions of `SettingsGate` and `LockedField`, styled the same.
 - Role names reach the apps, but the apps don't show them yet.
 
-### F3: health, logs, backups and server settings (built; checks on a real server to go)
+### F3: health, logs, backups and server settings (released 6 Dec; checks on a real server to go)
 
-On the `0.5.0-Dev` branches of studio_hub and `0.12.0-Dev` of ledger.
+Released as StudioHub 0.5.0 (`studiohub@sha256:8e30a527…`) and Ledger 0.12.0
+(`ledger@sha256:e4751b02…`), both in `catalog/catalog.json`.
 
 **StudioHub 0.5.0**
 - Migration 010: `app_health`, `app_uptime`, `server_backups`.
@@ -283,7 +284,8 @@ On the `0.5.0-Dev` branches of studio_hub and `0.12.0-Dev` of ledger.
    Not responding within 3 minutes and the email at 15; the domain change from
    `studio.acme.test` to `studio.acme2.test` (DNS for both, so Caddy can get certificates); an
    off-site upload to a real bucket; a restored account listing all its Ledger books.
-2. Release: merge the hub 0.5.0 and Ledger 0.12.0 pull requests, then the catalog.
+2. Upload `catalog/catalog.json` to `https://getstudioapps.com/catalog.json`; hubs pick it up
+   within 6 hours, or at once with "Check for updates" on the Apps screen.
 
 ## Before this phase
 
