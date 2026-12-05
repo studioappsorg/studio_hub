@@ -136,6 +136,7 @@ def caddyfile(
     extra: str = "",
     snippet: str = "",
     redirect_from: str = "",
+    moved_from: tuple[str, ...] = (),
 ) -> str:
     """Caddy configuration routing each app through the hub's check: one site block.
 
@@ -143,7 +144,12 @@ def caddyfile(
     `hub` is where Caddy reaches the hub; `extra` goes inside the block (a tls block, say).
     Behind the shared Caddy (studio-edge), `snippet` names this site's log in the edge's
     shared `studio` settings, and `redirect_from` (the server's IP) sends visitors on to `site`.
+    `site` may list more than one address ("new.example.com, old.example.com") while a domain
+    change checks the new one; the first is the hub's own. `moved_from` lists the hub's earlier
+    domains, which send visitors on with a temporary redirect, so undoing the change isn't
+    defeated by browsers remembering a permanent one.
     """
+    primary = site.split(",", 1)[0].strip()
     copy = " ".join(HEADERS)
     blocks = []
     for row in rows:
@@ -169,9 +175,14 @@ def caddyfile(
     )
     moved = (
         f"\n# The server's address, from before it had a name.\n{redirect_from} {{\n"
-        f"\tredir https://{site}{{uri}} 308\n}}\n"
+        f"\tredir https://{primary}{{uri}} 308\n}}\n"
         if redirect_from
         else ""
+    )
+    moved += "".join(
+        f"\n# StudioHub's earlier domain: visitors go on to the new one for 30 days.\n{old} {{\n"
+        f"\tredir https://{primary}{{uri}} 302\n}}\n"
+        for old in moved_from
     )
     return f"""{header}{site} {{
 {shared}{inner}

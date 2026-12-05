@@ -76,6 +76,35 @@ const HELP: Array<[pattern: string, help: Help]> = [
       </>
     ),
   }],
+  ['/server', {
+    title: 'Server',
+    body: (
+      <>
+        <p>This server's settings in one place: its address, email, backups, updates and support access.</p>
+        <p>Open any of them to change it. Only owners can.</p>
+      </>
+    ),
+  }],
+  ['/server/updates', {
+    title: 'Updates',
+    body: (
+      <>
+        <p>Choose whether StudioHub and each app update themselves or tell you first. You can always update by hand on the Apps screen.</p>
+        <p>An update starts the new version beside the old one and switches only once it works. A version that fails isn't tried again by itself.</p>
+        <p>The window keeps automatic updates to a quiet time, in your time zone.</p>
+      </>
+    ),
+  }],
+  ['/server/domain', {
+    title: 'Domain',
+    body: (
+      <>
+        <p>The address StudioHub and all its apps are at. To move, add the DNS record shown, check it, then move.</p>
+        <p>Nothing changes until the new address works securely. The old one sends people on for 30 days, and you can go back in that time.</p>
+        <p>Everyone signs in again at the new address. Passkeys need adding again there.</p>
+      </>
+    ),
+  }],
   ['/business', {
     title: 'Business',
     body: (

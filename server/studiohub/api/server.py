@@ -12,7 +12,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Request
 from pydantic import Field
 
-from .. import __version__, audit, runner
+from .. import __version__, audit, runner, updates
 from ..config import Settings
 from ..db import transaction
 from ..deps import Db, Owner
@@ -160,3 +160,72 @@ def update_hub(request: Request, conn: Db, owner: Owner) -> dict[str, Any]:
     if install_id is None:
         raise ProblemError(409, "up-to-date", "StudioHub is up to date", None)
     return {"id": install_id, "status": "pending"}
+
+
+# --------------------------------------------------------------------------- updates
+
+
+@router.get("/updates", summary="How StudioHub and each app take new versions")
+def get_updates(request: Request, conn: Db, owner: Owner) -> dict[str, Any]:
+    return updates.view(_self_hosted(request), conn)
+
+
+class Window(Strict):
+    any: bool = True
+    start: Annotated[int, Field(ge=0, le=23)] = 1
+    end: Annotated[int, Field(ge=0, le=23)] = 5
+    zone: Annotated[str, Field(min_length=1, max_length=64)] = "UTC"
+    """The owner's time zone, such as Australia/Perth, which the browser knows."""
+
+
+class UpdateChoices(Strict):
+    hub: Literal["notify", "auto"] | None = None
+    apps: dict[str, Literal["notify", "auto"]] = Field(default_factory=dict)
+    window: Window | None = None
+
+
+@router.put("/updates", summary="Automatic or notify, for StudioHub and each app, and when")
+def put_updates(body: UpdateChoices, request: Request, conn: Db, owner: Owner) -> dict[str, Any]:
+    settings = _self_hosted(request)
+    installed = {
+        r["slug"]: r["name"] for r in conn.execute("SELECT slug, name FROM apps WHERE status = 'installed'")
+    }
+    unknown = sorted(set(body.apps) - set(installed))
+    if unknown:
+        raise ProblemError(404, "no-such-app", "That app isn't installed here", ", ".join(unknown))
+    changes = []
+    try:
+        with transaction(conn):
+            if body.hub and body.hub != runner.hub_updates(conn):
+                runner.set_hub_updates(conn, body.hub)
+                changes.append(
+                    f"StudioHub {'updates itself' if body.hub == 'auto' else 'says when there is an update'}"
+                )
+            for slug, mode in sorted(body.apps.items()):
+                if mode != updates.app_mode(conn, slug):
+                    updates.set_app_mode(conn, slug, mode)
+                    how = "updates itself" if mode == "auto" else "says when there is an update"
+                    changes.append(f"{installed[slug]} {how}")
+            if body.window is not None:
+                if body.window.any:
+                    updates.set_window(conn, None, None)
+                    changes.append("Automatic updates at any time")
+                else:
+                    updates.set_window(conn, body.window.start, body.window.end, body.window.zone)
+                    w = body.window
+                    changes.append(f"Automatic updates from {w.start}:00 to {w.end}:00 ({w.zone})")
+            if changes:
+                audit.note(
+                    conn,
+                    request,
+                    owner,
+                    "settings",
+                    "server.updates",
+                    "; ".join(changes),
+                    in_transaction=True,
+                )
+    except ValueError as exc:
+        raise ProblemError(422, "bad-updates", "Those update settings don't work", str(exc)) from exc
+    runner.auto_update_hub(settings, conn, __version__)
+    updates.auto_update_apps(settings, conn)
+    return updates.view(settings, conn)

@@ -235,13 +235,35 @@ class Settings:
         )
 
 
+SCREEN_KEYS = frozenset(
+    {
+        "STUDIOHUB_SMTP_HOST", "STUDIOHUB_SMTP_PORT", "STUDIOHUB_SMTP_SECURITY", "STUDIOHUB_SMTP_USERNAME",
+        "STUDIOHUB_SMTP_PASSWORD", "STUDIOHUB_MAIL_FROM", "STUDIOHUB_RELAY_HOST",
+        "STUDIOHUB_BACKUP_EVERY_HOURS", "STUDIOHUB_BACKUP_KEEP", "STUDIOHUB_BACKUP_COMMAND",
+    }
+)  # fmt: skip
+"""Settings the Server screen changes (design §9). One set in the server's own environment wins,
+and the screen shows it as "set on the server"."""
+
+SET_ON_SERVER: set[str] = set()
+"""Which of SCREEN_KEYS the environment set, before the saved settings were loaded."""
+
+
 def _overlay(path: Path) -> None:
-    """Load KEY=value lines (STUDIOHUB_* only) from the wizard's settings file over the environment."""
+    """Load KEY=value lines (STUDIOHUB_* only) from the hub's saved settings over the environment:
+    the domain the wizard chose wins; a Server screen setting the environment set doesn't."""
+    # Worked out once per process: after this, the environment also holds the saved values.
+    if "STUDIOHUB__SET_ON_SERVER" not in os.environ:
+        os.environ["STUDIOHUB__SET_ON_SERVER"] = ",".join(sorted(k for k in SCREEN_KEYS if os.environ.get(k)))
+    SET_ON_SERVER.clear()
+    SET_ON_SERVER.update(k for k in os.environ["STUDIOHUB__SET_ON_SERVER"].split(",") if k)
     if not path.is_file():
         return
     for line in path.read_text(encoding="utf-8").splitlines():
         key, sep, value = line.strip().partition("=")
         if sep and key.startswith("STUDIOHUB_") and not line.lstrip().startswith("#"):
+            if key in SET_ON_SERVER:
+                continue
             os.environ[key] = value
 
 

@@ -38,6 +38,13 @@ class Docker(Protocol):
     def exec(self, name: str, command: list[str]) -> tuple[int, str]: ...
 
 
+class Inspector(Protocol):
+    """Read-only views of a container, for health and logs (F3). Never runs anything in it."""
+
+    def inspect(self, name: str) -> dict[str, Any] | None: ...
+    def logs(self, name: str, lines: int) -> str: ...
+
+
 class _UnixConnection(http.client.HTTPConnection):
     def __init__(self, path: str) -> None:
         super().__init__("localhost", timeout=300)
@@ -134,6 +141,44 @@ class EngineDocker:
         code = self._request("GET", f"/exec/{exec_id}/json")["ExitCode"]
         return int(code if code is not None else 1), _demux(stream)
 
+    def inspect(self, name: str) -> dict[str, Any] | None:
+        """State, restarts and memory, or None if there's no such container."""
+        quoted = urllib.parse.quote(name)
+        try:
+            info = self._request("GET", f"/containers/{quoted}/json")
+        except DockerError:
+            return None
+        state = info.get("State") or {}
+        found: dict[str, Any] = {
+            "state": state.get("Status", ""),
+            "restarts": int(info.get("RestartCount") or 0),
+            "started_at": state.get("StartedAt", ""),
+            "exit_code": state.get("ExitCode"),
+        }
+        if state.get("Running"):
+            try:
+                stats = self._request("GET", f"/containers/{quoted}/stats?stream=false&one-shot=true")
+                memory = stats.get("memory_stats") or {}
+                found["memory_mb"] = round(int(memory.get("usage") or 0) / 1_048_576)
+                cpu, pre = stats.get("cpu_stats") or {}, stats.get("precpu_stats") or {}
+                used = cpu.get("cpu_usage", {}).get("total_usage", 0) - pre.get("cpu_usage", {}).get(
+                    "total_usage", 0
+                )
+                total = cpu.get("system_cpu_usage", 0) - pre.get("system_cpu_usage", 0)
+                cpus = cpu.get("online_cpus") or 1
+                found["cpu_percent"] = round(used / total * cpus * 100, 1) if total > 0 else 0.0
+            except DockerError:
+                pass
+        return found
+
+    def logs(self, name: str, lines: int) -> str:
+        """The last `lines` lines of its output, with times."""
+        quoted = urllib.parse.quote(name)
+        stream = self._raw(
+            "GET", f"/containers/{quoted}/logs?stdout=1&stderr=1&timestamps=1&tail={int(lines)}"
+        )
+        return _demux(stream)
+
 
 def _pull_problem(stream: bytes, image: str) -> None:
     """Raise DockerError if a pull's progress stream reports an error."""
@@ -169,6 +214,7 @@ class FakeDocker:
     calls: list[str] = field(default_factory=list)
     exec_result: tuple[int, str] = (0, "")
     """What every exec answers; set it to (1, "…") to have Caddy refuse a configuration."""
+    log_text: str = ""
 
     def pull(self, image: str) -> None:
         self.calls.append(f"pull {image}")
@@ -202,3 +248,12 @@ class FakeDocker:
     def exec(self, name: str, command: list[str]) -> tuple[int, str]:
         self.calls.append(f"exec {name} {' '.join(command)}")
         return self.exec_result
+
+    def inspect(self, name: str) -> dict[str, Any] | None:
+        found = self.containers.get(name)
+        if found is None:
+            return None
+        return {"state": "running" if found.running else "exited", "restarts": 0, "memory_mb": 50}
+
+    def logs(self, name: str, lines: int) -> str:
+        return "\n".join(self.log_text.splitlines()[-lines:])

@@ -10,7 +10,8 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 | F0 | Shared UI kit and the two-panel shell (hub 0.2.0) | Built; studioapps-common v0.1.0 released |
 | F1 | Contract 2 groundwork, History and signed-in devices (hub 0.3.0) | Built; builds on F0 |
 | F2 | Shared business settings and email (hub 0.4.0, Campaign, Ledger) | Built; needs studioapps-common 0.2.1 released |
-| F3–F10 | | Not started |
+| F3 | Health, logs, backups and server settings (hub 0.5.0, Ledger 0.12.0) | Built; real-server checks and release to go |
+| F4–F10 | | Not started |
 
 ### F0: shared UI kit and the two-panel shell (hub 0.2.0)
 
@@ -201,6 +202,88 @@ from Actions → Release → Run workflow; Claude Code sessions can't push tags 
 - Campaign and Ledger don't use `@studioapps/ui` yet, so their gates and locks are small local
   versions of `SettingsGate` and `LockedField`, styled the same.
 - Role names reach the apps, but the apps don't show them yet.
+
+### F3: health, logs, backups and server settings (built; checks on a real server to go)
+
+On the `0.5.0-Dev` branches of studio_hub and `0.12.0-Dev` of ledger.
+
+**StudioHub 0.5.0**
+- Migration 010: `app_health`, `app_uptime`, `server_backups`.
+- **Health:** the job runner checks every app each minute (`/_studio/health`, plus the
+  container's state, restarts, memory and CPU through Docker's read-only API where the hub
+  manages Docker). Three misses: Not responding (Stopped if the container has exited), first
+  in Needs attention. 15 minutes down: one email to the owners of accounts using it; back up:
+  another. An app being installed or updated shows Updating, never down.
+- **Apps screen:** a dot and a word per app with 7-day uptime, refreshed every 30 seconds.
+  Details: last check, container, the app's own checks, per-account problems
+  (`*_failed` events), and for owners on a self-hosted server its log.
+- **Logs:** `GET /_hub/server/apps/{slug}/logs`, the last 500 lines, shown or downloaded.
+  Owners on self-hosted only, read-only, recorded in History. Passwords, keys, bearer tokens,
+  hub credentials, Stripe and AWS keys and passwords in URLs are masked.
+- **Server backups:** `_apps/` and `_hub/` (without the backups themselves) on the same
+  schedule as accounts, kept as many, copied off-site with the backup command; Back up the
+  server now.
+- **Server settings after setup:** mail (a test first, nothing saved unless it arrives) and
+  backups (how often, how many, the off-site command, with **Test the copy**). Saved in
+  `_hub/settings.env` beside the domain, so the server backups have them. **Changed from the
+  design:** not a `server_state` table, because the wizard already keeps the domain and mail
+  there and the hub reads it at start; saving restarts the hub. A setting the server's own
+  environment sets wins and shows "set on the server"; the domain the wizard chose still wins
+  over the environment, as before.
+
+- **Domain change** (Server > Domain, migration 011): the wizard's DNS check, then the hub's
+  site answers on both domains while the hub asks `https://<new>/_hub/health`, so nobody is
+  sent to an address without a certificate; if it doesn't answer within 90 seconds, the site
+  goes back and nothing changes. Then the switch-over: the old domain redirects for 30 days,
+  the address is saved, the hub restarts, and each app gets a `reconfigure_app` job that
+  recreates its container with the new base URL once the hub runs at it (started beside the
+  old one, switched when healthy, as an update is). Undo within 30 days; after that the old
+  domain's redirect is dropped. Typed confirmation, and a passkeys warning. **Changed from
+  the design:** the redirect is a 302, not a 308, so undoing isn't defeated by browsers
+  remembering a permanent redirect; and only the domain just left redirects (A → B → C
+  keeps B's redirect, not A's).
+- **Updates** (Server > Updates): automatic or notify for StudioHub and each app, and an
+  update window in the owner's time zone (any time, or whole hours such as 01:00–05:00, past
+  midnight too). Automatic updates are queued by housekeeping inside the window; a version
+  whose update failed isn't tried again on its own. The hub's own automatic update keeps to the
+  window too. Everything can still be updated by hand on the Apps screen.
+- **Off-site copies as a form** (Server > Backups): S3-compatible storage, Backblaze B2, or SFTP
+  (a password, kept obscured, or a private key). Kept in `_hub/offsite.json` and written as
+  rclone's config in `_hub/offsite.conf` (both 0600, both in the server's backups); a small
+  test copy goes first and nothing is saved unless it works. The command stays under
+  Advanced, and gains `{name}` so each backup lands in a folder of its own. rclone is now in
+  the hub's image.
+- **Server overview** (`/server`): domain, email, backups, updates and support access together.
+  Support access moves there on a self-hosted server; People keeps it when hosted, where there's
+  no Server screen.
+
+**Ledger 0.12.0**
+- An account's `books/` folder is the list of its books: books found there that the main
+  database doesn't list are listed again, owned by the account's owners, on start-up, when an
+  account is first used behind the hub, and on the hub's sync, which a restore asks for.
+  Standalone too. **Changed from the design:** the books' folders were already in each account's
+  folder, so instead of moving a list file, the folder itself is the list.
+- `/_studio/health` reports `checks`: database, disk, sending.
+
+**How it was tested**
+- StudioHub: 180 server tests pass, 6 skipped without Caddy (8 in `test_f3.py`, and 6 in
+  `test_f3_domain.py`: the move from `studio.acme.test` to `studio.acme2.test` with its
+  certificate check, apps recreated only once the hub runs at the new address, the redirect,
+  undo and the end of the 30 days; nothing changes without DNS or a certificate; apps updating
+  themselves only inside the window and not retrying a failed version; a window past midnight
+  in Perth's time; off-site targets with a stand-in rclone, including a refused key, kept
+  secrets and an obscured SFTP password). Ruff and mypy clean, web builds.
+- Ledger: 195 tests pass (4 new: books restored into the folder are listed again, on start-up,
+  standalone, and the health checks).
+- The Apps and Backups screens were checked in Chromium against a running hub with Campaign,
+  and Server, Updates, Domain and the off-site form against a running hub.
+
+**Still to do in F3**
+1. The "Done when" checks on the test server, which need a real one: stop a container and see
+   Not responding within 3 minutes and the email at 15; the domain change from
+   `studio.acme.test` to `studio.acme2.test` (DNS for both, so Caddy can get certificates); an
+   off-site upload to a real bucket; a restored account listing all its Ledger books.
+2. Release: merge the hub 0.5.0 and Ledger 0.12.0 pull requests, then the catalog.
 
 ## Before this phase
 

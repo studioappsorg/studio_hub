@@ -32,8 +32,11 @@ export function sections(role: string, hosted: boolean, owner: string | null, co
     items.push({
       label: 'Server',
       menu: [
+        { ...settingsItem('/server', role === 'owner', owner, 'Overview'), hint: 'Everything about this server at a glance' },
         { ...settingsItem('/server/email', role === 'owner', owner, 'Email'), hint: 'The mail server for invites and resets' },
         { href: '/backups', label: 'Backups', hint: 'Every day, or now', count: counts['/backups'] },
+        { ...settingsItem('/server/updates', role === 'owner', owner, 'Updates'), hint: 'What updates itself, and when' },
+        { ...settingsItem('/server/domain', role === 'owner', owner, 'Domain'), hint: 'The address of StudioHub and its apps' },
       ],
     });
   }

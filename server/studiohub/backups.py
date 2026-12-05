@@ -38,12 +38,15 @@ def _is_sqlite(path: Path) -> bool:
         return handle.read(16) == b"SQLite format 3\x00"
 
 
-def _snapshot(source: Path, target: Path) -> int:
+def _snapshot(source: Path, target: Path, skip: tuple[str, ...] = ()) -> int:
     """Copy an account folder: databases through the backup API, other files as they are.
-    SQLite's -wal and -shm files are skipped: the backup API already includes their contents."""
+    SQLite's -wal and -shm files are skipped: the backup API already includes their contents.
+    `skip`: top-level names inside `source` to leave out."""
     total = 0
     for path in sorted(source.rglob("*")):
         relative = path.relative_to(source)
+        if relative.parts and relative.parts[0] in skip:
+            continue
         if path.is_dir() or path.name.endswith(("-wal", "-shm", "-journal")):
             continue
         destination = target / relative
@@ -86,15 +89,7 @@ def backup(settings: Settings, conn: sqlite3.Connection, account: sqlite3.Row, k
     source = account_dir(settings, account)
     target.mkdir(parents=True, exist_ok=True)
     size = _snapshot(source, target) if source.is_dir() else 0
-    offsite = ""
-    if settings.backup_command:
-        command = settings.backup_command.replace("{path}", shlex.quote(str(target))).replace(
-            "{account}", shlex.quote(account["username"])
-        )
-        result = subprocess.run(command, shell=True, capture_output=True, text=True, timeout=3600)
-        offsite = "copied" if result.returncode == 0 else f"failed: {(result.stderr or result.stdout)[-300:]}"
-        if result.returncode:
-            log.warning("Off-site copy of %s failed: %s", relative, offsite)
+    offsite = _offsite(settings, target, account["username"])
     backup_id = new_id("backup")
     with transaction(conn):
         conn.execute(
@@ -104,6 +99,76 @@ def backup(settings: Settings, conn: sqlite3.Connection, account: sqlite3.Row, k
         )
     prune(settings, conn, account)
     return {"id": backup_id, "path": relative, "bytes": size, "offsite": offsite}
+
+
+SERVER = "_server"
+"""backups/_server/: the server's own backups, beside each account's."""
+
+
+def offsite_command(template: str, target: Path, account: str) -> str:
+    """The off-site command for one backup: {path} is its folder, {account} whose it is, and
+    {name} the folder's own name (so each backup lands in a folder of its own)."""
+    return (
+        template.replace("{path}", shlex.quote(str(target)))
+        .replace("{account}", shlex.quote(account))
+        .replace("{name}", shlex.quote(target.name))
+    )
+
+
+def _offsite(settings: Settings, target: Path, name: str) -> str:
+    if not settings.backup_command:
+        return ""
+    command = offsite_command(settings.backup_command, target, name)
+    result = subprocess.run(command, shell=True, capture_output=True, text=True, timeout=3600)
+    offsite = "copied" if result.returncode == 0 else f"failed: {(result.stderr or result.stdout)[-300:]}"
+    if result.returncode:
+        log.warning("Off-site copy of %s failed: %s", target, offsite)
+    return offsite
+
+
+def server_backup(settings: Settings, conn: sqlite3.Connection, kind: str = "scheduled") -> dict[str, Any]:
+    """Back up what no account owns (design §8.3): the apps' install-wide folders in `_apps/`
+    (Campaign's people and API keys, Ledger's list of logins) and StudioHub's own `_hub/`
+    (hub.db, signing keys), without the backups folder itself."""
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+    relative = f"{SERVER}/{stamp}-{kind}"
+    target = settings.backup_dir / relative
+    target.mkdir(parents=True, exist_ok=True)
+    size = 0
+    apps_dir = settings.data_dir / "_apps"
+    if apps_dir.is_dir():
+        size += _snapshot(apps_dir, target / "_apps")
+    skip = tuple(p.name for p in (settings.backup_dir, settings.outbox_dir, settings.hub_dir / "tmp"))
+    size += _snapshot(settings.hub_dir, target / "_hub", skip=skip)
+    offsite = _offsite(settings, target, SERVER)
+    backup_id = new_id("backup")
+    with transaction(conn):
+        conn.execute(
+            "INSERT INTO server_backups (id, kind, path, bytes, offsite, created_at)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            (backup_id, kind, relative, size, offsite, now()),
+        )
+    old = conn.execute(
+        "SELECT id, path FROM server_backups WHERE kind = 'scheduled'"
+        " ORDER BY created_at DESC LIMIT -1 OFFSET ?",
+        (settings.backup_keep,),
+    ).fetchall()
+    for row in old:
+        shutil.rmtree(settings.backup_dir / row["path"], ignore_errors=True)
+        with transaction(conn):
+            conn.execute("DELETE FROM server_backups WHERE id = ?", (row["id"],))
+    return {"id": backup_id, "path": relative, "bytes": size, "offsite": offsite}
+
+
+def server_backup_due(settings: Settings, conn: sqlite3.Connection) -> bool:
+    if settings.backup_every_hours <= 0:
+        return False
+    since = (
+        (datetime.now(UTC) - timedelta(hours=settings.backup_every_hours)).isoformat().replace("+00:00", "Z")
+    )
+    return not conn.execute(
+        "SELECT 1 FROM server_backups WHERE kind = 'scheduled' AND created_at > ?", (since,)
+    ).fetchone()
 
 
 def prune(settings: Settings, conn: sqlite3.Connection, account: sqlite3.Row) -> None:

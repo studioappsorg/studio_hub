@@ -164,9 +164,12 @@ def request_hub_update(
 
 
 def auto_update_hub(settings: Settings, conn: sqlite3.Connection, current: str) -> str | None:
-    """With automatic updates on (and self-hosted), queue the newest StudioHub when there's one.
+    """With automatic updates on (and self-hosted), queue the newest StudioHub when there's one,
+    inside the update window.
     A version whose update failed isn't tried again on its own; the owner can still ask."""
-    if settings.hosted or hub_updates(conn) != "auto":
+    from .updates import in_window
+
+    if settings.hosted or hub_updates(conn) != "auto" or not in_window(conn):
         return None
     release = hub_release(settings)
     if not release:
@@ -285,6 +288,8 @@ def routes_config(settings: Settings, conn: sqlite3.Connection) -> str:
     if settings.caddy_extra and os.path.isfile(settings.caddy_extra):
         with open(settings.caddy_extra, encoding="utf-8") as handle:
             extra = handle.read()
+    from .domain import moved_from
+
     site = settings.caddy_site
     # Once the hub has a name, its old address (the server's IP) sends people on to it.
     named = not settings.hosted and not site.startswith((":", "http://")) and settings.public_ip
@@ -295,16 +300,24 @@ def routes_config(settings: Settings, conn: sqlite3.Connection) -> str:
         extra=extra,
         snippet="studiohub",
         redirect_from=f"http://{settings.public_ip}" if named else "",
+        moved_from=() if settings.hosted else moved_from(conn, site),
     )
 
 
 def request(
-    conn: sqlite3.Connection, kind: str, slug: str = "", image: str = "", by: str | None = None
+    conn: sqlite3.Connection,
+    kind: str,
+    slug: str = "",
+    image: str = "",
+    by: str | None = None,
+    *,
+    base_url: str = "",
 ) -> str:
     install_id = new_id("install")
     conn.execute(
-        "INSERT INTO installs (id, type, slug, image, requested_by, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-        (install_id, kind, slug, image, by, now()),
+        "INSERT INTO installs (id, type, slug, image, requested_by, created_at, base_url)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (install_id, kind, slug, image, by, now(), base_url),
     )
     return install_id
 
@@ -461,11 +474,13 @@ class Runner:
         self.say(f"{manifest.name} {manifest.version} installed and turned on")
         self.reload_routes(conn)
 
-    def update_app(self, conn: sqlite3.Connection, slug: str, image: str) -> None:
+    def update_app(self, conn: sqlite3.Connection, slug: str, image: str, *, recreate: bool = False) -> None:
+        """Start `image` beside the running container and switch once it's healthy. With
+        `recreate`, the same image is started again, to pick up a new address."""
         app = conn.execute("SELECT * FROM apps WHERE slug = ?", (slug,)).fetchone()
         if app is None or not app["container"]:
             raise RuntimeError(f"{slug} isn't installed by the runner, so it can't be updated here")
-        if app["image"] == image:
+        if app["image"] == image and not recreate:
             self.say("Already running that version")
             return
         check_image(self.settings, image)
@@ -474,6 +489,8 @@ class Runner:
         port = int(entry.get("port", 8080))
         new = self._container_name(slug, image)
         old = app["container"]
+        if new == old:  # the same image again: the new container needs a name of its own
+            new = f"{new}-{secrets.token_hex(2)}"
         credential = "shc_" + secrets.token_urlsafe(32)
         self.docker.pull(image)
         self.say("Image downloaded")
@@ -498,12 +515,23 @@ class Runner:
             apps.new_credential(conn, app["id"], credential)
             conn.execute(
                 "UPDATE apps SET image = ?, previous_image = ?, container = ? WHERE id = ?",
-                (image, app["image"], new, app["id"]),
+                (image, app["previous_image"] if recreate else app["image"], new, app["id"]),
             )
         self.reload_routes(conn)
         self.docker.stop(old)
         self.docker.remove(old)
         self.say(f"Switched to {manifest.name} {manifest.version}; removed {old}")
+
+    def reconfigure_app(self, conn: sqlite3.Connection, slug: str, base_url: str) -> None:
+        """Recreate an app's container with the hub's new address (after a domain change)."""
+        app = conn.execute("SELECT * FROM apps WHERE slug = ?", (slug,)).fetchone()
+        if app is None or app["status"] != "installed" or not app["container"]:
+            self.say(f"{slug} isn't running here any more; nothing to move")
+            return
+        if base_url != self.settings.base_url:
+            raise RuntimeError(f"StudioHub is at {self.settings.base_url}, not {base_url}")
+        self.say(f"Moving {app['name']} to {base_url}")
+        self.update_app(conn, slug, app["image"], recreate=True)
 
     def remove_app(self, conn: sqlite3.Connection, slug: str) -> None:
         app = conn.execute("SELECT * FROM apps WHERE slug = ?", (slug,)).fetchone()
@@ -557,8 +585,12 @@ class Runner:
         conn = connect(self.settings.database_path)
         try:
             with transaction(conn):
+                # A move to a new address waits until this hub runs at it (it restarts to).
                 job = conn.execute(
-                    "SELECT * FROM installs WHERE status = 'pending' ORDER BY created_at LIMIT 1"
+                    "SELECT * FROM installs WHERE status = 'pending'"
+                    " AND NOT (type = 'reconfigure_app' AND base_url != ?)"
+                    " ORDER BY created_at LIMIT 1",
+                    (self.settings.base_url,),
                 ).fetchone()
                 if job is None:
                     return False
@@ -578,6 +610,8 @@ class Runner:
                     stopping = True
                 elif kind == "reload_routes":
                     self.reload_routes(conn)
+                elif kind == "reconfigure_app":
+                    self.reconfigure_app(conn, job["slug"], job["base_url"])
                 status = "done"
             except Exception as exc:
                 self.say(f"Stopped: {exc}")

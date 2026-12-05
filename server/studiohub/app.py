@@ -22,9 +22,11 @@ from .api import (
     bar,
     business,
     gateway,
+    health,
     history,
     home,
     server,
+    server_settings,
     setup_wizard,
     system,
     users,
@@ -60,6 +62,10 @@ def create_app(
                 transport or http,
                 mailer=app.state.mailer,
                 sender_factory=getattr(app.state, "mail_sender_factory", None),
+                health=True,
+                inspector=EngineDocker(settings.docker_socket)
+                if os.path.exists(settings.docker_socket)
+                else None,
             )
             threads.append(
                 threading.Thread(target=pusher.run, args=(stop,), name="studiohub-jobs", daemon=True)
@@ -108,6 +114,8 @@ def create_app(
         home,
         history,
         business,
+        health,
+        server_settings,
     )
     for module in modules:
         hub.include_router(module.router)
