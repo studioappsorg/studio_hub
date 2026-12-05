@@ -97,3 +97,24 @@ You can see who's still to do it, and send their link again, under People:
 {address}/people
 """,
     )
+
+
+def new_device(*, to: str, name: str, account: str, device: str, ip: str, when: str, address: str) -> Email:
+    greeting = f"Hi {name}," if name else "Hi,"
+    where = f" from {ip}" if ip else ""
+    return Email(
+        to=to,
+        subject=f"New sign-in to {account}",
+        text=f"""{greeting}
+
+Someone just signed in to {account} as you, on {device}{where}, at {when} (UTC).
+
+If that was you, there's nothing to do.
+
+If it wasn't, change your password and sign out everywhere, from Your details:
+
+{address}/me
+
+You can turn these emails off on the same page.
+""",
+    )

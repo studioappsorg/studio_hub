@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 
-from .. import apps, jobs
+from .. import apps, audit, jobs
 from ..db import transaction
 from ..deps import Admin, Db
 from ..errors import ProblemError
@@ -46,10 +46,21 @@ def list_apps(conn: Db, admin: Admin) -> dict[str, Any]:
 
 
 @router.post("/{slug}/resync", status_code=202, summary="Ask an app to fetch everyone again")
-def resync(slug: str, conn: Db, admin: Admin) -> dict[str, Any]:
+def resync(slug: str, request: Request, conn: Db, admin: Admin) -> dict[str, Any]:
     with transaction(conn):
         app = apps.app_by_slug(conn, admin.account_id, slug)
         if app is None:
             raise ProblemError(404, "not-found", "That app isn't available in this account", None)
         jobs.enqueue(conn, "sync", app["id"], admin.account_id)
+        audit.note(
+            conn,
+            request,
+            admin,
+            "apps",
+            "app.resync",
+            f"Asked {app['name']} to fetch everyone again",
+            target_type="app",
+            target_id=slug,
+            in_transaction=True,
+        )
     return {"status": "queued"}

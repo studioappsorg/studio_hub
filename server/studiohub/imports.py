@@ -45,7 +45,7 @@ def import_logins(
             if user is None:
                 user_id = accounts.create_user(
                     conn, account_id=account["id"], email=email, name=str(login.get("name") or ""),
-                    role="member", password=None,
+                    role="user", password=None,
                 )  # fmt: skip
                 user = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
             if apps.grants_for_user(conn, user["id"]).get(app["slug"]) is None:

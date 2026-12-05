@@ -72,7 +72,7 @@ export async function api<T>(path: string, method: Method = 'GET', body?: unknow
 // ---------------------------------------------------------------------------
 // Shapes returned by the API (the parts the app uses)
 
-export type Role = 'owner' | 'admin' | 'member';
+export type Role = 'owner' | 'admin' | 'user';
 
 export interface User {
   id: string;
@@ -223,4 +223,26 @@ export interface InstallJob {
   log: string;
   created_at: string;
   finished_at: string | null;
+}
+
+/** One entry in History. */
+export interface HistoryEntry {
+  id: string;
+  at: string;
+  actor: { type: 'user' | 'support' | 'app' | 'system' | 'automation'; id: string | null; name: string };
+  kind: string;
+  action: string;
+  summary: string;
+  device: string;
+  ip: string;
+}
+
+/** A device someone is signed in on. */
+export interface Device {
+  id: string;
+  device: string;
+  ip: string;
+  first_seen: string;
+  last_seen: string;
+  current: boolean;
 }

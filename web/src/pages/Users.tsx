@@ -4,7 +4,7 @@ import { Link } from '../router';
 import { useSession } from '../session';
 import { Button, CopyText, describe, formatDate, Loading, Notice, PageHeader, useLoad } from '../ui';
 
-export const ROLE_NAMES = { owner: 'Owner', admin: 'Admin', member: 'Member' } as const;
+export const ROLE_NAMES = { owner: 'Owner', admin: 'Admin', user: 'User' } as const;
 
 export function StatusBadge({ status }: { status: ManagedUser['status'] }) {
   if (status === 'active') return null;

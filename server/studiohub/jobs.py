@@ -216,7 +216,7 @@ class JobRunner:
             raise RuntimeError(f"Unknown job type {kind!r}")
 
     def housekeeping(self) -> None:
-        """Scheduled backups, and deleting accounts whose grace period is over."""
+        """Scheduled backups, deleting accounts whose grace period is over, and History over a year old."""
         from .backups import backup, due_for_backup, purge_due
         from .keys import rotate
 
@@ -245,6 +245,11 @@ class JobRunner:
                 except Exception:
                     log.exception("Backup of %s failed", account["username"])
             purge_due(self.settings, conn)
+            from .audit import trim
+
+            with transaction(conn):
+                if gone := trim(conn):
+                    log.info("Removed %d History entries over a year old", gone)
         finally:
             conn.close()
 

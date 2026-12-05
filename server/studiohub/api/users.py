@@ -10,9 +10,9 @@ import sqlite3
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Request
-from pydantic import EmailStr, Field
+from pydantic import BeforeValidator, EmailStr, Field
 
-from .. import accounts, apps, imports, jobs, links, messages
+from .. import accounts, apps, audit, imports, jobs, links, messages
 from ..config import Settings
 from ..db import transaction
 from ..deps import Admin, Db
@@ -24,7 +24,8 @@ from ..tenancy import account_url
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
-AssignableRole = Literal["admin", "member"]
+# "member" was the everyday role's name before 0.3; it still means "user" for one release.
+AssignableRole = Annotated[Literal["admin", "user"], BeforeValidator(accounts.account_role)]
 
 
 class GrantIn(Strict):
@@ -35,7 +36,7 @@ class GrantIn(Strict):
 class Invite(Strict):
     email: EmailStr
     name: Annotated[str, Field(max_length=200)] = ""
-    role: AssignableRole = "member"
+    role: AssignableRole = "user"
     grants: Annotated[list[GrantIn], Field(default_factory=list, max_length=50)]
 
 
@@ -94,6 +95,13 @@ def send_invite(request: Request, conn: sqlite3.Connection, user: sqlite3.Row, i
     )
 
 
+def _who(row: sqlite3.Row) -> str:
+    return str(row["name"] or row["email"])
+
+
+ROLE_WORDS = {"owner": "Owner", "admin": "Admin", "user": "User"}
+
+
 @router.get("", summary="Everyone in the account")
 def list_users(conn: Db, admin: Admin) -> dict[str, Any]:
     rows = conn.execute(
@@ -127,6 +135,18 @@ def invite(body: Invite, request: Request, conn: Db, admin: Admin) -> dict[str, 
                 apps.set_grant(conn, user_id, _app(conn, admin.account_id, grant.app), grant.role)
             except ValueError as exc:
                 raise ProblemError(422, "unknown-role", "That role doesn't exist", str(exc)) from exc
+        audit.record(
+            conn,
+            account_id=admin.account_id,
+            actor=audit.actor_for(request, admin),
+            kind="people",
+            action="user.invited",
+            summary=f"Invited {email} as {ROLE_WORDS[body.role]}",
+            target_type="user",
+            target_id=user_id,
+            details={"role": body.role, "apps": {g.app: g.role for g in body.grants}},
+            request=request,
+        )
     user = accounts.get_user(conn, user_id)
     assert user is not None
     problem = send_invite(request, conn, user, admin.name or admin.email)
@@ -142,22 +162,43 @@ def get_user(user_id: str, conn: Db, admin: Admin) -> dict[str, Any]:
 
 
 @router.patch("/{user_id}", summary="Change a user's name, account role or status")
-def update_user(user_id: str, body: UserPatch, conn: Db, admin: Admin) -> dict[str, Any]:
+def update_user(user_id: str, body: UserPatch, request: Request, conn: Db, admin: Admin) -> dict[str, Any]:
     """Suspending someone ends their sessions at once."""
     with transaction(conn):
         row = _target(conn, admin, user_id)
-        if body.name is not None:
+        actor = audit.actor_for(request, admin)
+
+        def note(action: str, summary: str, **details: Any) -> None:
+            audit.record(
+                conn,
+                account_id=admin.account_id,
+                actor=actor,
+                kind="people",
+                action=action,
+                summary=summary,
+                target_type="user",
+                target_id=user_id,
+                details=details,
+                request=request,
+            )
+
+        if body.name is not None and body.name != row["name"]:
             conn.execute("UPDATE users SET name = ? WHERE id = ?", (body.name, user_id))
-        if body.role is not None:
+            note("user.renamed", f"Renamed {_who(row)} to {body.name or row['email']}", before=row["name"])
+        if body.role is not None and body.role != row["role"]:
             if body.role == "admin" and admin.role != "owner":
                 raise ProblemError(403, "forbidden", "Only the account owner can make admins", None)
             conn.execute("UPDATE account_roles SET role = ? WHERE user_id = ?", (body.role, user_id))
+            note("user.role_changed", f"Made {_who(row)} {ROLE_WORDS[body.role]}", before=row["role"])
         if body.status is not None and body.status != row["status"]:
             if row["status"] == "invited":
                 raise ProblemError(409, "invited", "They haven't accepted their invite yet", None)
             conn.execute("UPDATE users SET status = ? WHERE id = ?", (body.status, user_id))
             if body.status == "suspended":
                 conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+                note("user.suspended", f"Suspended {_who(row)}")
+            else:
+                note("user.restored", f"Let {_who(row)} sign in again")
         if body.name is not None or body.status is not None:
             jobs.user_changed(conn, user_id, admin.account_id)
     updated = accounts.get_user(conn, user_id)
@@ -166,11 +207,22 @@ def update_user(user_id: str, body: UserPatch, conn: Db, admin: Admin) -> dict[s
 
 
 @router.delete("/{user_id}", status_code=204, summary="Remove a user")
-def remove_user(user_id: str, conn: Db, admin: Admin) -> None:
+def remove_user(user_id: str, request: Request, conn: Db, admin: Admin) -> None:
     with transaction(conn):
-        _target(conn, admin, user_id)
+        row = _target(conn, admin, user_id)
         had = [r["app_id"] for r in conn.execute("SELECT app_id FROM grants WHERE user_id = ?", (user_id,))]
         conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+        audit.record(
+            conn,
+            account_id=admin.account_id,
+            actor=audit.actor_for(request, admin),
+            kind="people",
+            action="user.removed",
+            summary=f"Removed {_who(row)} ({row['email']})",
+            target_type="user",
+            target_id=user_id,
+            request=request,
+        )
         jobs.user_changed(conn, user_id, admin.account_id, had)
 
 
@@ -184,10 +236,24 @@ def resend_invite(user_id: str, request: Request, conn: Db, admin: Admin) -> Non
     problem = send_invite(request, conn, row, admin.name or admin.email)
     if problem:
         raise ProblemError(502, "email-failed", "The invite email couldn't be sent", problem)
+    with transaction(conn):
+        audit.record(
+            conn,
+            account_id=admin.account_id,
+            actor=audit.actor_for(request, admin),
+            kind="people",
+            action="user.invite_resent",
+            summary=f"Sent {row['email']}'s invite again",
+            target_type="user",
+            target_id=user_id,
+            request=request,
+        )
 
 
 @router.put("/{user_id}/apps/{slug}", summary="Let a user open an app, with a role")
-def set_grant(user_id: str, slug: str, body: GrantRole, conn: Db, admin: Admin) -> dict[str, Any]:
+def set_grant(
+    user_id: str, slug: str, body: GrantRole, request: Request, conn: Db, admin: Admin
+) -> dict[str, Any]:
     with transaction(conn):
         row = accounts.get_user(conn, user_id)
         if row is None or row["account_id"] != admin.account_id:
@@ -195,25 +261,54 @@ def set_grant(user_id: str, slug: str, body: GrantRole, conn: Db, admin: Admin) 
         if row["role"] in ("owner", "admin") and row["id"] != admin.user_id and admin.role != "owner":
             raise ProblemError(403, "forbidden", "Only the account owner can change an admin's apps", None)
         app = _app(conn, admin.account_id, slug)
+        before = apps.grants_for_user(conn, user_id).get(slug)
         try:
             apps.set_grant(conn, user_id, app, body.role)
         except ValueError as exc:
             raise ProblemError(422, "unknown-role", "That role doesn't exist", str(exc)) from exc
         jobs.user_changed(conn, user_id, admin.account_id, [app["id"]])
+        if before != body.role:
+            role_name = next((r.name for r in apps.manifest_of(app).roles if r.id == body.role), body.role)
+            audit.record(
+                conn,
+                account_id=admin.account_id,
+                actor=audit.actor_for(request, admin),
+                kind="access",
+                action="access.granted" if before is None else "access.role_changed",
+                summary=f"{_who(row)} can open {app['name']} as {role_name}",
+                target_type="user",
+                target_id=user_id,
+                details={"app": slug, "role": body.role, "before": before},
+                request=request,
+            )
     return _user_body(conn, row)
 
 
 @router.delete("/{user_id}/apps/{slug}", status_code=204, summary="Take away access to an app")
-def remove_grant(user_id: str, slug: str, conn: Db, admin: Admin) -> None:
+def remove_grant(user_id: str, slug: str, request: Request, conn: Db, admin: Admin) -> None:
     with transaction(conn):
         row = accounts.get_user(conn, user_id)
         if row is None or row["account_id"] != admin.account_id:
             raise not_found("User", user_id)
         if row["role"] in ("owner", "admin") and row["id"] != admin.user_id and admin.role != "owner":
             raise ProblemError(403, "forbidden", "Only the account owner can change an admin's apps", None)
-        app_id = _app(conn, admin.account_id, slug)["id"]
-        apps.remove_grant(conn, user_id, app_id)
-        jobs.user_changed(conn, user_id, admin.account_id, [app_id])
+        app = _app(conn, admin.account_id, slug)
+        had = slug in apps.grants_for_user(conn, user_id)
+        apps.remove_grant(conn, user_id, app["id"])
+        jobs.user_changed(conn, user_id, admin.account_id, [app["id"]])
+        if had:
+            audit.record(
+                conn,
+                account_id=admin.account_id,
+                actor=audit.actor_for(request, admin),
+                kind="access",
+                action="access.removed",
+                summary=f"{_who(row)} can no longer open {app['name']}",
+                target_type="user",
+                target_id=user_id,
+                details={"app": slug},
+                request=request,
+            )
 
 
 # ---------------------------------------------------------------------------
@@ -264,13 +359,37 @@ def approve_recovery(request_id: str, request: Request, conn: Db, admin: Admin) 
         )
         token = links.create(conn, row["user_id"], "reset", links.ASSISTED_RESET)
         account = conn.execute("SELECT * FROM accounts WHERE id = ?", (admin.account_id,)).fetchone()
+        person = accounts.get_user(conn, row["user_id"])
+        audit.record(
+            conn,
+            account_id=admin.account_id,
+            actor=audit.actor_for(request, admin),
+            kind="security",
+            action="recovery.approved",
+            summary=f"Made a reset link for {_who(person) if person else 'someone'}, who couldn't sign in",
+            target_type="user",
+            target_id=row["user_id"],
+            request=request,
+        )
     return {"link": f"{account_url(settings, account)}/reset/{token}"}
 
 
 @recovery_router.post("/{request_id}/decline", status_code=204, summary="Decline a recovery request")
-def decline_recovery(request_id: str, conn: Db, admin: Admin) -> None:
+def decline_recovery(request_id: str, request: Request, conn: Db, admin: Admin) -> None:
     with transaction(conn):
-        _pending(conn, admin, request_id)
+        row = _pending(conn, admin, request_id)
+        person = accounts.get_user(conn, row["user_id"])
+        audit.record(
+            conn,
+            account_id=admin.account_id,
+            actor=audit.actor_for(request, admin),
+            kind="security",
+            action="recovery.declined",
+            summary=f"Declined {_who(person) if person else 'someone'}'s request for help signing in",
+            target_type="user",
+            target_id=row["user_id"],
+            request=request,
+        )
         conn.execute(
             "UPDATE recovery_requests SET status = 'declined', decided_by = ?, decided_at = ? WHERE id = ?",
             (admin.user_id, links.now(), request_id),

@@ -17,6 +17,7 @@ export function sections(role: string, hosted: boolean, owner: string | null, co
   if (!admin) return items;
   items.push({ href: '/people', label: 'People', count: counts['/people'] });
   items.push({ href: '/apps', label: 'Apps', count: counts['/apps'] });
+  items.push({ href: '/history', label: 'History' });
   if (hosted) {
     items.push({ href: '/backups', label: 'Backups', count: counts['/backups'] });
   } else {
@@ -45,6 +46,7 @@ export function AppBar({ path, counts }: { path: string; counts: Record<string, 
           <PanelButtons />
           <Menu label={<span class="app-bar__who">{who} · {session.account.display_name}</span>} align="right" path={path}>
             <MenuLink href="/me" label="Your details" hint="Name and password" />
+            <MenuLink href="/me/devices" label="Signed-in devices" hint="Where you're signed in" />
             <MenuAction
               label={theme === 'dark' ? 'Use the light theme' : 'Use the dark theme'}
               onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}

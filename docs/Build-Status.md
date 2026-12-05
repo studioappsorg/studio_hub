@@ -8,7 +8,8 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 | # | Iteration | Status |
 |---|-----------|--------|
 | F0 | Shared UI kit and the two-panel shell (hub 0.2.0) | Built; studioapps-common v0.1.0 released |
-| F1–F10 | | Not started |
+| F1 | Contract 2 groundwork, History and signed-in devices (hub 0.3.0) | Built; builds on F0 |
+| F2–F10 | | Not started |
 
 ### F0: shared UI kit and the two-panel shell (hub 0.2.0)
 
@@ -56,6 +57,58 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 
 The hub installs the kit from the studioapps-common v0.1.0 release file (released 5 Dec 2026
 from Actions → Release → Run workflow; Claude Code sessions can't push tags or publish releases).
+
+### F1: contract 2 groundwork, History and signed-in devices (hub 0.3.0)
+
+- **Contract 2 manifests:** the hub reads `uses_settings`, `events`, `actions`, `stats`, `search`,
+  `attention` and `customer_paths` into typed models, and `GET /_hub/apps` shows them under `declares`.
+  Contract 1 manifests load as before, and fields from newer apps are ignored rather than refused.
+- **Events:** `POST /_hub/api/apps/{app}/events` takes the contract 2 body as well as the old one.
+  - A repeated app event `id` is stored once.
+  - A declared feed event gets its summary filled in from the data, ready for F4's activity.
+  - The hub accepts both shapes, so apps can move to contract 2 whenever they're ready.
+- **User replaces Member** (migration 008 rebuilds `account_roles`). Invites still accept `"member"`
+  for one release. Apps never saw account roles, so nothing changes for them.
+- **History** (`audit` table, `GET /_hub/history`, `GET /_hub/history.csv`, the History screen):
+  - **What's recorded:** every change made in the hub, written in the same transaction as the change,
+    with who, a plain summary, the device and the IP address. That covers:
+    - signing in and failed sign-ins, signing out;
+    - invites, renames, role changes, suspensions, removals;
+    - access to apps;
+    - support access;
+    - ownership hand-over;
+    - backups, restores and exports;
+    - deletion and keeping the account;
+    - installs and updates;
+    - update settings;
+    - the mail server;
+    - recovery requests and decisions;
+    - password changes and signing out devices.
+  - **The screen:** filter by person, kind and dates, page with Show more, download the CSV.
+  - **Safety:** cells that look like formulas are made text in the CSV, and secret-looking details are
+    never stored.
+  - **Retention:** housekeeping removes entries over a year old.
+- **Signed-in devices:** Your name menu > Signed-in devices lists each session in plain words
+  ("Chrome on Mac") with an IP address and times.
+  - People can sign out any other device, or all of them.
+  - Admins see the same on a person's page, and can sign them out of a device under the same rules
+    as changing them.
+  - Ending a session tells the apps (`revoke_sessions`).
+- **New sign-in emails:** "Was this you?" when someone signs in from a device they haven't used
+  before. On by default for owners and admins, and each person can turn it on or off. The first
+  sign-in after the upgrade doesn't count as new.
+
+**How it was tested:**
+- 147 server tests pass, 15 of them new for F1, including:
+  - the member → user upgrade on a database at migration 007;
+  - an event sent twice;
+  - History's exact entries, with the right person, for a run of changes;
+  - paging and filters, the CSV and formula cells, secrets kept out, the yearly trim;
+  - ending a device signing it out on its next request;
+  - the new-device email rules.
+- Ruff, ruff format and mypy (strict) are clean, as are the web typecheck and build.
+- The real server was upgraded from 0.2 data: migration 008 ran and the roles carried over. History,
+  Signed-in devices and a person's page were checked in Chrome.
 
 ## Before this phase
 

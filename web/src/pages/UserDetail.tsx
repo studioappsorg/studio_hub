@@ -1,10 +1,11 @@
 import { useState } from 'preact/hooks';
-import { api, type App, type ManagedUser } from '../api';
+import { api, type App, type Device, type ManagedUser } from '../api';
 import { Link, navigate } from '../router';
 import { useSession } from '../session';
 import { Button, describe, formatDate, Loading, Notice, PageHeader, Select, useLoad } from '../ui';
 import { useGlanceFor } from '../glance';
 import { AppAccess } from './AppAccess';
+import { DeviceList } from './Devices';
 import { ROLE_NAMES, StatusBadge } from './Users';
 
 /** One person: their apps and roles, account role, and suspend / remove / resend invite. */
@@ -44,8 +45,8 @@ export function UserDetail({ id }: { id: string }) {
         const [user, apps] = data.data;
         const self = user.id === session.user.id;
         const isOwner = session.user.role === 'owner';
-        const canManage = !self && user.role !== 'owner' && (user.role === 'member' || isOwner);
-        const canChangeApps = self || user.role === 'member' || isOwner;
+        const canManage = !self && user.role !== 'owner' && (user.role === 'user' || isOwner);
+        const canChangeApps = self || user.role === 'user' || isOwner;
         return (
           <>
             <p class="small">
@@ -84,7 +85,7 @@ export function UserDetail({ id }: { id: string }) {
                       value={user.role}
                       onValue={(role) => run(() => api(`/users/${id}`, 'PATCH', { role }), 'Saved.')}
                       options={[
-                        ['member', 'Member'],
+                        ['user', 'User'],
                         ['admin', 'Admin'],
                       ]}
                     />
@@ -145,6 +146,7 @@ export function UserDetail({ id }: { id: string }) {
                 </div>
               </section>
             )}
+            {user.status !== 'invited' && <PersonDevices id={id} canEnd={canManage} />}
           </>
         );
       }}
@@ -176,5 +178,37 @@ function PersonGlance({ user, apps }: { user: ManagedUser; apps: App[] }) {
         </ul>
       )}
     </>
+  );
+}
+
+/** Where this person is signed in; admins can sign them out of a device. */
+export function PersonDevices({ id, canEnd }: { id: string; canEnd: boolean }) {
+  const [data, reload] = useLoad(() => api<{ data: Device[] }>(`/users/${id}/sessions`), [id]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <section class="card">
+      <h2 class="card__title">Signed-in devices</h2>
+      {error && <Notice tone="error">{error}</Notice>}
+      <Loading result={data}>
+        {() =>
+          data.state === 'ready' && (
+            <DeviceList
+              devices={data.data.data}
+              busy={busy}
+              canEnd={canEnd}
+              onEnd={(d) => {
+                setBusy(true);
+                setError(null);
+                api(`/users/${id}/sessions/${d.id}`, 'DELETE')
+                  .then(reload)
+                  .catch((e: unknown) => setError(describe(e)))
+                  .finally(() => setBusy(false));
+              }}
+            />
+          )
+        }
+      </Loading>
+    </section>
   );
 }

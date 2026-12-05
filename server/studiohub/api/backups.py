@@ -10,7 +10,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
 from pydantic import Field
 
-from .. import accounts, backups, jobs
+from .. import accounts, audit, backups, jobs
 from ..config import Settings
 from ..db import transaction
 from ..deps import Admin, Db, Owner
@@ -37,7 +37,18 @@ def list_backups(conn: Db, admin: Admin) -> dict[str, Any]:
 @router.post("/backups", status_code=201, summary="Back up now")
 def back_up_now(request: Request, conn: Db, admin: Admin) -> dict[str, Any]:
     settings: Settings = request.app.state.settings
-    return backups.backup(settings, conn, _account(conn, admin.account_id), "manual")
+    made = backups.backup(settings, conn, _account(conn, admin.account_id), "manual")
+    audit.note(
+        conn,
+        request,
+        admin,
+        "backups",
+        "backup.made",
+        "Backed up now",
+        target_type="backup",
+        target_id=str(made.get("id", "")),
+    )
+    return made
 
 
 class Confirm(Strict):
@@ -55,6 +66,16 @@ def restore(backup_id: str, body: Confirm, request: Request, conn: Db, owner: Ow
         backups.restore(settings, conn, _account(conn, owner.account_id), backup_id)
     except LookupError as exc:
         raise ProblemError(404, "not-found", "No such backup", None) from exc
+    audit.note(
+        conn,
+        request,
+        owner,
+        "backups",
+        "backup.restored",
+        "Restored the account from a backup",
+        target_type="backup",
+        target_id=backup_id,
+    )
     return {"status": "restored"}
 
 
@@ -64,6 +85,7 @@ def export(request: Request, conn: Db, owner: Owner) -> StreamingResponse:
     settings: Settings = request.app.state.settings
     account = _account(conn, owner.account_id)
     data = backups.export(settings, conn, account)
+    audit.note(conn, request, owner, "account", "account.exported", "Downloaded everything in the account")
     stamp = datetime.now(UTC).strftime("%Y-%m-%d")
     return StreamingResponse(
         io.BytesIO(data),
@@ -88,15 +110,27 @@ def delete_account(body: DeleteAccount, request: Request, conn: Db, owner: Owner
     when = when.replace("+00:00", "Z")
     with transaction(conn):
         conn.execute("UPDATE accounts SET delete_after = ? WHERE id = ?", (when, owner.account_id))
+        audit.note(
+            conn,
+            request,
+            owner,
+            "account",
+            "account.delete_requested",
+            f"Asked for the account to be deleted after {when[:10]}",
+            in_transaction=True,
+        )
         for app_id in jobs.app_ids_for_account(conn, owner.account_id):
             jobs.enqueue(conn, "deprovision", app_id, owner.account_id)
     return {"delete_after": when}
 
 
 @router.post("/account/keep", summary="Don't delete this account after all")
-def keep_account(conn: Db, owner: Owner) -> dict[str, Any]:
+def keep_account(request: Request, conn: Db, owner: Owner) -> dict[str, Any]:
     with transaction(conn):
         conn.execute("UPDATE accounts SET delete_after = NULL WHERE id = ?", (owner.account_id,))
+        audit.note(
+            conn, request, owner, "account", "account.kept", "Kept the account after all", in_transaction=True
+        )
         for app_id in jobs.app_ids_for_account(conn, owner.account_id):
             jobs.enqueue(conn, "provision", app_id, owner.account_id)
     return {"delete_after": None}

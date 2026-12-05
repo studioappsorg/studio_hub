@@ -9,13 +9,14 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import re
 import sqlite3
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, Request, Response
 from pydantic import Field
 
-from .. import jobs
+from .. import apps, jobs
 from ..config import Settings
 from ..db import now, transaction
 from ..deps import Db
@@ -73,25 +74,69 @@ def users(account: str, conn: Db, app: CallingApp, version: int | None = None) -
 
 
 class Event(Strict):
+    """Contract 1 sends `type`, `account` and `payload`. Contract 2 (StudioHub-Functional-Design.md
+    §4.3) sends `id`, `type`, `account`, `occurred_at`, `actor`, `data` and `caused_by`; the hub
+    ignores an `id` it already has, so apps can safely send again after a timeout."""
+
     type: Annotated[str, Field(min_length=1, max_length=60, pattern=r"^[a-z][a-z0-9_.-]*$")]
     account: Annotated[str | None, Field(max_length=60)] = None
     payload: dict[str, Any] = Field(default_factory=dict)
+    id: Annotated[str | None, Field(min_length=1, max_length=100)] = None
+    occurred_at: Annotated[str | None, Field(max_length=40)] = None
+    actor: dict[str, Any] | None = None
+    data: dict[str, Any] | None = None
+    caused_by: Annotated[str | None, Field(max_length=100)] = None
+
+
+_PLACEHOLDER = re.compile(r"\{([a-zA-Z0-9_.]+)\}")
+
+
+def feed_text(template: str, data: dict[str, Any]) -> str:
+    """Fill `{customer.name}`-style placeholders from the event's data; unknown ones stay blank."""
+
+    def value(match: re.Match[str]) -> str:
+        current: Any = data
+        for part in match.group(1).split("."):
+            current = current.get(part) if isinstance(current, dict) else None
+        return "" if current is None or isinstance(current, dict | list) else str(current)
+
+    return _PLACEHOLDER.sub(value, template)[:300]
 
 
 @router.post("/events", status_code=204, summary="Tell the hub something happened")
 def event(body: Event, conn: Db, app: CallingApp) -> Response:
     """For example `started` with the app's version, or `migration_failed` for an account."""
+    data = body.data if body.data is not None else body.payload
+    declared = next((e for e in apps.manifest_of(app).events if e.type == body.type), None)
+    text = feed_text(declared.summary, data) if declared is not None and declared.feed else ""
+    stored = {**data, **({"actor": body.actor} if body.actor else {})}
     with transaction(conn):
         account_id = _account(conn, app, body.account)["id"] if body.account else None
+        if (
+            body.id is not None
+            and conn.execute(
+                "SELECT 1 FROM events WHERE app_id = ? AND app_event_id = ?", (app["id"], body.id)
+            ).fetchone()
+        ):
+            return Response(status_code=204)  # already have it
         conn.execute(
-            "INSERT INTO events (id, app_id, account_id, type, payload, received_at)"
-            " VALUES (?, ?, ?, ?, ?, ?)",
-            (new_id("event"), app["id"], account_id, body.type, json.dumps(body.payload)[:5000], now()),
+            "INSERT INTO events (id, app_id, account_id, type, payload, received_at, app_event_id,"
+            " occurred_at, caused_by, feed_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                new_id("event"),
+                app["id"],
+                account_id,
+                body.type,
+                json.dumps(stored)[:5000],
+                now(),
+                body.id,
+                body.occurred_at,
+                body.caused_by,
+                text,
+            ),
         )
-        if body.type == "started" and isinstance(body.payload.get("version"), str):
-            conn.execute(
-                "UPDATE apps SET version = ? WHERE id = ?", (body.payload["version"][:40], app["id"])
-            )
+        if body.type == "started" and isinstance(data.get("version"), str):
+            conn.execute("UPDATE apps SET version = ? WHERE id = ?", (data["version"][:40], app["id"]))
     return Response(status_code=204)
 
 
