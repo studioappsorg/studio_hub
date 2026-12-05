@@ -230,7 +230,7 @@ Suggested first figures and attention items:
 | Ledger | Owed to you, cash this month | Overdue invoices, items in Inbox, bank to reconcile |
 | Forms | New answers this week | Unread answers |
 | Timekeeper | Bookings today, this week | Bookings waiting for approval |
-| Pages | Orders this month, visits (built: messages this week, unread, pages live, sites) | Comments waiting (built: unread messages) |
+| Pages | Orders this month, visits (built: visits this week, messages, pages live, sites; no orders yet) | Comments waiting (later, from Forms; built: unread messages) |
 
 Done when:
 - an owner sees figures from all five apps;

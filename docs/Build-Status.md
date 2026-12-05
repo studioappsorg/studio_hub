@@ -234,7 +234,7 @@ On the `0.6.0-Dev` branch of studio_hub, and in the apps: Ledger `0.13.0-Dev`, C
 | Campaign 0.12.0 | Emails sent this month, subscribers, campaigns sent | Sending stopped (urgent), complaints, bounces this week, campaigns going out today | Campaign sent |
 | Forms 0.12.0 | New answers this week, unread answers, forms | Unread answers, form by form | New answer |
 | Timekeeper 0.12.0 | Bookings today, this week, waiting for approval | Waiting for approval: an owner's are everyone's, a team member's their own | Booked, requested, approved, moved, cancelled |
-| Pages 0.24.0 | Messages this week, unread messages, pages live, sites | Unread messages, for owners and each site's managers and editors | Site published, message (owners) |
+| Pages 0.24.0 | Visits this week, messages this week, unread messages, pages live, sites | Unread messages, for owners and each site's managers and editors | Site published, message (owners) |
 
 - Each app answers `GET /_studio/accounts/{a}/stats` and `…/attention?user=` from the same
   queries as its own screens (Ledger's from its Needs doing panel), and its own home screen is
@@ -243,8 +243,10 @@ On the `0.6.0-Dev` branch of studio_hub, and in the apps: Ledger `0.13.0-Dev`, C
   webhooks), Ledger, Campaign and Pages from a background thread.
 - Ledger adds up an account's books in the first set's currency; its links open the right books
   (`?books=`). Pages' links open the right site (`?site=`).
-- **Changed from the design:** Pages has no orders, visits or comments yet, so its figures and
-  attention are its messages and sites instead. Forms, Timekeeper and Pages move from contract 1
+- **Pages visits** are new: Pages counts the people who open a published site as it serves it,
+  without cookies or keeping anyone's address (a daily-salted hash, deleted after the day), and
+  has a Visits screen of its own. **Changed from the design:** Pages has no orders, and comments
+  will come from Forms once it has them, so Pages' attention item is its unread messages. Forms, Timekeeper and Pages move from contract 1
   to 2; their old `stats` replies are now under `"stats"`.
 
 **How it was tested**
@@ -254,7 +256,7 @@ On the `0.6.0-Dev` branch of studio_hub, and in the apps: Ledger `0.13.0-Dev`, C
   app leaving Home working with its tile blank; figures every 10 minutes and activity kept 90
   days). Ruff and mypy clean, web builds.
 - Ledger 200 tests, Campaign 274, Forms 138 (5 skipped), Timekeeper 113 (6 skipped),
-  Pages 313: all pass, with new tests for each app's figures, attention by role and events.
+  Pages 314: all pass, with new tests for each app's figures, attention by role and events.
 - Home checked in Chromium against a running hub with two stand-in apps.
 
 **Still to do in F4**
