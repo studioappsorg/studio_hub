@@ -4,6 +4,12 @@
  *     <script src="/_hub/bar.js" defer></script>
  * It needs nothing from the app: it brings its own styles (/_hub/bar.css) and follows
  * the page's data-theme="light|dark".
+ *
+ * The bar takes room at the top of the page, so an app laid out to fill the window (100vh)
+ * would scroll by the bar's height. While the bar is there, <html> has the class "studiohub"
+ * and the variable --studiohub-bar holds its height, so full-height layouts can subtract it:
+ *     height: calc(100dvh - var(--studiohub-bar, 0px));
+ * Without the hub the variable is unset and the fallback (0px) applies.
  */
 (function () {
   'use strict';
@@ -57,8 +63,15 @@
       .then(function () { location.assign('/'); });
   });
 
+  function measure() {
+    document.documentElement.style.setProperty('--studiohub-bar', bar.getBoundingClientRect().height + 'px');
+  }
+
   function start() {
     document.body.insertBefore(bar, document.body.firstChild);
+    document.documentElement.classList.add('studiohub');
+    measure();
+    if (window.ResizeObserver) new ResizeObserver(measure).observe(bar);
     json('/_hub/session').then(function (s) {
       if (!s || !s.user) return;
       csrf = s.csrf_token;
