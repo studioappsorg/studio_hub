@@ -313,3 +313,121 @@ def test_the_catalog_comes_from_its_address(
         assert checked["refreshable"] is True and checked["data"][0]["version"] == "1.0.0"
     assert client.get("/_hub/server/catalog").json()["refreshable"] is False
     del owner
+
+
+def _offer_hub(server: Settings, version: str, image: str) -> None:
+    """Put a StudioHub entry in the catalog file, beside the apps, as a refresh would."""
+    path = Path(server.catalog)
+    entries = [e for e in json.loads(path.read_text()) if e.get("kind") != "hub"]
+    path.write_text(json.dumps([*entries, {"slug": "_hub", "kind": "hub", "name": "StudioHub",
+                                           "version": version, "image": image}]))  # fmt: skip
+
+
+def test_the_catalog_offers_studiohub_but_never_as_an_app(server: Settings) -> None:
+    hub_image = f"{REG}studiohub@sha256:{'d' * 64}"
+    published = [
+        {"slug": "echo", "name": "Echo", "image": V1},
+        {"slug": "_hub", "kind": "hub", "name": "StudioHub", "version": "9.0.0", "image": hub_image},
+    ]
+    online = dataclasses.replace(server, catalog_url="https://getstudioapps.test/catalog.json")
+    assert runner.refresh_catalog(online, lambda url: json.dumps(published).encode()) == 1
+    assert [e["slug"] for e in runner.catalog(online)] == ["echo"]
+    hub = runner.hub_release(online)
+    assert hub is not None and hub["version"] == "9.0.0"
+    # Its image passes the same checks as an app's: a StudioHub from elsewhere is left out.
+    published[1]["image"] = "docker.io/someone/studiohub:latest"
+    runner.refresh_catalog(online, lambda url: json.dumps(published).encode())
+    assert runner.hub_release(online) is None
+
+
+def test_versions_compare_as_numbers() -> None:
+    assert runner.newer("0.1.10", "0.1.9") and runner.newer("1.0.0", "0.9.9")
+    assert (
+        not runner.newer("0.1.3", "0.1.3")
+        and not runner.newer("", "0.1.0")
+        and not runner.newer("0.1.2", "0.1.3")
+    )
+
+
+def test_owners_update_studiohub_from_the_apps_screen(
+    server: Settings, made: tuple[TestClient, dict[str, str]]
+) -> None:
+    from studiohub import __version__
+
+    client, owner = made
+    status = client.get("/_hub/server/hub").json()
+    assert (
+        status["version"] == __version__ and status["latest"] is None and status["update_available"] is False
+    )
+    assert status["updates"] == "notify"
+    assert client.post("/_hub/server/hub/update", headers=owner).status_code == 409  # nothing newer
+
+    hub_image = f"{REG}studiohub@sha256:{'e' * 64}"
+    _offer_hub(server, "99.0.0", hub_image)
+    status = client.get("/_hub/server/hub").json()
+    assert status["latest"] == "99.0.0" and status["update_available"] is True
+    started = client.post("/_hub/server/hub/update", headers=owner)
+    assert started.status_code == 202
+    assert job(server, started.json()["id"])["image"] == hub_image  # from the catalog, never the request
+    assert client.get("/_hub/server/hub").json()["busy"] is True
+    assert client.post("/_hub/server/hub/update", headers=owner).status_code == 409  # one at a time
+
+    r, _docker, loads, _exits = make_runner(server)
+    r.tick()
+    assert job(server, started.json()["id"])["status"] == "done"
+    assert "reverse_proxy studiohub-eeeeeeeeeeee:8090" in loads[-1]
+
+
+def test_automatic_studiohub_updates(server: Settings, made: tuple[TestClient, dict[str, str]]) -> None:
+    from studiohub import __version__
+
+    client, owner = made
+    hub_image = f"{REG}studiohub@sha256:{'f' * 64}"
+    _offer_hub(server, "99.0.0", hub_image)
+    conn = connect(server.database_path)
+    assert runner.auto_update_hub(server, conn, __version__) is None  # off until the owner turns it on
+
+    # Turning it on starts the update straight away when there's one.
+    turned = client.put("/_hub/server/hub/updates", json={"updates": "auto"}, headers=owner).json()
+    assert turned["updates"] == "auto" and turned["busy"] is True
+    assert (
+        client.put("/_hub/server/hub/updates", json={"updates": "sometimes"}, headers=owner).status_code
+        == 422
+    )
+    # Housekeeping doesn't queue a second while one is waiting.
+    assert runner.auto_update_hub(server, conn, __version__) is None
+
+    # A version whose update failed isn't retried on its own.
+    with transaction(conn):
+        conn.execute("UPDATE installs SET status = 'failed' WHERE type = 'update_hub'")
+    assert runner.auto_update_hub(server, conn, __version__) is None
+    _offer_hub(server, "99.0.1", f"{REG}studiohub@sha256:{'a' * 64}")
+    assert runner.auto_update_hub(server, conn, __version__) is not None  # a newer one is
+    conn.close()
+
+    # Hosted Studio Apps updates by its operator, never by itself.
+    hosted = dataclasses.replace(server, hosted=True)
+    conn = connect(server.database_path)
+    assert runner.auto_update_hub(hosted, conn, __version__) is None
+    conn.close()
+
+
+def test_the_old_hub_stops_its_container_so_docker_doesnt_restart_it(
+    server: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Docker restarts a hub whose process just ends ("unless-stopped"); one that's stopped stays
+    stopped, so two hubs never run side by side after an update."""
+    docker = FakeDocker()
+    r = runner.Runner(server, docker, get=FakeApps(docker), write_site=lambda _: None)
+    docker.create("0123456789ab", f"{REG}studiohub@sha256:{'0' * 64}", {}, [], "studioapps")
+    docker.start("0123456789ab")
+    monkeypatch.setenv("HOSTNAME", "0123456789ab")
+    ended: list[int] = []
+    monkeypatch.setattr(runner.os, "_exit", lambda code: ended.append(code))
+    r.exit_process()
+    assert "stop 0123456789ab" in docker.calls and not docker.containers["0123456789ab"].running
+    assert ended == [0]
+    # Outside a container (no such name), it simply ends.
+    monkeypatch.setenv("HOSTNAME", "my-laptop")
+    r.exit_process()
+    assert ended == [0, 0] and docker.calls.count("stop 0123456789ab") == 1

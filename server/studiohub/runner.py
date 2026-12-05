@@ -78,13 +78,107 @@ def check_image(settings: Settings, image: str) -> None:
             raise RefusedImage(f"{image} failed verification: {(result.stderr or result.stdout)[-300:]}")
 
 
-def catalog(settings: Settings) -> list[dict[str, Any]]:
-    """Apps the owner can install: from the STUDIOHUB_CATALOG file."""
+def _catalog_file(settings: Settings) -> list[dict[str, Any]]:
     if not settings.catalog or not os.path.isfile(settings.catalog):
         return []
     with open(settings.catalog, encoding="utf-8") as handle:
         entries: list[dict[str, Any]] = json.load(handle)
     return entries
+
+
+def catalog(settings: Settings) -> list[dict[str, Any]]:
+    """Apps the owner can install: from the STUDIOHUB_CATALOG file."""
+    return [e for e in _catalog_file(settings) if e.get("kind") != "hub"]
+
+
+# --------------------------------------------------------------------------- StudioHub's own updates
+
+HUB_SLUG = "_hub"
+"""The catalog lists the newest StudioHub as an entry with this slug and `"kind": "hub"`.
+Hubs before 0.1.4 leave it out (a slug they reserve), so they never offer it as an app."""
+
+HUB_UPDATES = ("notify", "auto")
+"""How StudioHub updates itself: tell the owner there's a new version, or install it."""
+
+
+def _version(value: str) -> tuple[int, ...]:
+    parts = []
+    for part in str(value).split("."):
+        digits = "".join(ch for ch in part if ch.isdigit())
+        parts.append(int(digits) if digits else 0)
+    return tuple(parts)
+
+
+def newer(candidate: str, current: str) -> bool:
+    """Whether version `candidate` comes after `current` (1.10.0 after 1.9.2)."""
+    return bool(candidate) and _version(candidate) > _version(current)
+
+
+def hub_release(settings: Settings) -> dict[str, Any] | None:
+    """The newest StudioHub the catalog offers, or None."""
+    return next((e for e in _catalog_file(settings) if e.get("kind") == "hub"), None)
+
+
+def hub_updates(conn: sqlite3.Connection) -> str:
+    value = _state(conn, "hub_updates", "notify")
+    return value if value in HUB_UPDATES else "notify"
+
+
+def set_hub_updates(conn: sqlite3.Connection, value: str) -> None:
+    if value not in HUB_UPDATES:
+        raise ValueError(f"Updates can be {' or '.join(HUB_UPDATES)}")
+    _set_state(conn, "hub_updates", value)
+
+
+def hub_update_busy(conn: sqlite3.Connection) -> bool:
+    return bool(
+        conn.execute(
+            "SELECT 1 FROM installs WHERE type = 'update_hub' AND status IN ('pending', 'running')"
+        ).fetchone()
+    )
+
+
+def hub_status(settings: Settings, conn: sqlite3.Connection, current: str) -> dict[str, Any]:
+    """This StudioHub's version, the newest one offered, and how updates happen."""
+    release = hub_release(settings)
+    latest = str(release.get("version", "")) if release else ""
+    return {
+        "version": current,
+        "latest": latest or None,
+        "notes": str(release.get("notes", "")) if release else "",
+        "update_available": newer(latest, current),
+        "updates": hub_updates(conn),
+        "busy": hub_update_busy(conn),
+    }
+
+
+def request_hub_update(
+    settings: Settings, conn: sqlite3.Connection, current: str, by: str | None
+) -> str | None:
+    """Queue an update to the newest StudioHub in the catalog, when there's one and none is
+    under way. The image always comes from the catalog. Returns the job's id, or None."""
+    release = hub_release(settings)
+    if not release or not newer(str(release.get("version", "")), current) or hub_update_busy(conn):
+        return None
+    return request(conn, "update_hub", HUB_SLUG, str(release["image"]), by)
+
+
+def auto_update_hub(settings: Settings, conn: sqlite3.Connection, current: str) -> str | None:
+    """With automatic updates on (and self-hosted), queue the newest StudioHub when there's one.
+    A version whose update failed isn't tried again on its own; the owner can still ask."""
+    if settings.hosted or hub_updates(conn) != "auto":
+        return None
+    release = hub_release(settings)
+    if not release:
+        return None
+    image = str(release["image"])
+    tried = conn.execute(
+        "SELECT 1 FROM installs WHERE type = 'update_hub' AND image = ? AND status = 'failed'", (image,)
+    ).fetchone()
+    if tried:
+        return None
+    with transaction(conn):
+        return request_hub_update(settings, conn, current, None)
 
 
 CATALOG_LIMIT = 1_000_000
@@ -108,6 +202,15 @@ def catalog_entry_problem(settings: Settings, entry: Any) -> str | None:
     if not isinstance(entry, dict):
         return "not an object"
     slug, name, image = entry.get("slug"), entry.get("name"), entry.get("image")
+    if entry.get("kind") == "hub":
+        # The newest StudioHub: same image checks; no route, so no port or env.
+        if slug != HUB_SLUG or not isinstance(image, str) or not isinstance(entry.get("version"), str):
+            return "the StudioHub entry needs slug _hub, a version and an image"
+        try:
+            check_image(dataclasses.replace(settings, image_verify_command=""), image)
+        except RefusedImage as exc:
+            return f"StudioHub: {exc}"
+        return None
     if not isinstance(slug, str) or not apps._SLUG.match(slug) or slug in apps.HUB_PATHS:
         return f"bad slug {slug!r}"
     if not isinstance(name, str) or not 1 <= len(name) <= 60:
@@ -151,14 +254,15 @@ def refresh_catalog(settings: Settings, fetch: FetchBytes = fetch_bytes) -> int:
             log.warning("Catalog entry left out: %s", problem)
         else:
             kept.append(entry)
-    if entries and not kept:
+    offered = [e for e in kept if e.get("kind") != "hub"]
+    if entries and not offered:
         raise ValueError("No app in the catalog passed the checks, so the old one was kept")
     target = Path(settings.catalog)
     target.parent.mkdir(parents=True, exist_ok=True)
     temporary = target.with_suffix(".tmp")
     temporary.write_text(json.dumps(kept, indent=2), encoding="utf-8")
     temporary.replace(target)
-    return len(kept)
+    return len(offered)
 
 
 def _state(conn: sqlite3.Connection, key: str, default: str) -> str:
@@ -223,10 +327,23 @@ class Runner:
         self.get = get
         self.write_site = write_site or site_writer(settings, docker)
         self.upstream_for = upstream_for or (lambda container, port: f"http://{container}:{port}")
-        self.exit_process = exit_process or (lambda: os._exit(0))
+        self.exit_process = exit_process or self._stop_self
         self.health_timeout = health_timeout
         self.poll = poll
         self._log: list[str] = []
+
+    def _stop_self(self) -> None:
+        """Stop this StudioHub once the new one has taken over. Its container is stopped through
+        Docker, not just left: Docker restarts a container whose process ends (the hub's restart
+        policy is "unless-stopped"), but leaves one that was stopped. Inside a container its name
+        is the hostname. Ending the process is the fallback."""
+        me = os.environ.get("HOSTNAME", "")
+        try:
+            if me and self.docker.exists(me):
+                self.docker.stop(me)  # Docker ends this process as part of stopping it
+        except Exception:
+            log.exception("Couldn't stop this StudioHub's container; ending the process instead")
+        os._exit(0)
 
     # ------------------------------------------------------------------ helpers
 

@@ -1,4 +1,5 @@
-"""/_hub/server/…: installing, updating and removing apps on a self-hosted server.
+"""/_hub/server/…: installing, updating and removing apps on a self-hosted server, and updating
+StudioHub itself (now, or automatically when the catalog offers a newer one).
 
 Owners only, and only self-hosted: on hosted Studio Apps the operator runs these from the
 command line. The work itself is done by the runner, one job at a time, with a log.
@@ -11,7 +12,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Request
 from pydantic import Field
 
-from .. import runner
+from .. import __version__, runner
 from ..config import Settings
 from ..db import transaction
 from ..deps import Db, Owner
@@ -95,4 +96,41 @@ def request_install(body: InstallRequest, request: Request, conn: Db, owner: Own
         if busy:
             raise ProblemError(409, "busy", "That app is already being changed", "Wait for it to finish.")
         install_id = runner.request(conn, body.type, body.slug, image, owner.user_id)
+    return {"id": install_id, "status": "pending"}
+
+
+# --------------------------------------------------------------------------- StudioHub itself
+
+
+@router.get("/hub", summary="This StudioHub's version, the newest one, and how it updates")
+def hub(request: Request, conn: Db, owner: Owner) -> dict[str, Any]:
+    settings = _self_hosted(request)
+    return runner.hub_status(settings, conn, __version__)
+
+
+class HubUpdates(Strict):
+    updates: Literal["notify", "auto"]
+
+
+@router.put("/hub/updates", summary="Update StudioHub automatically, or say when there's a new version")
+def hub_updates(body: HubUpdates, request: Request, conn: Db, owner: Owner) -> dict[str, Any]:
+    settings = _self_hosted(request)
+    with transaction(conn):
+        runner.set_hub_updates(conn, body.updates)
+    if body.updates == "auto":
+        runner.auto_update_hub(settings, conn, __version__)
+    return runner.hub_status(settings, conn, __version__)
+
+
+@router.post("/hub/update", status_code=202, summary="Update StudioHub to the newest version now")
+def update_hub(request: Request, conn: Db, owner: Owner) -> dict[str, Any]:
+    """The new version always comes from the catalog. StudioHub starts it beside itself and
+    switches over once it's healthy, so apps and sign-ins carry on."""
+    settings = _self_hosted(request)
+    with transaction(conn):
+        if runner.hub_update_busy(conn):
+            raise ProblemError(409, "busy", "StudioHub is already being updated", "Wait for it to finish.")
+        install_id = runner.request_hub_update(settings, conn, __version__, owner.user_id)
+    if install_id is None:
+        raise ProblemError(409, "up-to-date", "StudioHub is up to date", None)
     return {"id": install_id, "status": "pending"}

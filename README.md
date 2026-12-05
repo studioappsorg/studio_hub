@@ -233,6 +233,35 @@ The catalog lives in this repository, `catalog/catalog.json`. To publish an app 
  "env": {"CAMPAIGN_BASE_URL": "{public_url}/{slug}"}}
 ```
 
+### Updating StudioHub itself
+
+The catalog also names the newest StudioHub, in an entry with the slug `_hub` and `"kind": "hub"`
+(hubs before 0.1.4 leave it out, since they reserve that slug):
+
+```json
+{"slug": "_hub", "kind": "hub", "name": "StudioHub", "version": "0.1.4",
+ "image": "ghcr.io/studioappsorg/studiohub@sha256:…", "notes": "One line on what's new (optional)"}
+```
+
+Its image passes the same checks as an app's. On a self-hosted server, Account > Apps shows the
+running version and, when the catalog has a newer one, an **Update StudioHub** button. The owner
+also chooses what happens when there's a new version:
+
+- **Tell me, and I'll update it here** (the default): the Apps screen says it's ready.
+- **Update it automatically:** the hub starts the update when it next checks the catalog (and at
+  once, when the choice is made and a newer version is there). An update that fails isn't retried
+  on its own for that version; the button can still try it.
+
+Either way the update works as `studiohub update-hub` does: the new StudioHub starts beside this
+one, Caddy switches to it once it's healthy, and the old one stops. Apps and sign-ins carry on,
+and a version that isn't healthy is removed while the old one keeps running. Hosted Studio Apps
+is updated by its operator, never by itself.
+
+To publish a StudioHub version: release it (Actions → Release → Run workflow), then put its
+`version` and `image` (from the run's summary) in the `_hub` entry. A hub older than 0.1.4 is
+updated once from the command line (`studiohub update-hub --image …`); from 0.1.4 on, from the
+Apps screen.
+
 Installing starts the app on the `studioapps` network as user 10001, gives it the whole data
 folder (it uses `<account>/<app>/` for each account and `_apps/<app>/` for itself; `_hub` is
 the hub's alone), waits for its
