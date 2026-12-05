@@ -23,6 +23,8 @@ PREFIXES: Final = {
     "credential": "cred",
     "backup": "bak",
     "install": "ins",
+    "session": "ses",
+    "audit": "aud",
 }
 
 

@@ -36,7 +36,7 @@ const HELP: Array<[pattern: string, help: Help]> = [
     body: (
       <>
         <p>Enter their email and choose the apps they'll use. You can change this later.</p>
-        <p><strong>Admins</strong> can manage people and apps. <strong>Members</strong> just use the apps they're given.</p>
+        <p><strong>Admins</strong> can manage people and apps. <strong>Users</strong> just use the apps they're given.</p>
       </>
     ),
   }],
@@ -73,6 +73,25 @@ const HELP: Array<[pattern: string, help: Help]> = [
       <>
         <p>The mail server StudioHub uses to send invites and password resets.</p>
         <p>Your email provider gives you these details. They're often under "SMTP" in its settings.</p>
+      </>
+    ),
+  }],
+  ['/history', {
+    title: 'History',
+    body: (
+      <>
+        <p>Every change made here: who made it, when, and from which device.</p>
+        <p>Use <strong>Who</strong> and <strong>What</strong> to narrow it down, or download it as a spreadsheet.</p>
+        <p>Entries are kept for a year.</p>
+      </>
+    ),
+  }],
+  ['/me/devices', {
+    title: 'Signed-in devices',
+    body: (
+      <>
+        <p>Every computer, phone and tablet you're signed in on.</p>
+        <p>Don't recognise one? Sign it out, then change your password from Your details.</p>
       </>
     ),
   }],

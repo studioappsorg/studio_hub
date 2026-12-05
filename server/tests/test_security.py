@@ -92,7 +92,7 @@ def test_owner_hands_over(client: TestClient, owner: dict[str, str], mailer: Cap
         == 200
     )
     roles = {u["email"]: u["role"] for u in client.get("/_hub/users").json()["data"]}
-    assert roles == {"ada@example.com": "admin", "cy@example.com": "owner", "dee@example.com": "member"}
+    assert roles == {"ada@example.com": "admin", "cy@example.com": "owner", "dee@example.com": "user"}
 
 
 @pytest.fixture

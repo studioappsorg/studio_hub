@@ -84,7 +84,13 @@ def password_problem(password: str, email: str = "") -> str | None:
 # ---------------------------------------------------------------------------
 # Accounts and users
 
-ROLES = ("owner", "admin", "member")
+ROLES = ("owner", "admin", "user")
+"""Account roles, most access first. "user" was called "member" before 0.3 (design §3.7)."""
+
+
+def account_role(value: str) -> str:
+    """An account role from a request: "member" (before 0.3) still means "user"."""
+    return "user" if value == "member" else value
 
 
 def account_count(conn: sqlite3.Connection) -> int:
@@ -181,6 +187,38 @@ class Session:
     email: str
     role: str
     csrf_token: str
+    session_id: str = ""
+
+
+_BROWSERS = (
+    ("Edg/", "Edge"),
+    ("OPR/", "Opera"),
+    ("SamsungBrowser", "Samsung Internet"),
+    ("Firefox/", "Firefox"),
+    ("Chrome/", "Chrome"),
+    ("CriOS", "Chrome"),
+    ("FxiOS", "Firefox"),
+    ("Safari/", "Safari"),
+)
+_SYSTEMS = (
+    ("iPhone", "iPhone"),
+    ("iPad", "iPad"),
+    ("Android", "Android"),
+    ("Windows", "Windows"),
+    ("Mac OS X", "Mac"),
+    ("Macintosh", "Mac"),
+    ("CrOS", "Chromebook"),
+    ("Linux", "Linux"),
+)
+
+
+def describe_device(user_agent: str) -> str:
+    """A browser's user agent in plain words, such as "Chrome on Mac"."""
+    browser = next((name for mark, name in _BROWSERS if mark in user_agent), "")
+    system = next((name for mark, name in _SYSTEMS if mark in user_agent), "")
+    if browser and system:
+        return f"{browser} on {system}"
+    return browser or system or "Unknown browser"
 
 
 def start_session(
@@ -191,9 +229,10 @@ def start_session(
     moment = datetime.now(UTC)
     conn.execute("DELETE FROM sessions WHERE expires_at < ?", (_iso(moment),))
     conn.execute(
-        "INSERT INTO sessions (token_hash, user_id, account_id, csrf_token, created_at, expires_at,"
-        " last_seen_at, ip, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO sessions (id, token_hash, user_id, account_id, csrf_token, created_at, expires_at,"
+        " last_seen_at, ip, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
+            new_id("session"),
             _token_hash(token),
             user_id,
             account_id,
@@ -213,7 +252,8 @@ def load_session(conn: sqlite3.Connection, token: str) -> Session | None:
     """The session for a cookie value, extending it while it's in use. Ends when idle for
     SESSION_IDLE, at SESSION_MAX, or as soon as the user is suspended."""
     row = conn.execute(
-        "SELECT s.token_hash, s.csrf_token, s.created_at, s.expires_at, s.last_seen_at, s.account_id,"
+        "SELECT s.id AS session_id, s.token_hash, s.csrf_token, s.created_at, s.expires_at, s.last_seen_at,"
+        " s.account_id,"
         " u.id, u.name, u.email, u.status, r.role"
         " FROM sessions s JOIN users u ON u.id = s.user_id JOIN account_roles r ON r.user_id = u.id"
         " WHERE s.token_hash = ?",
@@ -235,7 +275,48 @@ def load_session(conn: sqlite3.Connection, token: str) -> Session | None:
         email=row["email"],
         role=row["role"],
         csrf_token=row["csrf_token"],
+        session_id=row["session_id"] or "",
     )
+
+
+def list_sessions(conn: sqlite3.Connection, user_id: str) -> list[dict[str, Any]]:
+    """A person's signed-in devices, most recently used first."""
+    rows = conn.execute(
+        "SELECT id, created_at, last_seen_at, ip, user_agent FROM sessions"
+        " WHERE user_id = ? AND expires_at > ? ORDER BY last_seen_at DESC",
+        (user_id, now()),
+    ).fetchall()
+    return [
+        {
+            "id": r["id"],
+            "device": describe_device(r["user_agent"]),
+            "ip": r["ip"],
+            "first_seen": r["created_at"],
+            "last_seen": r["last_seen_at"],
+        }
+        for r in rows
+    ]
+
+
+def end_session_by_id(conn: sqlite3.Connection, user_id: str, session_id: str) -> bool:
+    """End one of a person's sessions. False when there was no such session."""
+    return (
+        conn.execute("DELETE FROM sessions WHERE id = ? AND user_id = ?", (session_id, user_id)).rowcount > 0
+    )
+
+
+def device_is_new(conn: sqlite3.Connection, user_id: str, user_agent: str) -> bool:
+    """Remember this device for the person; True when they've signed in before, but never from it.
+    The first device anyone signs in from isn't "new", and nor is the first after an upgrade from
+    a hub that didn't keep track (its sessions are recorded as an unnamed device)."""
+    device = describe_device(user_agent)
+    known = {r[0] for r in conn.execute("SELECT device FROM known_devices WHERE user_id = ?", (user_id,))}
+    if device in known:
+        return False
+    conn.execute(
+        "INSERT INTO known_devices (user_id, device, first_seen) VALUES (?, ?, ?)", (user_id, device, now())
+    )
+    return bool(known - {""})
 
 
 def end_session(conn: sqlite3.Connection, token: str) -> None:

@@ -18,8 +18,13 @@ from .ids import new_id
 
 # Paths the hub's own web app uses; an app can't be served at one of these.
 HUB_PATHS = frozenset(
-    {"_hub", "_studio", "account", "invite", "reset", "forgot", "recover", "me", "well-known"}
-)
+    {
+        "_hub", "_studio", "account", "invite", "reset", "forgot", "recover", "me", "well-known",
+        # The hub's sections from 0.2 on (design §3.3)
+        "people", "apps", "backups", "server", "history", "business", "automations", "teams", "help",
+        "no-access", "signup",
+    }
+)  # fmt: skip
 _SLUG = re.compile(r"^[a-z][a-z0-9-]{1,30}$")
 
 
@@ -27,6 +32,47 @@ class Role(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_-]{0,30}$")]
     name: Annotated[str, Field(min_length=1, max_length=60)]
+
+
+class _Declared(BaseModel):
+    """Part of a contract 2 manifest. Unknown keys are ignored, so newer apps still register."""
+
+    model_config = ConfigDict(extra="ignore")
+
+
+class EventDecl(_Declared):
+    """An event the app reports (design §4.1, §4.3)."""
+
+    type: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_.-]*$", max_length=60)]
+    summary: Annotated[str, Field(max_length=200)] = ""
+    """For the activity feed, with {placeholders} from the event's data."""
+    feed: bool = False
+    roles: list[str] | None = None
+    """Only people with one of these app roles see it in activity; None: everyone with access."""
+    example: dict[str, Any] = Field(default_factory=dict)
+
+
+class ActionDecl(_Declared):
+    """Something the hub may ask the app to do, for automations (design §6)."""
+
+    id: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_.-]*$", max_length=60)]
+    name: Annotated[str, Field(min_length=1, max_length=100)]
+    input: dict[str, Any] | str = Field(default_factory=dict)
+    """A JSON Schema, or the app-relative address of one."""
+    returns: list[str] = Field(default_factory=list)
+
+
+class StatDecl(_Declared):
+    """A figure the home screen can show (design §7.1)."""
+
+    id: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_.-]*$", max_length=60)]
+    label: Annotated[str, Field(min_length=1, max_length=60)]
+    format: str = "number"
+    link: str | None = None
+    roles: list[str] | None = None
+
+
+SETTINGS_SECTIONS = ("profile", "branding", "regional", "tax", "sending", "website", "roles")
 
 
 class Manifest(BaseModel):
@@ -50,7 +96,23 @@ class Manifest(BaseModel):
     """Paths under the app that scripts may call with the app's own API keys (an
     `Authorization` header) instead of a StudioHub sign-in, like "/api/v1/"."""
 
-    @field_validator("public_paths", "api_paths")
+    # Contract 2 (StudioHub-Functional-Design.md §4.1). All optional: contract 1 apps leave them out.
+    uses_settings: Annotated[list[str], Field(default_factory=list, max_length=20)]
+    events: Annotated[list[EventDecl], Field(default_factory=list, max_length=200)]
+    actions: Annotated[list[ActionDecl], Field(default_factory=list, max_length=200)]
+    stats: Annotated[list[StatDecl], Field(default_factory=list, max_length=50)]
+    search: bool = False
+    attention: bool = False
+    customer_paths: Annotated[list[str], Field(default_factory=list, max_length=50)]
+    """Paths under the app for the business's customers (members, people booking), not staff."""
+
+    @field_validator("uses_settings")
+    @classmethod
+    def _sections(cls, value: list[str]) -> list[str]:
+        # Sections a newer hub knows are kept; this hub just won't send them.
+        return [v for v in value if isinstance(v, str) and len(v) <= 40]
+
+    @field_validator("public_paths", "api_paths", "customer_paths")
     @classmethod
     def _public_paths(cls, value: list[str]) -> list[str]:
         for path in value:
@@ -162,6 +224,16 @@ def public_app(row: sqlite3.Row) -> dict[str, Any]:
         "icon": manifest.icon,
         "roles": [r.model_dump() for r in manifest.roles],
         "default_role": manifest.default_role,
+        "contract": manifest.contract,
+        "declares": {
+            "uses_settings": manifest.uses_settings,
+            "events": [e.model_dump() for e in manifest.events],
+            "actions": [a.model_dump() for a in manifest.actions],
+            "stats": [st.model_dump() for st in manifest.stats],
+            "search": manifest.search,
+            "attention": manifest.attention,
+            "customer_paths": manifest.customer_paths,
+        },
     }
 
 

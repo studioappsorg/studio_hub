@@ -10,7 +10,7 @@ export function InviteUser() {
   const [apps] = useLoad(() => api<{ data: App[] }>('/apps'));
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
-  const [role, setRole] = useState('member');
+  const [role, setRole] = useState('user');
   const [grants, setGrants] = useState<Record<string, string>>({});
   const { busy, error, onSubmit } = useSubmit(async () => {
     const user = await api<ManagedUser & { email_problem: string | null }>('/users', 'POST', {
@@ -36,7 +36,7 @@ export function InviteUser() {
             onValue={setRole}
             hint="Admins can invite people and choose who opens which app."
             options={[
-              ['member', 'Member'],
+              ['user', 'User'],
               ['admin', 'Admin'],
             ]}
           />

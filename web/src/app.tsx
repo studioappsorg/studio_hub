@@ -6,7 +6,9 @@ import { AboutThisScreen, countsBySection, NeedsAttention } from './panels';
 import { Apps } from './pages/Apps';
 import { Backups, DeletionBanner } from './pages/Backups';
 import { Dashboard } from './pages/Dashboard';
+import { Devices } from './pages/Devices';
 import { EmailSettings } from './pages/EmailSettings';
+import { History } from './pages/History';
 import { InviteUser } from './pages/InviteUser';
 import { Login } from './pages/Login';
 import { Me } from './pages/Me';
@@ -160,12 +162,14 @@ function Shell() {
   const person = match('/people/:id', path);
   if (path === '/') page = <Dashboard />;
   else if (path === '/me') page = <Me />;
+  else if (path === '/me/devices') page = <Devices />;
   else if (path === '/no-access') page = <NoAccess />;
   else if (admin && path === '/people') page = <Users />;
   else if (admin && path === '/people/new') page = <InviteUser />;
   else if (admin && person) page = <UserDetail id={person.id!} />;
   else if (admin && path === '/apps') page = <Apps />;
   else if (admin && path === '/backups') page = <Backups />;
+  else if (admin && path === '/history') page = <History />;
   else if (admin && selfHosted && path === '/server/email')
     page = (
       <SettingsGate allowed={role === 'owner'} owner={session.owner_name}>

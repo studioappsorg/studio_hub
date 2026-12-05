@@ -9,7 +9,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Header, Request
 from pydantic import Field
 
-from .. import __version__, accounts, jobs
+from .. import __version__, accounts, audit, jobs
 from ..config import Settings
 from ..db import now, transaction
 from ..deps import Db, Owner
@@ -27,7 +27,7 @@ class HandOver(Strict):
 
 
 @router.post("/account/owner", summary="Make someone else the owner")
-def hand_over(body: HandOver, conn: Db, owner: Owner) -> dict[str, Any]:
+def hand_over(body: HandOver, request: Request, conn: Db, owner: Owner) -> dict[str, Any]:
     """Owner only, with their password. The new owner must be an active admin; the old owner
     becomes an admin."""
     row = conn.execute("SELECT password_hash FROM users WHERE id = ?", (owner.user_id,)).fetchone()
@@ -43,6 +43,17 @@ def hand_over(body: HandOver, conn: Db, owner: Owner) -> dict[str, Any]:
     with transaction(conn):
         conn.execute("UPDATE account_roles SET role = 'owner' WHERE user_id = ?", (target["id"],))
         conn.execute("UPDATE account_roles SET role = 'admin' WHERE user_id = ?", (owner.user_id,))
+        audit.note(
+            conn,
+            request,
+            owner,
+            "account",
+            "account.owner_changed",
+            f"Made {target['name'] or target['email']} the owner, becoming an admin",
+            target_type="user",
+            target_id=target["id"],
+            in_transaction=True,
+        )
     return {"owner": target["id"]}
 
 
@@ -81,6 +92,16 @@ def enable_support(request: Request, conn: Db, owner: Owner) -> dict[str, Any]:
         user = accounts.get_user(conn, user_id)
         assert user is not None
         send_invite(request, conn, user, owner.name or owner.email)
+        audit.note(
+            conn,
+            request,
+            owner,
+            "security",
+            "support.let_in",
+            "Let Studio Apps support in as an admin",
+            target_type="user",
+            target_id=user_id,
+        )
     return support_status(request, conn, owner)
 
 
@@ -95,6 +116,17 @@ def disable_support(request: Request, conn: Db, owner: Owner) -> dict[str, Any]:
             ]
             conn.execute("DELETE FROM users WHERE id = ?", (row["id"],))
             jobs.user_changed(conn, row["id"], owner.account_id, had)
+            audit.note(
+                conn,
+                request,
+                owner,
+                "security",
+                "support.removed",
+                "Took Studio Apps support's access away",
+                target_type="user",
+                target_id=row["id"],
+                in_transaction=True,
+            )
     return support_status(request, conn, owner)
 
 

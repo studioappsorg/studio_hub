@@ -11,7 +11,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Request, Response
 from pydantic import EmailStr, Field
 
-from .. import accounts, apps, imports, install, jobs, links, messages, usernames
+from .. import accounts, apps, audit, imports, install, jobs, links, messages, usernames
 from ..config import Settings
 from ..db import transaction
 from ..deps import Db, Person, SessionCookie, client_ip, signed_in
@@ -73,19 +73,66 @@ def _session_body(conn: Db, session: accounts.Session) -> dict[str, Any]:
     }
 
 
-def _start(conn: Db, request: Request, response: Response, user_id: str, account_id: str) -> dict[str, Any]:
+_HOW = {
+    "password": "Signed in",
+    "setup": "Set up the account and signed in",
+    "invite": "Accepted their invite and signed in",
+    "reset": "Chose a new password and signed in",
+}
+
+
+def _start(
+    conn: Db, request: Request, response: Response, user_id: str, account_id: str, how: str = "password"
+) -> dict[str, Any]:
+    user_agent = request.headers.get("user-agent", "")
     with transaction(conn):
         token = accounts.start_session(
-            conn,
-            user_id,
-            account_id,
-            ip=client_ip(request),
-            user_agent=request.headers.get("user-agent", ""),
+            conn, user_id, account_id, ip=client_ip(request), user_agent=user_agent
         )
+        user = accounts.get_user(conn, user_id)
+        assert user is not None
+        audit.record(
+            conn,
+            account_id=account_id,
+            actor=audit.Actor.someone(user_id, user["name"] or user["email"]),
+            kind="sign-in",
+            action=f"signed_in.{how}",
+            summary=_HOW[how],
+            target_type="user",
+            target_id=user_id,
+            details={"device": accounts.describe_device(user_agent)},
+            request=request,
+        )
+        new_device = accounts.device_is_new(conn, user_id, user_agent)
+    if new_device and _wants_new_device_email(user):
+        _send_new_device_email(request, conn, user, user_agent)
     _set_cookie(response, request, token)
     session = accounts.load_session(conn, token)
     assert session is not None
     return _session_body(conn, session)
+
+
+def _wants_new_device_email(user: Any) -> bool:
+    """On by default for owners and admins, off for everyone else, unless they've chosen."""
+    chosen = user["new_device_email"]
+    return bool(chosen) if chosen is not None else user["role"] in ("owner", "admin")
+
+
+def _send_new_device_email(request: Request, conn: Db, user: Any, user_agent: str) -> None:
+    settings: Settings = request.app.state.settings
+    account = conn.execute("SELECT * FROM accounts WHERE id = ?", (user["account_id"],)).fetchone()
+    mailer: Mailer = request.app.state.mailer
+    mailer.send(
+        messages.new_device(
+            to=user["email"],
+            name=user["name"],
+            account=account["display_name"],
+            device=accounts.describe_device(user_agent),
+            ip=client_ip(request),
+            when=links.now()[:16].replace("T", " "),
+            address=account_url(settings, account),
+        )
+    )
 
 
 @router.get("/session", summary="Is setup needed, and who is signed in?")
@@ -134,7 +181,7 @@ def setup(body: Setup, request: Request, response: Response, conn: Db) -> dict[s
         user_id = accounts.create_user(
             conn, account_id=account_id, email=email, name=body.name, role="owner", password=body.password
         )
-    return _start(conn, request, response, user_id, account_id)
+    return _start(conn, request, response, user_id, account_id, how="setup")
 
 
 class Signup(Strict):
@@ -174,6 +221,17 @@ def signup(body: Signup, request: Request, conn: Db) -> dict[str, Any]:
         )
         user_id = accounts.create_user(
             conn, account_id=account_id, email=email, name=body.name, role="owner", password=None
+        )
+        audit.record(
+            conn,
+            account_id=account_id,
+            actor=audit.Actor.someone(user_id, body.name or email),
+            kind="account",
+            action="account.signed_up",
+            summary=f"Signed up {body.business_name} as {username}",
+            target_type="account",
+            target_id=account_id,
+            request=request,
         )
         query = "SELECT id FROM apps WHERE status = 'installed'"
         wanted = settings.signup_apps.strip()
@@ -216,16 +274,46 @@ def login(body: Login, request: Request, response: Response, conn: Db) -> dict[s
     user = accounts.authenticate_password(conn, account["id"], email, body.password)
     if user is None:
         throttle.failed(*keys)
+        known = conn.execute(
+            "SELECT id, name FROM users WHERE account_id = ? AND email = ?", (account["id"], email)
+        ).fetchone()
+        with transaction(conn):
+            audit.record(
+                conn,
+                account_id=account["id"],
+                actor=audit.Actor.someone(
+                    known["id"] if known else None, (known["name"] if known else "") or email
+                ),
+                kind="sign-in",
+                action="sign_in.failed",
+                summary=f"Couldn't sign in as {email}: wrong password",
+                target_type="user",
+                target_id=known["id"] if known else "",
+                request=request,
+            )
         raise ProblemError(401, "bad-login", "Wrong email or password", None)
     throttle.succeeded(keys[0])
     return _start(conn, request, response, user["id"], account["id"])
 
 
 @router.post("/logout", status_code=204, summary="Sign out")
-def logout(response: Response, conn: Db, _: Person, studio_session: SessionCookie = None) -> None:
+def logout(
+    request: Request, response: Response, conn: Db, person: Person, studio_session: SessionCookie = None
+) -> None:
     if studio_session:
         with transaction(conn):
             accounts.end_session(conn, studio_session)
+            audit.record(
+                conn,
+                account_id=person.account_id,
+                actor=audit.actor_for(request, person),
+                kind="sign-in",
+                action="signed_out",
+                summary="Signed out",
+                target_type="user",
+                target_id=person.user_id,
+                request=request,
+            )
     response.delete_cookie(accounts.SESSION_COOKIE, path="/")
 
 
@@ -260,9 +348,22 @@ class PasswordChange(Strict):
 
 
 @router.patch("/me", summary="Change your name")
-def update_me(body: Profile, conn: Db, person: Person) -> dict[str, Any]:
+def update_me(body: Profile, request: Request, conn: Db, person: Person) -> dict[str, Any]:
     with transaction(conn):
         conn.execute("UPDATE users SET name = ? WHERE id = ?", (body.name, person.user_id))
+        if body.name != person.name:
+            audit.record(
+                conn,
+                account_id=person.account_id,
+                actor=audit.actor_for(request, person),
+                kind="people",
+                action="user.renamed",
+                summary=f"Changed their name to {body.name or person.email}",
+                target_type="user",
+                target_id=person.user_id,
+                details={"before": person.name},
+                request=request,
+            )
         jobs.user_changed(conn, person.user_id, person.account_id)
     user = accounts.get_user(conn, person.user_id)
     assert user is not None
@@ -271,7 +372,7 @@ def update_me(body: Profile, conn: Db, person: Person) -> dict[str, Any]:
 
 @router.post("/me/password", status_code=204, summary="Change your password")
 def change_password(
-    body: PasswordChange, conn: Db, person: Person, studio_session: SessionCookie = None
+    body: PasswordChange, request: Request, conn: Db, person: Person, studio_session: SessionCookie = None
 ) -> None:
     """Also signs out every other session of yours."""
     row = conn.execute("SELECT email, password_hash FROM users WHERE id = ?", (person.user_id,)).fetchone()
@@ -286,12 +387,34 @@ def change_password(
             (accounts.hash_password(body.new_password), person.user_id),
         )
         accounts.end_other_sessions(conn, person.user_id, studio_session)
+        audit.record(
+            conn,
+            account_id=person.account_id,
+            actor=audit.actor_for(request, person),
+            kind="security",
+            action="password.changed",
+            summary="Changed their password, signing out their other devices",
+            target_type="user",
+            target_id=person.user_id,
+            request=request,
+        )
 
 
 @router.post("/me/sign-out-everywhere", status_code=204, summary="Sign out on every device")
-def sign_out_everywhere(response: Response, conn: Db, person: Person) -> None:
+def sign_out_everywhere(request: Request, response: Response, conn: Db, person: Person) -> None:
     with transaction(conn):
         conn.execute("DELETE FROM sessions WHERE user_id = ?", (person.user_id,))
+        audit.record(
+            conn,
+            account_id=person.account_id,
+            actor=audit.actor_for(request, person),
+            kind="security",
+            action="signed_out.everywhere",
+            summary="Signed out on every device",
+            target_type="user",
+            target_id=person.user_id,
+            request=request,
+        )
         jobs.sessions_ended(conn, person.user_id, person.account_id)
     response.delete_cookie(accounts.SESSION_COOKIE, path="/")
 
@@ -352,12 +475,23 @@ def request_recovery(body: EmailOnly, request: Request, conn: Db) -> None:
     if account is None or _throttled(request, "recovery", email):
         return
     user = conn.execute(
-        "SELECT id FROM users WHERE account_id = ? AND email = ? AND status = 'active'",
+        "SELECT id, name FROM users WHERE account_id = ? AND email = ? AND status = 'active'",
         (account["id"], email),
     ).fetchone()
     if user is not None:
         with transaction(conn):
             new_recovery_request(conn, user["id"])
+            audit.record(
+                conn,
+                account_id=account["id"],
+                actor=audit.Actor.someone(user["id"], user["name"] or email),
+                kind="security",
+                action="recovery.requested",
+                summary="Asked an admin for help signing in (can't get into their email)",
+                target_type="user",
+                target_id=user["id"],
+                request=request,
+            )
 
 
 def _link_unusable(row: Any, account: Any) -> bool:
@@ -414,4 +548,5 @@ def accept_link(
             jobs.user_changed(conn, row["user_id"], row["account_id"])  # they can now open their apps
         else:
             jobs.sessions_ended(conn, row["user_id"], row["account_id"])
-    return _start(conn, request, response, row["user_id"], row["account_id"])
+    how = "invite" if row["purpose"] == "invite" else "reset"
+    return _start(conn, request, response, row["user_id"], row["account_id"], how=how)

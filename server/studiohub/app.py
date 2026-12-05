@@ -21,6 +21,7 @@ from .api import (
     backups,
     bar,
     gateway,
+    history,
     home,
     server,
     setup_wizard,
@@ -86,7 +87,21 @@ def create_app(
     errors.install(app)
 
     hub = APIRouter(prefix="/_hub")
-    modules = (system, auth, users, apps, gateway, bar, app_api, backups, account, server, setup_wizard, home)
+    modules = (
+        system,
+        auth,
+        users,
+        apps,
+        gateway,
+        bar,
+        app_api,
+        backups,
+        account,
+        server,
+        setup_wizard,
+        home,
+        history,
+    )
     for module in modules:
         hub.include_router(module.router)
     hub.include_router(users.recovery_router)

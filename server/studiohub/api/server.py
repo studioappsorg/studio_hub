@@ -12,7 +12,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Request
 from pydantic import Field
 
-from .. import __version__, runner
+from .. import __version__, audit, runner
 from ..config import Settings
 from ..db import transaction
 from ..deps import Db, Owner
@@ -96,6 +96,19 @@ def request_install(body: InstallRequest, request: Request, conn: Db, owner: Own
         if busy:
             raise ProblemError(409, "busy", "That app is already being changed", "Wait for it to finish.")
         install_id = runner.request(conn, body.type, body.slug, image, owner.user_id)
+        words = {"install_app": "Installed", "update_app": "Updated", "remove_app": "Removed"}[body.type]
+        audit.note(
+            conn,
+            request,
+            owner,
+            "apps",
+            f"app.{body.type}",
+            f"{words} {body.slug}",
+            target_type="app",
+            target_id=body.slug,
+            details={"image": image},
+            in_transaction=True,
+        )
     return {"id": install_id, "status": "pending"}
 
 
@@ -117,6 +130,17 @@ def hub_updates(body: HubUpdates, request: Request, conn: Db, owner: Owner) -> d
     settings = _self_hosted(request)
     with transaction(conn):
         runner.set_hub_updates(conn, body.updates)
+        audit.note(
+            conn,
+            request,
+            owner,
+            "settings",
+            "hub.updates",
+            "StudioHub now updates itself"
+            if body.updates == "auto"
+            else "StudioHub now says when there's an update",
+            in_transaction=True,
+        )
     if body.updates == "auto":
         runner.auto_update_hub(settings, conn, __version__)
     return runner.hub_status(settings, conn, __version__)
@@ -131,6 +155,8 @@ def update_hub(request: Request, conn: Db, owner: Owner) -> dict[str, Any]:
         if runner.hub_update_busy(conn):
             raise ProblemError(409, "busy", "StudioHub is already being updated", "Wait for it to finish.")
         install_id = runner.request_hub_update(settings, conn, __version__, owner.user_id)
+        if install_id is not None:
+            audit.note(conn, request, owner, "apps", "hub.update", "Updated StudioHub", in_transaction=True)
     if install_id is None:
         raise ProblemError(409, "up-to-date", "StudioHub is up to date", None)
     return {"id": install_id, "status": "pending"}

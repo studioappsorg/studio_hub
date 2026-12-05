@@ -21,7 +21,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Request, Response
 from pydantic import EmailStr, Field
 
-from .. import install
+from .. import audit, install
 from ..config import Settings, save_settings
 from ..deps import Db, Owner
 from ..docker import EngineDocker
@@ -156,7 +156,7 @@ class EmailSettings(Strict):
 
 
 @router.post("/email", summary="Set the mail server for invites and password resets")
-def email_settings(body: EmailSettings, request: Request, owner: Owner) -> dict[str, Any]:
+def email_settings(body: EmailSettings, request: Request, conn: Db, owner: Owner) -> dict[str, Any]:
     """Sends a test email with these settings first; they're saved only if it goes."""
     settings: Settings = request.app.state.settings
     trial = dataclasses.replace(
@@ -174,4 +174,13 @@ def email_settings(body: EmailSettings, request: Request, owner: Owner) -> dict[
         "STUDIOHUB_SMTP_SECURITY": body.security, "STUDIOHUB_SMTP_USERNAME": body.username,
         "STUDIOHUB_SMTP_PASSWORD": body.password, "STUDIOHUB_MAIL_FROM": body.mail_from,
     })  # fmt: skip
+    audit.note(
+        conn,
+        request,
+        owner,
+        "settings",
+        "email.changed",
+        f"Set the mail server to {body.host}",
+        details={"host": body.host, "port": body.port, "from": body.mail_from},
+    )
     return {"saved": True, "restarting": restart_soon(settings)}

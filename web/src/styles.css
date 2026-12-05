@@ -64,3 +64,18 @@
 .panel-apps img, .panel-apps__dot { width: 22px; height: 22px; border-radius: 6px; background: var(--ui-accent-soft); flex: none; }
 .help p + p { margin-top: 8px; }
 .glance .plain-list li { padding: 6px 0; }
+
+/* ---- StudioHub: History ------------------------------------------------- */
+
+.history-filters .field { flex: 1 1 160px; min-width: 150px; }
+.history-day + .history-day { margin-top: 24px; }
+.history-day h2 { font-size: 14px; color: var(--ui-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
+.history-list { list-style: none; margin: 0; padding: 0; background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: var(--radius); }
+.history-entry { display: grid; grid-template-columns: 72px 1fr; gap: 12px; padding: 12px 16px; border-left: 3px solid transparent; }
+.history-entry + .history-entry { border-top: 1px solid var(--ui-border); }
+.history-entry time { color: var(--ui-muted); font-size: 14px; font-variant-numeric: tabular-nums; padding-top: 1px; }
+.history-entry--security { border-left-color: var(--ui-warning); }
+.history-entry--access, .history-entry--people { border-left-color: var(--ui-accent); }
+.history-entry .badge { margin-left: 6px; }
+.devices .badge { margin-left: 8px; }
+.panel-section.glance h3 { text-transform: none; letter-spacing: 0; color: var(--ui-text); font-size: 16px; }
