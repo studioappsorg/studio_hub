@@ -1,5 +1,65 @@
 # StudioHub build status
 
+## Functional hub (from 5 Dec 2026)
+
+The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-Iterations.md`
+(F0–F10). Progress:
+
+| # | Iteration | Status |
+|---|-----------|--------|
+| F0 | Shared UI kit and the two-panel shell (hub 0.2.0) | Built; waiting for the studioapps-common v0.1.0 release |
+| F1–F10 | | Not started |
+
+### F0: shared UI kit and the two-panel shell (hub 0.2.0)
+
+**studioapps-common 0.1.0** ([studioappsorg/studioapps-common](https://github.com/studioappsorg/studioapps-common)):
+- `@studioapps/ui`: toolbar (menus, counts, greyed-out items with a reason), the two side panels and
+  splitters taken from Ledger, drawers on screens under 1400 px, `SettingsGate`, `LockedField`,
+  `ConfirmDangerous`, page parts and form fields, remembered choices per app, the shared theme cookie.
+- AA contrast fixes for every app that adopts the kit, checked by a test of every text colour in both
+  themes: muted text #7a6f5e → #6e6352, light success #237a4b → #1f7044, dark accent #3b7dd8 →
+  #2f6bc4, and the brand's accent word now uses the link colour.
+- The Python namespace modules (`studioapps.settings`, `.mail`, `.auth`, `.customers`), empty until F2.
+- Installed without a registry or token: Python from the git tag, the UI kit from the `.tgz` attached
+  to the GitHub release.
+
+**StudioHub 0.2.0:**
+- The toolbar: Home, People, Apps, and Server (Email, Backups) on a self-hosted hub or Backups on a
+  hosted one. Admins see Email greyed out with "Only owners can change settings. Ask {owner}." and
+  the Email screen itself shows the same if reached directly. Members see Home only.
+- The name menu holds Your details, the theme and Sign out.
+- **Left panel, Needs attention** (`GET /_hub/me/attention`, every screen, checked again on each
+  move and every minute):
+  - the owner's setup checklist: email (self-hosted), first app, invite your team, first backup;
+  - items for owners and admins: apps not taking changes, a failed install or update in the last day,
+    people needing help signing in, no backup for 2 days, invites not accepted after 7 days, updates
+    ready;
+  - the person's apps, for quick access.
+
+  Counts show on the toolbar section each item links to.
+- **Right panel, About this screen:** help for every screen; a person at a glance on their page.
+- Old addresses redirect: `/account` → `/people`, `/account/users/…` → `/people/…`,
+  `/account/apps` → `/apps`, `/account/backups` → `/backups`, `/account/email` → `/server/email`.
+  The "logins moved" email links to `/people`.
+- The session carries `owner_name`, signed in only, for "Ask …".
+- Empty Home for an admin has an "Add your first app" button.
+
+**How it was tested:**
+- 132 server tests pass (6 new for the attention endpoint and the owner's name), 6 skipped without
+  Caddy, as before; ruff, ruff format and mypy (strict) clean.
+- Web typecheck and build clean.
+- The kit: 12 tests (render tests for the toolbar, gates and locks; the contrast check).
+- Checked in Chrome at 1500 px and 900 px, light and dark:
+  - both panels, folding, the drawer at 900 px with Escape to close;
+  - an admin's greyed-out Email in the Server menu, with its reason, and the gate on `/server/email`;
+  - `/account/users/x` going to `/people/x`.
+
+**Before merging:** the hub's `web/package.json` points at the kit's release file. Publish the
+studioapps-common v0.1.0 release first (it can't be done from a Claude Code session), then
+regenerate `web/package-lock.json` against it.
+
+## Before this phase
+
 Iterations 0–11 are built and tested, and StudioHub now runs behind the server's shared Caddy (below). Iteration 12 is blocked because the code for the other three apps isn't available here.
 
 ## What's done

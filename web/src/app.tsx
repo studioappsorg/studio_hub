@@ -1,6 +1,8 @@
+import { SettingsGate, Workspace } from '@studioapps/ui';
 import { useEffect, useState } from 'preact/hooks';
-import { api, onSessionEnded, setCsrfToken, type Session, type SessionInfo } from './api';
+import { api, onSessionEnded, setCsrfToken, type AppTile, type Attention, type Session, type SessionInfo } from './api';
 import { AppBar } from './nav';
+import { AboutThisScreen, countsBySection, NeedsAttention } from './panels';
 import { Apps } from './pages/Apps';
 import { Backups, DeletionBanner } from './pages/Backups';
 import { Dashboard } from './pages/Dashboard';
@@ -15,9 +17,9 @@ import { Setup } from './pages/Setup';
 import { NoSuchAccount, Signup } from './pages/Signup';
 import { UserDetail } from './pages/UserDetail';
 import { Users } from './pages/Users';
-import { match, usePath } from './router';
+import { match, navigate, usePath } from './router';
 import { SessionContext, useSession } from './session';
-import { describe, Notice } from './ui';
+import { describe, Notice, useLoad } from './ui';
 
 type State =
   | { kind: 'loading' }
@@ -67,7 +69,8 @@ export function App() {
       location.assign(next);
       return;
     }
-    setState({ kind: 'signed-in', session });
+    // Ask again for the whole session (mode, owner), which sign-in's answer doesn't carry.
+    void check();
   };
 
   // Links from emails work whether or not someone is signed in on this browser.
@@ -110,26 +113,78 @@ export function App() {
   }
 }
 
+/** Addresses from before the toolbar (hub 0.1): bookmarks and old emails still work. */
+const MOVED: Array<[from: string, to: (params: Record<string, string>) => string]> = [
+  ['/account', () => '/people'],
+  ['/account/users/new', () => '/people/new'],
+  ['/account/users/:id', (p) => `/people/${p.id}`],
+  ['/account/apps', () => '/apps'],
+  ['/account/backups', () => '/backups'],
+  ['/account/email', () => '/server/email'],
+];
+
+export function movedTo(path: string): string | null {
+  for (const [from, to] of MOVED) {
+    const params = from === path ? {} : match(from, path);
+    if (params) return to(params);
+  }
+  return null;
+}
+
+/** How often the left panel checks again for things needing attention. */
+const ATTENTION_EVERY_MS = 60_000;
+
 function Shell() {
   const path = usePath();
   const { session } = useSession();
-  const admin = session.user.role === 'owner' || session.user.role === 'admin';
+  const role = session.user.role;
+  const admin = role === 'owner' || role === 'admin';
+  const selfHosted = session.mode !== 'hosted';
+  const [attention, reloadAttention] = useLoad(() => api<Attention>('/me/attention'));
+  const [apps] = useLoad(() => api<{ data: AppTile[] }>('/me/apps'));
+
+  // Check again on every move between screens, and every minute.
+  useEffect(() => reloadAttention(), [path]);
+  useEffect(() => {
+    const timer = setInterval(reloadAttention, ATTENTION_EVERY_MS);
+    return () => clearInterval(timer);
+  }, []);
+
+  const moved = movedTo(path);
+  useEffect(() => {
+    if (moved) navigate(moved + location.search, { replace: true });
+  }, [moved]);
+  if (moved) return null;
+
   let page;
+  const person = match('/people/:id', path);
   if (path === '/') page = <Dashboard />;
   else if (path === '/me') page = <Me />;
   else if (path === '/no-access') page = <NoAccess />;
-  else if (admin && path === '/account') page = <Users />;
-  else if (admin && path === '/account/apps') page = <Apps />;
-  else if (admin && path === '/account/backups') page = <Backups />;
-  else if (session.user.role === 'owner' && path === '/account/email') page = <EmailSettings />;
-  else if (admin && path === '/account/users/new') page = <InviteUser />;
-  else if (admin && match('/account/users/:id', path)) page = <UserDetail id={match('/account/users/:id', path)!.id!} />;
+  else if (admin && path === '/people') page = <Users />;
+  else if (admin && path === '/people/new') page = <InviteUser />;
+  else if (admin && person) page = <UserDetail id={person.id!} />;
+  else if (admin && path === '/apps') page = <Apps />;
+  else if (admin && path === '/backups') page = <Backups />;
+  else if (admin && selfHosted && path === '/server/email')
+    page = (
+      <SettingsGate allowed={role === 'owner'} owner={session.owner_name}>
+        <EmailSettings />
+      </SettingsGate>
+    );
   else page = <NotFound />;
+
+  const items = attention.state === 'ready' ? attention.data.items.length : 0;
   return (
     <div class="shell">
-      <AppBar />
+      <AppBar path={path} counts={countsBySection(attention)} />
       <DeletionBanner />
-      <main class="content">{page}</main>
+      <Workspace
+        left={{ title: 'Needs attention', count: items, body: <NeedsAttention attention={attention} apps={apps} /> }}
+        right={{ title: 'About this screen', body: <AboutThisScreen path={path} /> }}
+      >
+        <main class="content" id="main">{page}</main>
+      </Workspace>
     </div>
   );
 }

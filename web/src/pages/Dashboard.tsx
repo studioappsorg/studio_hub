@@ -1,4 +1,5 @@
 import { api, type AppTile } from '../api';
+import { Link } from '../router';
 import { useSession } from '../session';
 import { EmptyState, Loading, PageHeader, useLoad } from '../ui';
 
@@ -27,7 +28,14 @@ export function Dashboard() {
               ))}
             </ul>
           ) : (
-            <EmptyState title="No apps yet">
+            <EmptyState
+              title="No apps yet"
+              action={admin && (
+                <Link href="/apps" class="btn btn--primary">
+                  Add your first app
+                </Link>
+              )}
+            >
               <p class="muted">
                 {admin
                   ? 'Apps you add for your team will appear here.'

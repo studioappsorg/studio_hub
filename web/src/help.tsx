@@ -1,0 +1,88 @@
+/**
+ * Help for each screen, shown in the right panel (design §3.2). Plain words: what the screen is
+ * for, and the one or two things people usually come to do there.
+ */
+
+import type { ComponentChildren } from 'preact';
+import { match } from './router';
+
+interface Help {
+  title: string;
+  body: ComponentChildren;
+}
+
+const HELP: Array<[pattern: string, help: Help]> = [
+  ['/', {
+    title: 'Your apps',
+    body: (
+      <>
+        <p>Each tile opens one of your apps. You stay signed in to all of them with this one password.</p>
+        <p>Anything that needs you shows on the left.</p>
+      </>
+    ),
+  }],
+  ['/people', {
+    title: 'People',
+    body: (
+      <>
+        <p>Everyone who can sign in, and the apps each person can open.</p>
+        <p>To add someone, press <strong>Invite someone</strong>. They get an email with a link to choose a password.</p>
+        <p>Open a person to choose their apps, or to suspend or remove them.</p>
+      </>
+    ),
+  }],
+  ['/people/new', {
+    title: 'Inviting someone',
+    body: (
+      <>
+        <p>Enter their email and choose the apps they'll use. You can change this later.</p>
+        <p><strong>Admins</strong> can manage people and apps. <strong>Members</strong> just use the apps they're given.</p>
+      </>
+    ),
+  }],
+  ['/people/:id', {
+    title: 'One person',
+    body: (
+      <>
+        <p>Tick an app to let them open it, and pick their role in it. Changes reach the app within seconds.</p>
+        <p>Suspending stops them signing in but keeps everything. Removing deletes them from every app.</p>
+      </>
+    ),
+  }],
+  ['/apps', {
+    title: 'Apps',
+    body: (
+      <>
+        <p>The apps installed here. Add one from the list and it's ready for your team in a minute or two.</p>
+        <p>Updates show here when they're ready. You can choose to have StudioHub update itself.</p>
+      </>
+    ),
+  }],
+  ['/backups', {
+    title: 'Backups',
+    body: (
+      <>
+        <p>StudioHub backs up everything in your apps every day. You can also back up now, before a big change.</p>
+        <p>Restoring puts all your apps' data back as it was at that backup.</p>
+      </>
+    ),
+  }],
+  ['/server/email', {
+    title: 'Email',
+    body: (
+      <>
+        <p>The mail server StudioHub uses to send invites and password resets.</p>
+        <p>Your email provider gives you these details. They're often under "SMTP" in its settings.</p>
+      </>
+    ),
+  }],
+  ['/me', {
+    title: 'Your details',
+    body: <p>Your name and password. If you think someone else is signed in as you, sign out everywhere.</p>,
+  }],
+];
+
+export function helpFor(path: string): Help {
+  for (const [pattern, help] of HELP) if (pattern === path || match(pattern, path)) return help;
+  return { title: 'Help', body: <p>Use the toolbar at the top to move between sections.</p> };
+}

@@ -2,7 +2,6 @@ import { useState } from 'preact/hooks';
 import { api, type Backup } from '../api';
 import { useSession } from '../session';
 import { Button, describe, EmptyState, Field, formatDate, Loading, Notice, PageHeader, useLoad, useSubmit } from '../ui';
-import { AccountTabs } from './AccountTabs';
 
 const KINDS = { scheduled: 'Daily', manual: 'Made by hand', 'before-restore': 'Just before a restore' } as const;
 
@@ -33,7 +32,6 @@ export function Backups() {
 
   return (
     <>
-      <AccountTabs />
       <PageHeader
         title="Backups"
         intro="Every app's data in this account is backed up each day. Backups are kept for two weeks."

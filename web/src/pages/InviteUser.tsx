@@ -19,7 +19,7 @@ export function InviteUser() {
       role,
       grants: Object.entries(grants).map(([app, r]) => ({ app, role: r })),
     });
-    navigate(`/account/users/${user.id}?${user.email_problem ? 'email-failed=1' : 'invited=1'}`);
+    navigate(`/people/${user.id}?${user.email_problem ? 'email-failed=1' : 'invited=1'}`);
   });
 
   return (

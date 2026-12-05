@@ -2,7 +2,6 @@ import { useState } from 'preact/hooks';
 import { api } from '../api';
 import { useSession } from '../session';
 import { Button, Field, Notice, PageHeader, Select, useSubmit } from '../ui';
-import { AccountTabs } from './AccountTabs';
 
 /** The mail server for invites and password resets: tested with a real email before saving. */
 export function EmailSettings() {
@@ -22,7 +21,6 @@ export function EmailSettings() {
   });
   return (
     <>
-      <AccountTabs />
       <PageHeader title="Email" intro="The mail server StudioHub sends invites and password resets through." />
       {saved && <Notice tone="success">It works: a test email went to {session.user.email}. Saved.</Notice>}
       <form class="card form narrow" onSubmit={onSubmit}>

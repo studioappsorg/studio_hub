@@ -107,13 +107,38 @@ export interface SessionInfo {
   account: Account | null;
   user: User | null;
   csrf_token: string | null;
+  /** The owner's name or email, for "Ask …" on things only they can change. Signed in only. */
+  owner_name?: string | null;
 }
 
 /** A signed-in session: everything present. */
 export interface Session {
+  mode: 'hosted' | 'self-hosted';
   account: Account;
   user: User;
   csrf_token: string;
+  owner_name: string | null;
+}
+
+/** One thing needing attention, from /me/attention. */
+export interface AttentionItem {
+  key: string;
+  tone: 'danger' | 'warning' | 'accent';
+  title: string;
+  detail: string;
+  href: string;
+}
+
+export interface ChecklistStep {
+  key: string;
+  label: string;
+  href: string;
+  done: boolean;
+}
+
+export interface Attention {
+  items: AttentionItem[];
+  checklist: ChecklistStep[];
 }
 
 export interface AppTile {

@@ -3,6 +3,7 @@ import { api, type App, type ManagedUser } from '../api';
 import { Link, navigate } from '../router';
 import { useSession } from '../session';
 import { Button, describe, formatDate, Loading, Notice, PageHeader, Select, useLoad } from '../ui';
+import { useGlanceFor } from '../glance';
 import { AppAccess } from './AppAccess';
 import { ROLE_NAMES, StatusBadge } from './Users';
 
@@ -21,6 +22,8 @@ export function UserDetail({ id }: { id: string }) {
         : null,
   );
   const [busy, setBusy] = useState(false);
+  const loaded = data.state === 'ready' ? data.data : null;
+  useGlanceFor(loaded && <PersonGlance user={loaded[0]} apps={loaded[1].data} />, [loaded]);
 
   const run = (action: () => Promise<unknown>, done?: string) => {
     setBusy(true);
@@ -46,7 +49,7 @@ export function UserDetail({ id }: { id: string }) {
         return (
           <>
             <p class="small">
-              <Link href="/account">← People</Link>
+              <Link href="/people">← People</Link>
             </p>
             <PageHeader
               title={user.name || user.email}
@@ -118,7 +121,7 @@ export function UserDetail({ id }: { id: string }) {
                           if (password)
                             run(async () => {
                               await api('/account/owner', 'POST', { user_id: user.id, password });
-                              location.assign('/account');
+                              location.assign('/people');
                             });
                         }}
                       >
@@ -132,7 +135,7 @@ export function UserDetail({ id }: { id: string }) {
                         confirm(`Remove ${user.name || user.email}? This can't be undone.`) &&
                         run(async () => {
                           await api(`/users/${id}`, 'DELETE');
-                          navigate('/account', { replace: true });
+                          navigate('/people', { replace: true });
                         })
                       }
                     >
@@ -146,5 +149,32 @@ export function UserDetail({ id }: { id: string }) {
         );
       }}
     </Loading>
+  );
+}
+
+/** The person at a glance, for the right panel. */
+function PersonGlance({ user, apps }: { user: ManagedUser; apps: App[] }) {
+  const names = Object.fromEntries(apps.map((a) => [a.slug, a]));
+  const granted = Object.entries(user.grants);
+  return (
+    <>
+      <h3>{user.name || user.email}</h3>
+      <dl class="glance__figures">
+        <div><dt>Account role</dt><dd>{ROLE_NAMES[user.role]}</dd></div>
+        <div><dt>Status</dt><dd>{user.status === 'active' ? 'Can sign in' : user.status === 'invited' ? 'Invited' : 'Suspended'}</dd></div>
+        <div><dt>Last signed in</dt><dd>{formatDate(user.last_login_at)}</dd></div>
+        <div><dt>Apps</dt><dd>{granted.length || 'None'}</dd></div>
+      </dl>
+      {granted.length > 0 && (
+        <ul class="plain-list small">
+          {granted.map(([slug, role]) => (
+            <li key={slug}>
+              <span>{names[slug]?.name ?? slug}</span>
+              <span class="muted">{names[slug]?.roles.find((r) => r.id === role)?.name ?? role}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }

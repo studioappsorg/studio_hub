@@ -2,7 +2,6 @@ import { useEffect, useState } from 'preact/hooks';
 import { api, type App, type CatalogList, type HubStatus, type InstallJob, type SessionInfo } from '../api';
 import { useSession } from '../session';
 import { Button, describe, EmptyState, formatDate, Loading, Notice, PageHeader, useLoad } from '../ui';
-import { AccountTabs } from './AccountTabs';
 
 /** The apps this account uses, and whether each is keeping up with changes made here. */
 export function Apps() {
@@ -19,7 +18,6 @@ export function Apps() {
 
   return (
     <>
-      <AccountTabs />
       <PageHeader title="Apps" intro="The apps your team can use here. Changes to people reach each app within seconds." />
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
       <Loading result={apps}>

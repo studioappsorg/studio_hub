@@ -36,5 +36,5 @@ What's left to do by hand to put hosted StudioHub in front of the first beta com
 
 - [ ] Sign up a test company end to end: email arrives, password set, MailStudio opens, a list saved.
 - [ ] Restore that company from a backup, and download its export.
-- [ ] Let support in from Account > People, sign in as support, then take the access away.
+- [ ] Let support in from People, sign in as support, then take the access away.
 - [ ] Invite the first beta companies.

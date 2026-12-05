@@ -6,6 +6,9 @@ can open, and every app trusts it for sign-in.
 
 Design: `docs/StudioHub-Design.md`. Build plan: `docs/StudioHub-Iterations.md`.
 Security review: `docs/Security-Review.md`. Hosted beta: `docs/Hosted-Beta-Checklist.md`.
+The next phase, a more functional hub (business settings, automations, a live home screen):
+`docs/StudioHub-Functional-Design.md` and `docs/StudioHub-Functional-Iterations.md`; progress in
+`docs/Build-Status.md`.
 
 ## Running it
 
@@ -47,7 +50,7 @@ Local data lives in `./data` (ignored by Git). Delete it for a fresh start.
 | `STUDIOHUB_TRUSTED_PROXIES` | `127.0.0.1` | Proxies whose `X-Forwarded-For` is trusted |
 | `STUDIOHUB_HOSTED` | `0` | `1` for hosted Studio Apps: many accounts, each at `<username>.<domain>` (the domain is `STUDIOHUB_BASE_URL`'s), with public signup on the bare domain |
 | `STUDIOHUB_SIGNUP_HOST` | (bare domain) | Where hosted signup lives, e.g. `start.getstudioapps.com`, so the bare domain can stay the website |
-| `STUDIOHUB_SUPPORT_EMAIL` | (none) | Studio Apps support's address; owners can let support in as an admin from Account > People |
+| `STUDIOHUB_SUPPORT_EMAIL` | (none) | Studio Apps support's address; owners can let support in as an admin from People |
 | `STUDIOHUB_STATUS_TOKEN` | (none) | Bearer token for `/_hub/status`, for monitoring |
 | `STUDIOHUB_KEY_MAX_AGE_DAYS` | `90` | How often the hub's signing key is replaced |
 | `STUDIOHUB_SIGNUP_APPS` | `all` | Apps a new hosted account starts with (the owner gets each app's owner role): `all`, `none`, or slugs like `mail,ledger` |
@@ -128,14 +131,14 @@ export STUDIO_HUB=on STUDIO_BASE_PATH=/mail STUDIO_GATEWAY_IPS=127.0.0.1 STUDIO_
 .venv/bin/studiohub register-app --manifest http://127.0.0.1:8080/_studio/manifest \
   --upstream http://127.0.0.1:8080 --all
 # 3. restart MailStudio with STUDIO_APP_CREDENTIAL=shc_… set (for the user list and version reports)
-# 4. here: the gateway; give yourself access in Account > People, then open http://localhost:8000/mail/
+# 4. here: the gateway; give yourself access in People, then open http://localhost:8000/mail/
 .venv/bin/studiohub caddyfile --site :8000 --hub 127.0.0.1:8090 > Caddyfile && caddy run --config Caddyfile
 ```
 
 Each account's MailStudio data goes in `data/<account>/mail/`, and MailStudio's own main
 database (its copy of the people, and API keys) in `data/_apps/mail/`. MailStudio believes `X-Studio-*`
 and `X-Forwarded-For` only from `STUDIO_GATEWAY_IPS`, and answers the hub's signed calls at
-`/_studio/…`. On a server you don't do any of this: install it from Account > Apps (below).
+`/_studio/…`. On a server you don't do any of this: install it from Apps (below).
 
 ### LedgerStudio behind StudioHub
 
@@ -143,7 +146,7 @@ LedgerStudio 0.9.17 and later (from studioappsorg/ledger_studio) runs behind the
 way, at `/ledger`, with roles Owner, Bookkeeper and Accountant (read only). A person's role applies
 to every set of books in the account. Each account's books go in `data/<account>/ledger/books/`,
 and LedgerStudio's own main database (the list of books, its copy of the people, API keys) in
-`data/_apps/ledger/`. On a server, install it from Account > Apps.
+`data/_apps/ledger/`. On a server, install it from Apps.
 
 ## Moving an app's own logins over
 
@@ -164,7 +167,7 @@ studiohub register-app --manifest http://127.0.0.1:8080/_studio/manifest \
 
 Each account's app data (`data/<account>/`) is backed up daily to `_hub/backups/<account>/`:
 databases through SQLite's online backup API, so every copy is consistent while apps keep
-working, and other files as they are. Owners can restore one account from Account > Backups
+working, and other files as they are. Owners can restore one account from Backups (under Server on a self-hosted hub)
 (a backup of the current state is made first) and download everything as a zip, which
 `studiohub import-account --file <zip>` turns back into the same account on another hub,
 people's passwords included. `studiohub backup-account` and `export-account` do the same
@@ -174,7 +177,7 @@ good after the grace period, unless the owner keeps it.
 ## Installing and updating apps (the runner)
 
 On a server where the hub can reach Docker (`/var/run/docker.sock` mounted into its container),
-owners install, update and remove apps from Account > Apps, picking from the catalog
+owners install, update and remove apps from Apps, picking from the catalog
 (`STUDIOHUB_CATALOG`). The runner does one job at a time and logs each step:
 
 - **Only trusted images:** from `STUDIOHUB_REGISTRY`, pinned by digest (`…@sha256:…`), and
@@ -210,7 +213,7 @@ From the command line: `studiohub install-app|update-app|remove-app --slug … [
 
 ## The app catalog
 
-Account > Apps lists what can be installed from the catalog, a JSON file the hub fetches from
+Apps lists what can be installed from the catalog, a JSON file the hub fetches from
 `STUDIOHUB_CATALOG_URL` (the bootstrap uses `https://getstudioapps.com/catalog.json`) every
 `STUDIOHUB_CATALOG_EVERY_HOURS` (6), and whenever an owner presses **Check for new apps and
 versions**. An entry is offered only if its image passes the install checks: from
@@ -243,7 +246,7 @@ The catalog also names the newest StudioHub, in an entry with the slug `_hub` an
  "image": "ghcr.io/studioappsorg/studiohub@sha256:…", "notes": "One line on what's new (optional)"}
 ```
 
-Its image passes the same checks as an app's. On a self-hosted server, Account > Apps shows the
+Its image passes the same checks as an app's. On a self-hosted server, Apps shows the
 running version and, when the catalog has a newer one, an **Update StudioHub** button. The owner
 also chooses what happens when there's a new version:
 
@@ -375,9 +378,14 @@ server/          Python 3.12, FastAPI, SQLite (plain SQL, no ORM)
   studiohub/     app.py (factory), cli.py, config.py, db.py (connections, migrations),
                  keys.py (signing keys), install.py (first start), api/ (routers under /_hub)
   tests/
-web/             Preact + TypeScript, built with esbuild into web/dist
+web/             Preact + TypeScript, built with esbuild into web/dist. The shared look (toolbar,
+                 side panels, settings locks, theme) is @studioapps/ui from studioappsorg/studioapps-common
 .vscode/         Debug configuration, tasks and settings
 ```
+
+The screens sit in the same shell as the apps: the logo top left, one toolbar (Home, People,
+Apps, and Server or Backups), *Needs attention* on the left and *About this screen* on the right.
+Addresses from 0.1 (`/account/…`) redirect to their new places.
 
 Conventions follow MailStudio: plain words in the UI, RFC 9457 problem details for
 errors, prefixed IDs (`acc_…`, `usr_…`), Ruff, mypy strict, synchronous handlers.

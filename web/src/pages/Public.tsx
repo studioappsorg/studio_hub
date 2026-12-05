@@ -2,7 +2,7 @@
 
 import { useState } from 'preact/hooks';
 import { api, type LinkInfo, type Session } from '../api';
-import { Brand } from '../nav';
+import { HubBrand as Brand } from '../nav';
 import { Link, navigate } from '../router';
 import { Button, Field, Loading, Notice, useLoad, useSubmit } from '../ui';
 
