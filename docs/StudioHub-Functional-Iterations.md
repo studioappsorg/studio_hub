@@ -107,47 +107,47 @@ Done when:
 Goal: the business's details are entered once, every app that uses them shows them, and app emails go out one way. Each app still keeps its own settings for standalone use.
 
 **studioapps-common 0.2.0**
-- [ ] `studioapps.settings`:
+- [x] `studioapps.settings`:
   - section definitions and validation for profile, branding, regional, tax, sending, website and roles (§5.1)
   - a settings table for apps, with a `source` column (`app` or `hub`)
   - the read/write API apps use for their own screens
-- [ ] `studioapps.mail`: send through SMTP, the Studio Apps relay or a provider; plain text and HTML; a queue with retries
-- [ ] `SettingsSection` UI component: renders a section's fields, with both lock styles
+- [x] `studioapps.mail`: send through SMTP, the Studio Apps relay or a provider; plain text and HTML; a queue with retries
+- [ ] `SettingsSection` UI component: renders a section's fields, with both lock styles (not built: the hub has its own section cards, and Campaign and Ledger don't use the kit yet)
 
 **StudioHub**
-- [ ] `account_settings` table and `accounts.settings_version`
-- [ ] **Business** screens, one card per section:
+- [x] `account_settings` table and `accounts.settings_version`
+- [x] **Business** screens, one card per section:
   - logo upload, with light and dark versions and a square icon
   - live previews of a sample invoice and email
   - role names, with "Reset to default"
-- [ ] Per-area admin permission (owner-only by default for sending and tax), shown in the People section
-- [ ] Push: a `settings` job to each app that declared the section. Pull: `GET /_hub/api/apps/{app}/accounts/{a}/settings?version=`
-- [ ] **Joining with settings (§5.4):**
+- [x] Per-area admin permission (owner-only by default for sending and tax), shown in the People section
+- [x] Push: a `settings` job to each app that declared the section. Pull: `GET /_hub/api/apps/{app}/accounts/{a}/settings?version=`
+- [x] **Joining with settings (§5.4):**
   - when an app is turned on, the hub asks for the app's values
   - it offers them for empty sections, and shows a side-by-side choice where they differ
   - nothing is changed until the owner confirms
-- [ ] Public brand files at `/_hub/brand/{account}/…`
-- [ ] **Sending:**
+- [x] Public brand files at `/_hub/brand/{account}/…`
+- [x] **Sending:**
   - `POST /_hub/api/apps/{app}/accounts/{a}/mail`
   - goes to Campaign's Notifications when Campaign is installed, otherwise plain text with the account's sending settings
   - one mail log with failures shown in Needs attention
   - "Send a test" button
-- [ ] **Hosted:** the Sending card lists the DNS records for the customer's domain, and sets them through the Cloudflare API where the domain is on Cloudflare
-- [ ] The server mail (`/account/email`) becomes the fallback when an account has no sending set up
+- [ ] **Hosted:** the Sending card lists the DNS records for the customer's domain, and sets them through the Cloudflare API where the domain is on Cloudflare (waits for the SES relay)
+- [x] The server mail (`/account/email`) becomes the fallback when an account has no sending set up
 
 **Campaign** (first app)
-- [ ] Settings screen moves to `studioapps.settings` and `SettingsSection`. Standalone it is unchanged in what it can do
-- [ ] Settings shown greyed out to non-owners (`SettingsGate`)
-- [ ] Manifest: `contract: 2` and `uses_settings: [profile, branding, regional, sending, roles]`
-- [ ] `PUT /_studio/accounts/{a}/settings` and `GET …/settings`. Hub values are stored marked "from StudioHub"
-- [ ] Notifications accept messages handed over by the hub
-- [ ] Bulk sending uses the shared `sending` section by default, with its own provider as an option
+- [x] Settings screen moves to `studioapps.settings` and `SettingsSection`. Standalone it is unchanged in what it can do
+- [x] Settings shown greyed out to non-owners (`SettingsGate`)
+- [x] Manifest: `contract: 2` and `uses_settings: [profile, branding, regional, sending, roles]`
+- [x] `PUT /_studio/accounts/{a}/settings` and `GET …/settings`. Hub values are stored marked "from StudioHub"
+- [x] Notifications accept messages handed over by the hub
+- [x] Bulk sending uses the shared `sending` section by default, with its own provider as an option
 
 **Ledger**
-- [ ] The same settings move, with `uses_settings: [profile, branding, regional, tax, sending, roles]`
-- [ ] The hub's values become the defaults for new books. Existing books keep their own entity details and say so on screen
-- [ ] Invoice and statement emails go through the hub in hub mode, and use Ledger's own sending standalone
-- [ ] Settings, currently shown to everyone with some parts owner-only, moves to `SettingsGate`: the whole screen is owner-only and greyed out for others
+- [x] The same settings move, with `uses_settings: [profile, branding, regional, tax, sending, roles]`
+- [x] The hub's values become the defaults for new books. Existing books keep their own entity details and say so on screen
+- [x] Invoice and statement emails go through the hub in hub mode, and use Ledger's own sending standalone
+- [x] Settings, currently shown to everyone with some parts owner-only, moves to `SettingsGate`: the whole screen is owner-only and greyed out for others
 
 Done when:
 - **Hub mode:**

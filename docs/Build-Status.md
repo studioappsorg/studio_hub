@@ -9,7 +9,7 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 |---|-----------|--------|
 | F0 | Shared UI kit and the two-panel shell (hub 0.2.0) | Built; studioapps-common v0.1.0 released |
 | F1 | Contract 2 groundwork, History and signed-in devices (hub 0.3.0) | Built; builds on F0 |
-| F2 | Shared business settings and email (hub 0.4.0, Campaign, Ledger) | In progress |
+| F2 | Shared business settings and email (hub 0.4.0, Campaign, Ledger) | Built; needs studioapps-common 0.2.1 released |
 | F3–F10 | | Not started |
 
 ### F0: shared UI kit and the two-panel shell (hub 0.2.0)
@@ -111,40 +111,96 @@ from Actions → Release → Run workflow; Claude Code sessions can't push tags 
 - The real server was upgraded from 0.2 data: migration 008 ran and the roles carried over. History,
   Signed-in devices and a person's page were checked in Chrome.
 
-### F2: shared business settings and email (in progress)
+### F2: shared business settings and email (hub 0.4.0, Campaign 0.11.0, Ledger 0.11.0)
 
-Done so far:
-- **studioapps-common 0.2.0** ([PR #4](https://github.com/studioappsorg/studioapps-common/pull/4)):
-  - `studioapps.settings`: the sections, validation, country defaults, and `SettingsStore`
-    (the app's own copy, marked app or hub, locked only in hub mode, released when leaving);
-  - `studioapps.mail`: `Message`, SMTP and hub senders, and a retrying `MailQueue`.
+**studioapps-common**
+- 0.2.0 ([#4](https://github.com/studioappsorg/studioapps-common/pull/4)): `studioapps.settings`
+  (sections, validation, country defaults, `SettingsStore`) and `studioapps.mail` (`Message`, SMTP
+  and hub senders, `MailQueue`).
+- 0.2.1 ([#5](https://github.com/studioappsorg/studioapps-common/pull/5)): attachments on
+  `Message`, so Ledger's invoices go through the hub with their PDF; `settings` and `mail` marked
+  typed. **Release it before merging the three below**: they install it from its tag.
 
-Still to do, in this order:
-1. **Release studioapps-common 0.2.0** (Actions → Release → Run workflow, `0.2.0`).
-2. **Hub:**
-   - migration 009: `account_settings` and `accounts.settings_version`;
-   - the **Business** section: a card per settings section, logo upload into
-     `/data/<account>/_hub/brand/` served at `/_hub/brand/{account}/…`, previews, role names, and
-     per-area admin permission (sending and tax owner-only by default);
-   - push (`settings` job → `PUT /_studio/accounts/{a}/settings`) and pull
-     (`GET /_hub/api/apps/{app}/accounts/{a}/settings?version=`);
-   - joining: ask an app for its values and offer them, side by side where they differ;
-   - `POST /_hub/api/apps/{app}/accounts/{a}/mail`, handed to Campaign's Notifications when
-     Campaign is installed, otherwise plain text; one mail log; "Send a test";
-   - hosted: the DNS records for the sending domain (Cloudflare API where it applies);
-   - the server mail as the fallback when an account has none set up.
-3. **Campaign:**
-   - settings on `studioapps.settings`;
-   - `SettingsGate` for non-owners;
-   - `uses_settings` in its manifest, and the settings endpoints;
-   - Notifications taking messages from the hub;
-   - bulk sending using the shared `sending` section by default.
-4. **Ledger:**
-   - the same settings change;
-   - the hub's values as defaults for new books (existing books keep their own);
-   - invoice emails through the hub in hub mode;
-   - the whole Settings screen behind `SettingsGate`.
-5. The "Done when" checks in StudioHub-Functional-Iterations.md, standalone and in hub mode.
+**StudioHub 0.4.0**
+- Migration 009: `account_settings`, `accounts.settings_version`, `settings_admin_areas`,
+  `settings_offers`, `account_apps.own_sending` and `mail_log`.
+- **Business** in the toolbar (owners and admins):
+  - **Details:** business details, logo and colours (uploads for the logo, the dark-background
+    logo and the icon, with previews of a sample invoice and email), country, time and money
+    ("Fill in the usual" for AU, NZ, US, GB, CA), tax, your website, and *What admins can
+    change* (owner only; sending and tax owner-only to start with).
+  - **Sending email:** SMTP, the Studio Apps relay (when `STUDIOHUB_RELAY_HOST` is set) or a
+    provider; Send a test; each app through the hub or its own setup; the sent email list with
+    Send again and clearing failures from Needs attention.
+  - **Role names:** the hub's and each app's roles, Owner fixed, Reset to default.
+  - **From your apps:** the side-by-side choice when an app joins.
+- Logos are served publicly at `/_hub/brand/{account}/<kind>-<hash>.<ext>`, cached for a year
+  and sandboxed; SVGs with scripts are refused.
+- **Push and pull:** a change bumps `settings_version` and queues a `settings` job for every app
+  that declared the section; apps pull with `GET /_hub/api/apps/{app}/accounts/{a}/settings?version=`.
+  Only Campaign gets the sending section's secrets. An app's role names go only to that app.
+- **Joining (§5.4):** turning on an app that uses shared settings, or updating one to a version
+  that does, first asks it for its own values (`settings_offer` job), and only then sends the
+  hub's. Differences are offered; nothing changes until someone allowed to confirms.
+- **App email:** `POST /_hub/api/apps/{app}/accounts/{a}/mail` (attachments allowed) is queued
+  and sent by the job runner through Campaign's Notifications (`notifications.send` action, with
+  an Idempotency-Key), else the account's sending, else the server's mail. Retried for about a
+  day; failures show in Needs attention; the log is kept 90 days.
+- Needs attention: "{app} has business details to share" and "N emails weren't sent". The
+  setup checklist starts with business details and sending email.
+- Account exports carry the business settings.
+
+**Campaign 0.11.0** ([campaign 0.11.0-Dev](https://github.com/studioappsorg/campaign/tree/0.11.0-Dev))
+- Contract 2: `uses_settings: [profile, branding, regional, sending, roles]`, the
+  `notifications.send` action.
+- The hub's sections are stored "from StudioHub" and copied into Campaign's own groups
+  (business, sender, brand logo and accent, test-email server). Business and Sender show
+  *Set in StudioHub · Change in StudioHub* and the API refuses changes to them there.
+- Bulk sending starts out with the hub's SMTP (or Postmark/SMTP2GO key) when no service was
+  chosen in Campaign; one chosen there stays.
+- Notifications: other apps' email, wrapped in the account's brand, queued and retried.
+- Settings shows greyed out to non-owners, with who to ask.
+
+**Ledger 0.11.0** ([ledger 0.11.0-Dev](https://github.com/studioappsorg/ledger/tree/0.11.0-Dev))
+- Contract 2: `uses_settings: [profile, branding, regional, tax, sending, roles]`.
+- The hub's sections are kept per account (`<account folder>/shared.db`). **New books** start
+  with the hub's name, email, phone, address, tax number, registration and year end; existing
+  books keep their own, and Settings says so.
+- Quotes, invoices, statements and repeating invoices go through the hub with their PDF,
+  queued and retried every minute if the hub can't be reached; never silently another way.
+- The whole Settings screen is owner-only (greyed out for others), and people who don't own the
+  books can't change the organisation or tax rates through the API either.
+
+**How it was tested**
+- StudioHub: 166 server tests pass, 6 skipped without Caddy (19 new in `test_f2.py`); ruff, ruff format and mypy (strict)
+  clean; web typecheck and build clean. The Business screens were checked in Chromium at 1500 px
+  in light and dark.
+- Campaign: 270 tests pass (7 new); Ledger: 191 (7 new); both ruff and mypy clean, web builds clean.
+- **End to end** on this machine: the real hub, Campaign and Ledger as separate processes in hub
+  mode, with a local SMTP server:
+  - changing the business name in the hub showed in Campaign about a second later, locked, and
+    Campaign refused a change to it; a new Ledger set of books started with the hub's details;
+  - Ledger stopped, the name changed in the hub, Ledger started: it had the new name at once
+    (its start-up pull), with the hub's push still retrying;
+  - a Ledger invoice arrived through Campaign's Notifications, branded, with the PDF; with
+    Campaign removed from the account it arrived plain, through the account's sending, with the PDF;
+  - a bookkeeper's change to Ledger's organisation and a Campaign user's change to settings
+    were refused;
+  - turning Ledger on again for the account offered its different business name and address
+    side by side, and its regional and tax details for the empty sections.
+- **Not tested here:** the gateway in front (requests went to the apps with the gateway's
+  headers directly), real Docker images, and the Cloudflare DNS step (below).
+
+**Left for later**
+- **Hosted DNS records for the sending domain** (SPF, DKIM, return path, set through the
+  Cloudflare API): this depends on the SES relay (`mailstudio.email`), which isn't set up yet.
+  The Sending screen offers the relay only when `STUDIOHUB_RELAY_HOST` is set.
+- The hub's own invites and resets still use the server's mail, not the account's sending.
+- Campaign has no notification templates yet: a message's `template` is accepted and ignored,
+  and its text is wrapped in the brand.
+- Campaign and Ledger don't use `@studioapps/ui` yet, so their gates and locks are small local
+  versions of `SettingsGate` and `LockedField`, styled the same.
+- Role names reach the apps, but the apps don't show them yet.
 
 ## Before this phase
 
