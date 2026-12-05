@@ -86,6 +86,15 @@ def settings(account: str, conn: Db, app: CallingApp, version: int | None = None
     return {"changed": True, **business.document(conn, row["id"], app)}
 
 
+class MailFile(Strict):
+    filename: Annotated[str, Field(min_length=1, max_length=200)]
+    content_type: Annotated[str, Field(max_length=100, pattern=r"^[a-z0-9.+-]+/[a-z0-9.+-]+$")] = (
+        "application/octet-stream"
+    )
+    content: Annotated[str, Field(max_length=14_000_000)]
+    """Base64."""
+
+
 class Mail(Strict):
     """A `studioapps.mail.Message`."""
 
@@ -99,6 +108,7 @@ class Mail(Strict):
     headers: dict[str, Annotated[str, Field(max_length=1000)]] = Field(default_factory=dict)
     template: Annotated[str, Field(max_length=100)] = ""
     data: dict[str, Any] = Field(default_factory=dict)
+    attachments: Annotated[list[MailFile], Field(max_length=10)] = Field(default_factory=list)
 
 
 @router.post("/accounts/{account}/mail", status_code=202, summary="Send an email for the account")
@@ -114,7 +124,7 @@ def mail(account: str, body: Mail, conn: Db, app: CallingApp) -> dict[str, Any]:
         raise ProblemError(422, "headers", "Too many headers", None)
     try:
         with transaction(conn):
-            mail_id = appmail.queue(conn, row["id"], app["id"], Message(**body.model_dump()))
+            mail_id = appmail.queue(conn, row["id"], app["id"], Message.from_json(body.model_dump()))
     except MailError as exc:
         raise ProblemError(422, "bad-message", str(exc), None) from exc
     return {"id": mail_id, "status": "waiting"}

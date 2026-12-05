@@ -520,3 +520,25 @@ def test_exports_carry_the_business_settings(
     copy = conn.execute("SELECT id FROM accounts WHERE username = ?", (name,)).fetchone()["id"]
     assert business.section(conn, copy, "profile").trading_name == "Acme Bakery"
     assert business.section(conn, copy, "sending").smtp.password == "s3cret"
+
+
+def test_attachments_go_with_the_email(client: TestClient, settings: Settings, fakes: Apps) -> None:
+    import base64
+
+    creds = _setup(settings)
+    run(settings, fakes)
+    fakes.mail.take()
+    pdf = base64.b64encode(b"%PDF-1.4 INV-0001").decode()
+    queued = _mail(
+        client,
+        creds["ledger"],
+        attachments=[{"filename": "INV-0001.pdf", "content_type": "application/pdf", "content": pdf}],
+    )
+    assert queued.status_code == 202, queued.text
+    run(settings, fakes)
+    [(_, _, body)] = [c for c in fakes.mail.take() if "/actions/" in c[1]]
+    assert body["message"]["attachments"] == [
+        {"filename": "INV-0001.pdf", "content_type": "application/pdf", "content": pdf}
+    ]
+    bad = _mail(client, creds["ledger"], attachments=[{"filename": "x.pdf", "content": "not base64!"}])
+    assert bad.status_code == 422

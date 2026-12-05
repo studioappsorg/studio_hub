@@ -15,7 +15,7 @@ dependencies = [
   "email-validator>=2.1",
   "cryptography>=43",
   # Shared settings sections and the mail sender. From the tag's archive, so no git is needed.
-  "studioapps-common @ https://github.com/studioappsorg/studioapps-common/archive/refs/tags/v0.2.0.tar.gz#subdirectory=python",
+  "studioapps-common @ https://github.com/studioappsorg/studioapps-common/archive/refs/tags/v0.2.1.tar.gz#subdirectory=python",
 ]
 
 [project.optional-dependencies]
@@ -48,8 +48,3 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
 python_version = "3.12"
 strict = true
 packages = ["studiohub"]
-
-[[tool.mypy.overrides]]
-# studioapps-common 0.2.0 marks only studioapps.common as typed; its other modules are typed too.
-module = ["studioapps.*"]
-follow_untyped_imports = true

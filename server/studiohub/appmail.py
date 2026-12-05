@@ -128,6 +128,7 @@ def send_one(
     call: Call,
     server_mailer: Mailer,
     factory: SenderFactory = sender_for,
+    server_sender: Sender | None = None,
 ) -> str:
     """Send one logged message by the first way that applies. Returns the way it went."""
     account = conn.execute("SELECT * FROM accounts WHERE id = ?", (row["account_id"],)).fetchone()
@@ -150,7 +151,17 @@ def send_one(
     if sending.ready:
         factory(sending, settings).send(message)
         return "account"
-    # Nothing set up for the account: the server's own mail, as plain text (design §5.3).
+    # Nothing set up for the account: the server's own mail (design §5.3).
+    if settings.smtp_host:
+        name, address = parseaddr(settings.mail_from)
+        message.from_name, message.from_email = message.from_name or name, address
+        factory_server = SmtpSender(
+            settings.smtp_host, settings.smtp_port, settings.smtp_security,
+            settings.smtp_username, settings.smtp_password,
+        )  # fmt: skip
+        (server_sender or factory_server).send(message)
+        return "server"
+    # No mail server at all (a developer's machine): plain text to the outbox.
     text = message.text
     if message.reply_to:
         text += f"\n\n--\nReply to {message.reply_to}"
