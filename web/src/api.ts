@@ -137,6 +137,9 @@ export interface AttentionItem {
   title: string;
   detail: string;
   href: string;
+  /** Set for an app's own item: its link opens the app, not a hub screen. */
+  app?: string;
+  count?: number;
 }
 
 export interface ChecklistStep {
@@ -157,6 +160,36 @@ export interface AppTile {
   path: string;
   icon: string | null;
   role: string;
+}
+
+export interface Figure {
+  id: string;
+  label: string;
+  format: string;
+  value: number | null;
+  text: string | null;
+  link: string;
+}
+
+export interface HomeTile extends AppTile {
+  figures: Figure[];
+  available: { id: string; label: string }[];
+  chosen: string[];
+  unavailable: boolean;
+}
+
+export interface ActivityItem {
+  at: string;
+  app: string;
+  app_name: string;
+  text: string;
+  link: string;
+}
+
+export interface HomeView {
+  tiles: HomeTile[];
+  attention: Attention;
+  activity: ActivityItem[];
 }
 
 export interface AppRole {

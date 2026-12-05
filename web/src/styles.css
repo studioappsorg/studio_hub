@@ -5,9 +5,27 @@
 
 .app-bar__who { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-right: 8px; }
 .app-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
-.app-tile { display: flex; flex-direction: column; gap: 8px; padding: 20px; color: inherit; text-decoration: none; height: 100%; }
-.app-tile:hover { border-color: var(--ui-accent); }
-.app-tile:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ui-focus); }
+.app-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); margin-bottom: 20px; }
+.app-tile { display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; color: inherit; height: 100%; margin: 0; }
+.app-tile__head { display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; border-radius: 8px; }
+.app-tile__head:hover .app-tile__name { color: var(--ui-link); }
+.app-tile__head:focus-visible, .figure:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ui-focus); }
+.app-tile__head > span:last-child { display: flex; flex-direction: column; }
+.app-tile__figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 0; }
+.figure { display: block; min-width: 0; padding: 8px 10px; border-radius: 8px; background: var(--ui-surface-hover); color: inherit; text-decoration: none; }
+.figure:hover { box-shadow: inset 0 0 0 1px var(--ui-accent); }
+.figure dt { margin: 0 0 2px; }
+.figure dd { margin: 0; font-size: 19px; white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
+.app-tile__choose { align-self: flex-start; padding: 0; }
+.app-tile__picker { border: 0; padding: 0; margin: 0; display: grid; gap: 4px; }
+.app-tile__picker label { display: flex; align-items: center; gap: 6px; }
+.activity__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.activity__list li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--ui-border); }
+.activity__list li:first-child { border-top: 0; }
+.needs__row { display: flex; align-items: flex-start; gap: 6px; }
+.needs__row .needs__link { flex: 1; }
+.needs__aside { border: 0; background: none; color: var(--ui-muted); cursor: pointer; font-size: 16px; line-height: 1; padding: 0 2px; border-radius: 4px; }
+.needs__aside:hover, .needs__aside:focus-visible { color: var(--ui-text); background: var(--ui-surface-hover); outline: none; }
 .app-tile__icon { width: 40px; height: 40px; border-radius: 10px; background: var(--ui-accent-soft); }
 .app-tile__name { font-weight: 700; font-size: 16px; }
 

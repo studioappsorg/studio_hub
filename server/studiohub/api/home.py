@@ -1,8 +1,9 @@
-"""/_hub/me/attention: what needs doing, for the left panel on every screen.
+"""/_hub/me/attention and /_hub/me/home: what needs doing, for the left panel on every screen,
+and the live Home screen (design §7).
 
-Two parts: items needing attention, by level, and (for the owner) the setup checklist. Each item
-links to the screen that deals with it. Only the hub's own items for now; apps add theirs in
-iteration F4 (StudioHub-Functional-Iterations.md).
+Needs attention has the hub's own items and the apps' (dashboard.py), by level, and (for the
+owner) the setup checklist. Each item links to the screen that deals with it, and can be put
+aside for a day. Home adds each app's tile with its figures, and recent activity.
 """
 
 from __future__ import annotations
@@ -10,13 +11,16 @@ from __future__ import annotations
 import logging
 import sqlite3
 from datetime import UTC, datetime, timedelta
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Path, Request
+from pydantic import Field
 
-from .. import __version__, runner
+from .. import __version__, apps, dashboard, runner
 from ..config import Settings
 from ..deps import Db, Person
+from ..errors import ProblemError
+from ..schemas import Strict
 
 router = APIRouter(prefix="/me", tags=["Home"])
 log = logging.getLogger(__name__)
@@ -262,11 +266,55 @@ def setup_checklist(settings: Settings, conn: sqlite3.Connection, account_id: st
     return steps
 
 
+def _transport(request: Request) -> dashboard.Transport:
+    return getattr(request.app.state, "app_transport", None) or dashboard.quick_http
+
+
 @router.get("/attention", summary="What needs doing, for the left panel")
 def attention(request: Request, conn: Db, person: Person) -> dict[str, Any]:
     settings: Settings = request.app.state.settings
     checklist = setup_checklist(settings, conn, person.account_id) if person.role == "owner" else []
+    from_apps = dashboard.app_attention(
+        settings, conn, _transport(request), person.user_id, person.account_id
+    )
     return {
-        "items": attention_items(settings, conn, person.account_id, person.role),
+        "items": dashboard.merge(
+            conn, person.user_id, attention_items(settings, conn, person.account_id, person.role), from_apps
+        ),
         "checklist": checklist if any(not s["done"] for s in checklist) else [],
     }
+
+
+@router.get("/home", summary="Home in one call: app tiles with figures, needs attention, activity")
+def home(request: Request, conn: Db, person: Person) -> dict[str, Any]:
+    settings: Settings = request.app.state.settings
+    return {
+        "tiles": dashboard.tiles(settings, conn, _transport(request), person.user_id, person.account_id),
+        "attention": attention(request, conn, person),
+        "activity": dashboard.activity(conn, person.user_id, person.account_id),
+    }
+
+
+class TileChoice(Strict):
+    stats: Annotated[list[Annotated[str, Field(max_length=60)]], Field(max_length=2)]
+
+
+@router.put("/home/tiles/{slug}", summary="Which figures an app's tile shows (up to two)")
+def choose_figures(slug: str, body: TileChoice, conn: Db, person: Person) -> dict[str, Any]:
+    role = apps.grants_for_user(conn, person.user_id).get(slug)
+    app = apps.app_by_slug(conn, person.account_id, slug)
+    if role is None or app is None:
+        raise ProblemError(404, "not-found", "You don't have that app", None)
+    return {"chosen": dashboard.choose(conn, person.user_id, app, role, body.stats)}
+
+
+class Dismissal(Strict):
+    count: Annotated[int, Field(ge=0, le=1_000_000)] = 0
+    """How many there were when it was put aside: more than this brings it back sooner."""
+
+
+@router.post("/attention/{key}/dismiss", summary="Put a needs-attention item aside for a day")
+def dismiss(
+    key: Annotated[str, Path(max_length=100)], body: Dismissal, conn: Db, person: Person
+) -> dict[str, Any]:
+    return {"key": key, "until": dashboard.dismiss(conn, person.user_id, key, body.count)}

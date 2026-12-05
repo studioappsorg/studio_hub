@@ -208,19 +208,19 @@ Done when:
 Goal: Home shows figures from each app, what's happened, and what needs doing, filtered to what each person may see.
 
 **StudioHub**
-- [ ] `app_stats` cache: fetched every 10 minutes, and when Home opens if older than 2 minutes. A slow or broken app shows its tile without figures
-- [ ] App tiles with up to two figures each, chosen by the person from those their role allows
-- [ ] Recent activity from feed events (§7.2): the last 50, linked, filtered by access and event roles, kept 90 days
-- [ ] **Needs attention:**
+- [x] `app_stats` cache: fetched every 10 minutes, and when Home opens if older than 2 minutes. A slow or broken app shows its tile without figures
+- [x] App tiles with up to two figures each, chosen by the person from those their role allows
+- [x] Recent activity from feed events (§7.2): the last 50, linked, filtered by access and event roles, kept 90 days
+- [x] **Needs attention:**
   - app items from `…/attention?user=` (cached 2 minutes) merged with the hub's items, by level
   - dismiss for a day; an item comes back if its count goes up
-- [ ] `GET /_hub/me/home`: one call for tiles, attention and activity
-- [ ] Contract 2 JWT claim for the user and their app role on stats, attention and search calls
+- [x] `GET /_hub/me/home`: one call for tiles, attention and activity
+- [x] Contract 2 JWT claim for the user and their app role on stats, attention and search calls
 
 **Each app** (Campaign, Ledger, Forms, Timekeeper, Pages)
-- [ ] Declare `stats` with roles, and `feed` events with summaries
-- [ ] `GET …/stats` and `GET …/attention?user=`, built on the same queries as the app's own home screen. Ledger reuses its "Needs doing" panel query
-- [ ] Send contract 2 events for the declared feed events, using the same event code as its webhooks
+- [x] Declare `stats` with roles, and `feed` events with summaries
+- [x] `GET …/stats` and `GET …/attention?user=`, built on the same queries as the app's own home screen. Ledger reuses its "Needs doing" panel query
+- [x] Send contract 2 events for the declared feed events, using the same event code as its webhooks
 
 Suggested first figures and attention items:
 
@@ -230,7 +230,7 @@ Suggested first figures and attention items:
 | Ledger | Owed to you, cash this month | Overdue invoices, items in Inbox, bank to reconcile |
 | Forms | New answers this week | Unread answers |
 | Timekeeper | Bookings today, this week | Bookings waiting for approval |
-| Pages | Orders this month, visits | Comments waiting |
+| Pages | Orders this month, visits (built: messages this week, unread, pages live, sites) | Comments waiting (built: unread messages) |
 
 Done when:
 - an owner sees figures from all five apps;

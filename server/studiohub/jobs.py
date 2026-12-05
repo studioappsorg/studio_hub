@@ -307,10 +307,12 @@ class JobRunner:
                     log.exception("Backing up the server's own folders failed")
             from .appmail import trim as trim_mail
             from .audit import trim
+            from .dashboard import trim as trim_activity
 
             with transaction(conn):
                 if gone := trim(conn):
                     log.info("Removed %d History entries over a year old", gone)
+                trim_activity(conn)
                 trim_mail(conn)
         finally:
             conn.close()
@@ -347,9 +349,19 @@ class JobRunner:
             if self.health and (at - self._checked).total_seconds() >= 60:
                 self._checked = at
                 self.check_health(conn, at)
+                self.refresh_figures(conn)
             return len(due) + self.send_mail(conn, at)
         finally:
             conn.close()
+
+    def refresh_figures(self, conn: sqlite3.Connection) -> None:
+        """Each app's Home figures for each account, every 10 minutes (design §7.1)."""
+        from . import dashboard
+
+        try:
+            dashboard.refresh_due(self.settings, conn, self.transport)
+        except Exception:
+            log.exception("Fetching Home figures failed")
 
     def check_health(self, conn: sqlite3.Connection, at: datetime) -> None:
         """Every app, every minute (design §8.1)."""

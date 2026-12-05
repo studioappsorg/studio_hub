@@ -209,7 +209,7 @@ function Shell() {
       <AppBar path={path} counts={countsBySection(attention)} />
       <DeletionBanner />
       <Workspace
-        left={{ title: 'Needs attention', count: items, body: <NeedsAttention attention={attention} apps={apps} /> }}
+        left={{ title: 'Needs attention', count: items, body: <NeedsAttention attention={attention} apps={apps} onChanged={reloadAttention} /> }}
         right={{ title: 'About this screen', body: <AboutThisScreen path={path} /> }}
       >
         <main class="content" id="main">{page}</main>
