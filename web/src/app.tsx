@@ -5,6 +5,7 @@ import { AppBar } from './nav';
 import { AboutThisScreen, countsBySection, NeedsAttention } from './panels';
 import { Apps } from './pages/Apps';
 import { Backups, DeletionBanner } from './pages/Backups';
+import { Business, Joining, RoleNames, Sending } from './pages/Business';
 import { Dashboard } from './pages/Dashboard';
 import { Devices } from './pages/Devices';
 import { EmailSettings } from './pages/EmailSettings';
@@ -170,6 +171,10 @@ function Shell() {
   else if (admin && path === '/apps') page = <Apps />;
   else if (admin && path === '/backups') page = <Backups />;
   else if (admin && path === '/history') page = <History />;
+  else if (admin && path === '/business') page = <Business />;
+  else if (admin && path === '/business/sending') page = <Sending />;
+  else if (admin && path === '/business/roles') page = <RoleNames />;
+  else if (admin && path === '/business/joining') page = <Joining />;
   else if (admin && selfHosted && path === '/server/email')
     page = (
       <SettingsGate allowed={role === 'owner'} owner={session.owner_name}>

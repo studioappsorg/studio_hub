@@ -76,6 +76,44 @@ const HELP: Array<[pattern: string, help: Help]> = [
       </>
     ),
   }],
+  ['/business', {
+    title: 'Business',
+    body: (
+      <>
+        <p>Your business's details, entered once here. Every app that uses them shows them, and they can't be changed in the apps.</p>
+        <p>Choose your country and press <strong>Fill in the usual</strong> to start with the right currency, dates and tax.</p>
+        <p>The previews show how an invoice and an email will look.</p>
+      </>
+    ),
+  }],
+  ['/business/sending', {
+    title: 'Sending email',
+    body: (
+      <>
+        <p>Invoices, booking reminders and form replies go out this way. Set it up once and every app uses it.</p>
+        <p>Your email provider gives you these details, often under "SMTP". Press <strong>Send a test</strong> to check them.</p>
+        <p>The list shows every email your apps sent. One that didn't send can be sent again.</p>
+      </>
+    ),
+  }],
+  ['/business/roles', {
+    title: 'Role names',
+    body: (
+      <>
+        <p>Rename roles to the words your business uses, like Staff instead of User.</p>
+        <p>Only the name changes. What each role can do stays the same. Owner always stays Owner.</p>
+      </>
+    ),
+  }],
+  ['/business/joining', {
+    title: 'Details from your apps',
+    body: (
+      <>
+        <p>These apps already had some of your details when they joined StudioHub.</p>
+        <p>For each one, pick the version to keep. It's then used in every app.</p>
+      </>
+    ),
+  }],
   ['/history', {
     title: 'History',
     body: (

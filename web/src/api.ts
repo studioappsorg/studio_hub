@@ -69,6 +69,16 @@ export async function api<T>(path: string, method: Method = 'GET', body?: unknow
   return data as T;
 }
 
+/** Send a file as the request body, with its own Content-Type (logo uploads). */
+export async function upload<T>(path: string, file: File): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json', 'Content-Type': file.type };
+  if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
+  const response = await fetch(`/_hub${path}`, { method: 'POST', headers, credentials: 'same-origin', body: file });
+  const data: unknown = await response.json().catch(() => null);
+  if (!response.ok) throw new ApiError(response.status, (data && typeof data === 'object' ? data : null) as Record<string, unknown> | null);
+  return data as T;
+}
+
 // ---------------------------------------------------------------------------
 // Shapes returned by the API (the parts the app uses)
 
