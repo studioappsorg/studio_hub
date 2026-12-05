@@ -1,3 +1,3 @@
 """StudioHub: one sign-in, one user list and app management for Studio Apps."""
 
-__version__ = "0.1.2"
+__version__ = "0.1.3"
