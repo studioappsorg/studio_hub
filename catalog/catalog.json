@@ -3,8 +3,8 @@
     "slug": "mail",
     "name": "Campaign",
     "description": "Email campaigns and newsletters: lists, a section editor, and sending through your provider.",
-    "version": "0.10.0",
-    "image": "ghcr.io/studioappsorg/campaign@sha256:1f6083e253b174e47fbddcd20ae08223824f7e52671d3d866ada7fc9a1b9cf8a",
+    "version": "0.10.1",
+    "image": "ghcr.io/studioappsorg/campaign@sha256:33b76213b1c64cf32c1aba3ab67270ee2363dd5949abde2c65750f527f22b490",
     "port": 8080,
     "env": {
       "CAMPAIGN_BASE_URL": "{public_url}/{slug}"
@@ -14,8 +14,8 @@
     "slug": "ledger",
     "name": "Ledger",
     "description": "Simple, free bookkeeping: quotes and invoices, bills, bank reconciliation, GST or sales tax, and clean books for your accountant.",
-    "version": "0.10.0",
-    "image": "ghcr.io/studioappsorg/ledger@sha256:24fb4d10e063ca930e5bc90dfa81ea1be995f3cac3115f2eb2464a8418a7a1f1",
+    "version": "0.10.1",
+    "image": "ghcr.io/studioappsorg/ledger@sha256:a5b901b7b00243c9117977ab88952e6da92b1cff9d134bd10b8ec255ca4774d1",
     "port": 8080,
     "env": {
       "LEDGER_BASE_URL": "{public_url}/{slug}"
@@ -36,8 +36,8 @@
     "slug": "timekeeper",
     "name": "Timekeeper",
     "description": "Appointment booking: booking pages customers use without an account, your team's hours and calendars, reminders, and no double bookings.",
-    "version": "0.11.0",
-    "image": "ghcr.io/studioappsorg/timekeeper@sha256:505005ae143ea185ec58a018ebbcbffd2b8f0fa7390669e9a7eea584b39a2d47",
+    "version": "0.11.1",
+    "image": "ghcr.io/studioappsorg/timekeeper@sha256:efa93c4a604b9784f55dd923688f12cbfa27c5d6ddf42f212995d89f9e3c44f3",
     "port": 8080,
     "env": {
       "TIMEKEEPER_BASE_URL": "{public_url}/{slug}"
@@ -47,8 +47,8 @@
     "slug": "forms",
     "name": "Forms",
     "description": "Forms for your website: quote requests, bookings and enquiries, with file uploads, an inbox of answers and emails to you and the sender.",
-    "version": "0.11.0",
-    "image": "ghcr.io/studioappsorg/forms@sha256:86f0b3cb3ea5dbcadf3b4d20c32d64fcecbe09e0170bcd14c15f848dba0ebc17",
+    "version": "0.11.1",
+    "image": "ghcr.io/studioappsorg/forms@sha256:0d7e290ede4cf7ffce607139b4073e2edbfd686092c0a1270e6694a9569fd148",
     "port": 8080,
     "env": {
       "FORMS_BASE_URL": "{public_url}/{slug}"
