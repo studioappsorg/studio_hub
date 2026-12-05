@@ -25,8 +25,8 @@
     "slug": "pages",
     "name": "Pages",
     "description": "Websites built from templates and sections: a blog, downloads, forms from Forms and newsletter signups from Campaign.",
-    "version": "0.22.0",
-    "image": "ghcr.io/studioappsorg/pages@sha256:0b42168335206067ae3c8ba58c74f1bf1a8082aa7beade11c3ce778551fd49cb",
+    "version": "0.23.1",
+    "image": "ghcr.io/studioappsorg/pages@sha256:49253d46cc01a6076e92917d26550c266bf8c89e3c8d4c80e5839301fec78165",
     "port": 8080,
     "env": {
       "PAGES_BASE_URL": "{public_url}/{slug}"
