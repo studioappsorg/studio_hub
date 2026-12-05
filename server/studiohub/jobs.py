@@ -152,11 +152,18 @@ class JobRunner:
         mailer: Mailer | None = None,
         batch: int = 20,
         sender_factory: Any = None,
+        inspector: Any = None,
+        health: bool = False,
     ) -> None:
         self.settings = settings
         self.transport = transport
         self.mailer = mailer or configured_mailer(settings)
         self.sender_factory = sender_factory
+        self.inspector = inspector
+        self.health = health
+        """Check each app every minute (on in the hub; tests that count calls leave it off)."""
+        """Docker's read-only view of containers, for health (None: no Docker here)."""
+        self._checked = datetime.min.replace(tzinfo=UTC)
         self.batch = batch
         self._housekept = datetime.min.replace(tzinfo=UTC)
 
@@ -278,6 +285,13 @@ class JobRunner:
                 except Exception:
                     log.exception("Backup of %s failed", account["username"])
             purge_due(self.settings, conn)
+            from .backups import server_backup, server_backup_due
+
+            if server_backup_due(self.settings, conn):
+                try:
+                    server_backup(self.settings, conn)
+                except Exception:
+                    log.exception("Backing up the server's own folders failed")
             from .appmail import trim as trim_mail
             from .audit import trim
 
@@ -317,9 +331,24 @@ class JobRunner:
                     self._failed(conn, job, str(exc), at)
                 else:
                     self._done(conn, job, at)
+            if self.health and (at - self._checked).total_seconds() >= 60:
+                self._checked = at
+                self.check_health(conn, at)
             return len(due) + self.send_mail(conn, at)
         finally:
             conn.close()
+
+    def check_health(self, conn: sqlite3.Connection, at: datetime) -> None:
+        """Every app, every minute (design §8.1)."""
+        from . import health
+
+        try:
+            health.check_all(
+                conn, call=self._call, inspector=self.inspector, mailer=self.mailer,
+                base_url=self.settings.base_url, moment=at,
+            )  # fmt: skip
+        except Exception:
+            log.exception("Health checks failed")
 
     def send_mail(self, conn: sqlite3.Connection, at: datetime) -> int:
         """Email apps handed to the hub (design §5.3)."""

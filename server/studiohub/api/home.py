@@ -140,6 +140,25 @@ def attention_items(
 
     from .. import appmail, business
 
+    down = conn.execute(
+        "SELECT a.name FROM app_health h JOIN apps a ON a.id = h.app_id"
+        " JOIN account_apps aa ON aa.app_id = a.id AND aa.account_id = ?"
+        " WHERE h.status IN ('not_responding', 'stopped') ORDER BY a.name",
+        (account_id,),
+    ).fetchall()
+    if down:
+        names = [r["name"] for r in down]
+        items.insert(
+            0,
+            _item(
+                "apps-down",
+                "danger",
+                f"{names[0]} isn't responding" if len(names) == 1 else f"{len(names)} apps aren't responding",
+                "/apps",
+                "Open Apps to see what's wrong and read its log.",
+            ),
+        )
+
     offers = business.open_offers(conn, account_id)
     if offers:
         first = offers[0]["app"]["name"]
