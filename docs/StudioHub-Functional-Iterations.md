@@ -166,15 +166,15 @@ Done when:
 Goal: the owner can see that everything's running, read an app's log without SSH, and change the domain, server mail, backups and updates after setup. Backups become complete.
 
 **StudioHub**
-- [ ] **Health:**
+- [x] **Health:**
   - check each app every minute (`/_studio/health`, plus Docker state, restarts, memory and CPU on self-hosted and dedicated)
   - `app_health` table; "Not responding" after 3 failures in a row
   - an email after 15 minutes down
-- [ ] **Apps screen:**
+- [x] **Apps screen:**
   - a coloured dot and word per app (Running, Not responding, Updating)
   - version, 7-day uptime, last error, the checks the app reported
   - per-account problems (e.g. `migration_failed`)
-- [ ] **Logs** (self-hosted and dedicated only):
+- [x] **Logs** (self-hosted and dedicated only):
   - last 500 lines, with download
   - secret patterns masked
   - read-only through the runner; no command execution
@@ -185,11 +185,11 @@ Goal: the owner can see that everything's running, read an app's log without SSH
   - **Updates:** automatic or notify only, for the hub and per app, with an update window
   - **Support access** moves here
 - [ ] Settings from environment variables move into `server_state`. An environment variable still wins, and the screen shows "set on the server"
-- [ ] Server backups also include `/data/_apps/` and `/data/_hub/`
+- [x] Server backups also include `/data/_apps/` and `/data/_hub/`
 
 **Contract 2 rule, starting with Ledger**
-- [ ] Ledger moves its list of books into `/data/<account>/ledger/`, with a one-time migration that runs on first open. `_apps/ledger/` keeps only install-wide data
-- [ ] Ledger's health reports `checks` (database, disk, sending)
+- [x] Ledger moves its list of books into `/data/<account>/ledger/`, with a one-time migration that runs on first open. `_apps/ledger/` keeps only install-wide data
+- [x] Ledger's health reports `checks` (database, disk, sending)
 
 Done when:
 - stopping an app's container shows it Not responding within 3 minutes, plus an Attention item, then an email at 15;
