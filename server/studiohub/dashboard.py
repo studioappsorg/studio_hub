@@ -416,7 +416,7 @@ def activity(conn: sqlite3.Connection, user_id: str, account_id: str) -> list[di
         "SELECT e.app_id, e.type, e.feed_text, e.link, e.occurred_at, e.received_at, a.name"
         " FROM events e JOIN apps a ON a.id = e.app_id"
         f" WHERE e.account_id = ? AND e.feed_text != '' AND e.received_at > ? AND e.app_id IN ({marks})"
-        " ORDER BY e.received_at DESC LIMIT 200",
+        " ORDER BY COALESCE(e.occurred_at, e.received_at) DESC LIMIT 200",
         (account_id, since, *declared),
     ).fetchall()
     feed = []

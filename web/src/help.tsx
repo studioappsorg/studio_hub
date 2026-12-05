@@ -13,11 +13,13 @@ interface Help {
 
 const HELP: Array<[pattern: string, help: Help]> = [
   ['/', {
-    title: 'Your apps',
+    title: 'Home',
     body: (
       <>
-        <p>Each tile opens one of your apps. You stay signed in to all of them with this one password.</p>
-        <p>Anything that needs you shows on the left.</p>
+        <p>Each tile opens one of your apps, with a figure or two from it. You stay signed in to all of them with this one password.</p>
+        <p>Choose figures to pick which ones a tile shows. You only see figures your role in that app allows.</p>
+        <p>Anything that needs you, from StudioHub or your apps, shows on the left. Put an item aside with × and it's back tomorrow, or sooner if there are more of it.</p>
+        <p>Recent activity is what's happened in your apps lately.</p>
       </>
     ),
   }],

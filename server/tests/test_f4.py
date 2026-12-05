@@ -246,6 +246,7 @@ def test_accountant_sees_only_what_their_role_allows(
         headers={"Authorization": f"Bearer {home['creds']['mail']}"},
         json={
             "id": "c1",
+            "occurred_at": "2026-12-06T02:00:00Z",
             "type": "campaign.sent",
             "account": OWNER["username"],
             "data": {"name": "December news", "count": 340},

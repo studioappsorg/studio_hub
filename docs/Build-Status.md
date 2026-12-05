@@ -11,7 +11,8 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 | F1 | Contract 2 groundwork, History and signed-in devices (hub 0.3.0) | Built; builds on F0 |
 | F2 | Shared business settings and email (hub 0.4.0, Campaign, Ledger) | Built; needs studioapps-common 0.2.1 released |
 | F3 | Health, logs, backups and server settings (hub 0.5.0, Ledger 0.12.0) | Released; real-server checks to go |
-| F4–F10 | | Not started |
+| F4 | Live Home: figures, activity, needs attention (hub 0.6.0, all five apps) | Built; release to go |
+| F5–F10 | | Not started |
 
 ### F0: shared UI kit and the two-panel shell (hub 0.2.0)
 
@@ -202,6 +203,64 @@ from Actions → Release → Run workflow; Claude Code sessions can't push tags 
 - Campaign and Ledger don't use `@studioapps/ui` yet, so their gates and locks are small local
   versions of `SettingsGate` and `LockedField`, styled the same.
 - Role names reach the apps, but the apps don't show them yet.
+
+### F4: live Home (built 6 Dec; release to go)
+
+On the `0.6.0-Dev` branch of studio_hub, and in the apps: Ledger `0.13.0-Dev`, Campaign
+`0.12.0-Dev`, Forms `0.12.0-Dev`, Timekeeper `0.12.0-Dev`, Pages `0.24.0-Dev`.
+
+**StudioHub 0.6.0**
+- Migration 012: `app_stats`, `app_attention` (the 2-minute cache), `dismissed_attention`,
+  `home_tiles`, and `events.link` with an index for the feed.
+- `dashboard.py` asks apps in parallel, signed, with a 2.5-second limit; answers that come later
+  are kept for next time. Attention calls carry the person's hub ID and app role (`user`,
+  `role` claims). A slow or broken app leaves its tile without figures and its items out.
+- **Figures:** fetched by the job runner every 10 minutes, and when Home opens if older than 2.
+  Each tile shows up to two, from those the person's role allows; **Choose figures** picks them.
+  Values come as `{value, text}` (the app formats money) or a bare number.
+- **Needs attention:** the apps' items merged with the hub's by level (urgent, normal, info),
+  links kept inside each app, on every screen's left panel. × puts one aside for a day; it comes
+  back sooner if its count goes up.
+- **Activity:** the last 50 feed events in apps the person can open, narrowed by each event's
+  `roles`, newest first by when they happened, linked to the record. Kept 90 days.
+- `GET /_hub/me/home`, `PUT /_hub/me/home/tiles/{slug}`, `POST /_hub/me/attention/{key}/dismiss`.
+  Events may carry `link`.
+
+**The apps** (each contract 2, each tested behind a stand-in hub)
+
+| App | Figures | Needs attention | Activity |
+|---|---|---|---|
+| Ledger 0.13.0 | Owed to you, cash in this month, overdue invoices, bills due this week | Overdue invoices, inbox, bank lines to match, bills due (owner, bookkeeper); tax return and year end (accountant too) | Invoice paid |
+| Campaign 0.12.0 | Emails sent this month, subscribers, campaigns sent | Sending stopped (urgent), complaints, bounces this week, campaigns going out today | Campaign sent |
+| Forms 0.12.0 | New answers this week, unread answers, forms | Unread answers, form by form | New answer |
+| Timekeeper 0.12.0 | Bookings today, this week, waiting for approval | Waiting for approval: an owner's are everyone's, a team member's their own | Booked, requested, approved, moved, cancelled |
+| Pages 0.24.0 | Messages this week, unread messages, pages live, sites | Unread messages, for owners and each site's managers and editors | Site published, message (owners) |
+
+- Each app answers `GET /_studio/accounts/{a}/stats` and `…/attention?user=` from the same
+  queries as its own screens (Ledger's from its Needs doing panel), and its own home screen is
+  unchanged. Events use the same names as the app's webhooks, with stable ids, sent only once
+  the change is saved: Forms and Timekeeper through their own job queues (retried like
+  webhooks), Ledger, Campaign and Pages from a background thread.
+- Ledger adds up an account's books in the first set's currency; its links open the right books
+  (`?books=`). Pages' links open the right site (`?site=`).
+- **Changed from the design:** Pages has no orders, visits or comments yet, so its figures and
+  attention are its messages and sites instead. Forms, Timekeeper and Pages move from contract 1
+  to 2; their old `stats` replies are now under `"stats"`.
+
+**How it was tested**
+- StudioHub: 185 server tests pass, 6 skipped without Caddy (5 new in `test_f4.py`: an owner's
+  figures, attention and activity; a Ledger Accountant seeing Ledger's figures their role allows
+  and no Campaign tile; putting an item aside and its return when the count goes up; a stopped
+  app leaving Home working with its tile blank; figures every 10 minutes and activity kept 90
+  days). Ruff and mypy clean, web builds.
+- Ledger 200 tests, Campaign 274, Forms 138 (5 skipped), Timekeeper 113 (6 skipped),
+  Pages 313: all pass, with new tests for each app's figures, attention by role and events.
+- Home checked in Chromium against a running hub with two stand-in apps.
+
+**Still to do in F4**
+1. Release the six (hub 0.6.0 and the five apps), then the catalog.
+2. The "Done when" checks on the test server: all five apps' figures for an owner, a Forms
+   member seeing unread answers, a paid invoice in activity within a minute.
 
 ### F3: health, logs, backups and server settings (released 6 Dec; checks on a real server to go)
 
