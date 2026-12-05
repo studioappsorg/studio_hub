@@ -26,6 +26,7 @@ from .api import (
     history,
     home,
     server,
+    server_settings,
     setup_wizard,
     system,
     users,
@@ -114,6 +115,7 @@ def create_app(
         history,
         business,
         health,
+        server_settings,
     )
     for module in modules:
         hub.include_router(module.router)

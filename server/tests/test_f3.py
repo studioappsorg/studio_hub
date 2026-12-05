@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from fastapi.testclient import TestClient
 
@@ -166,3 +167,92 @@ def test_server_backups_hold_apps_and_hub(
     assert backups.server_backup_due(settings, conn)  # manual ones don't count for the schedule
     backups.server_backup(settings, conn)
     assert not backups.server_backup_due(settings, conn)
+
+
+def test_server_settings_mail_and_backups(
+    client: TestClient, owner: dict[str, str], settings: Settings, monkeypatch: Any
+) -> None:
+    from studiohub import config
+
+    sent: list[str] = []
+
+    class Trial:
+        def __init__(self, s: Settings) -> None:
+            self.s = s
+
+        def send(self, email: Any) -> None:
+            if self.s.smtp_host == "bad.example":
+                raise OSError("refused")
+            sent.append(email.to)
+
+    client.app.state.smtp_factory = Trial  # type: ignore[attr-defined]
+    view = client.get("/_hub/server/settings", headers=owner).json()
+    assert view["backups"] == {"every_hours": 24, "keep": 14, "command": ""}
+    mail = {
+        "host": "smtp.example.com",
+        "mail_from": "Hub <hub@example.com>",
+        "send_test_to": "ada@example.com",
+    }
+    assert (
+        client.put(
+            "/_hub/server/settings/mail", json={**mail, "host": "bad.example"}, headers=owner
+        ).status_code
+        == 422
+    )
+    assert not settings.settings_file.exists()  # nothing saved when the test fails
+    ok = client.put("/_hub/server/settings/mail", json={**mail, "password": "pw"}, headers=owner)
+    assert ok.status_code == 200 and sent == ["ada@example.com"]
+    saved = settings.settings_file.read_text()
+    assert "STUDIOHUB_SMTP_HOST=smtp.example.com" in saved and "STUDIOHUB_SMTP_PASSWORD=pw" in saved
+
+    put = client.put(
+        "/_hub/server/settings/backups",
+        json={"every_hours": 12, "keep": 30, "command": "true"},
+        headers=owner,
+    )
+    assert put.status_code == 200
+    assert "STUDIOHUB_BACKUP_KEEP=30" in settings.settings_file.read_text()
+
+    # A setting the server's own environment sets can't be changed here.
+    monkeypatch.setattr(config, "SET_ON_SERVER", {"STUDIOHUB_BACKUP_KEEP"})
+    from studiohub.api import server_settings
+
+    monkeypatch.setattr(server_settings, "SET_ON_SERVER", {"STUDIOHUB_BACKUP_KEEP"})
+    held = client.put("/_hub/server/settings/backups", json={"every_hours": 24, "keep": 5}, headers=owner)
+    assert held.status_code == 409 and held.json()["title"] == "That's set on the server"
+    assert client.get("/_hub/server/settings", headers=owner).json()["set_on_server"] == ["backup_keep"]
+
+
+def test_offsite_test_runs_the_command_once(client: TestClient, owner: dict[str, str], tmp_path: Any) -> None:
+    out = tmp_path / "remote"
+    out.mkdir()
+    good = client.post(
+        "/_hub/server/settings/backups/test", json={"command": f"cp -r {{path}}/. {out}/"}, headers=owner
+    )
+    assert good.json()["ok"] is True and (out / "studiohub-test.txt").is_file()
+    bad = client.post(
+        "/_hub/server/settings/backups/test", json={"command": "echo nope >&2; exit 3"}, headers=owner
+    )
+    assert bad.json() == {"ok": False, "output": "nope\n"}
+
+
+def test_environment_wins_over_saved_settings(tmp_path: Any, monkeypatch: Any) -> None:
+    from studiohub import config
+
+    hub = tmp_path / "data" / "_hub"
+    hub.mkdir(parents=True)
+    (hub / "settings.env").write_text(
+        "STUDIOHUB_BACKUP_KEEP=5\nSTUDIOHUB_SMTP_HOST=saved.example\nSTUDIOHUB_BASE_URL=https://saved.example\n"
+    )
+    monkeypatch.setenv("STUDIOHUB_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("STUDIOHUB_BACKUP_KEEP", "9")
+    monkeypatch.setenv("STUDIOHUB_BASE_URL", "http://1.2.3.4")
+    monkeypatch.delenv("STUDIOHUB__SET_ON_SERVER", raising=False)
+    for key in ("STUDIOHUB_SMTP_HOST",):
+        monkeypatch.delenv(key, raising=False)
+    loaded = config.Settings.from_env()
+    assert loaded.backup_keep == 9  # the server's own environment
+    assert loaded.smtp_host == "saved.example"  # saved on the Server screen
+    assert loaded.base_url == "https://saved.example"  # the domain the wizard chose
+    assert {"STUDIOHUB_BACKUP_KEEP"} == config.SET_ON_SERVER
+    monkeypatch.delenv("STUDIOHUB__SET_ON_SERVER", raising=False)
