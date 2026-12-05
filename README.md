@@ -104,6 +104,16 @@ sees it, and never lets a browser reach an app's `/_studio/` endpoints.
 Apps show the StudioHub bar (app switcher, who's signed in, Sign out) by adding
 `<script src="/_hub/bar.js" defer></script>` to their page.
 
+The bar sits above the app's own page, so an app laid out to fill the window should take its
+height off. While the bar is shown, `<html>` has the class `studiohub` and the CSS variable
+`--studiohub-bar` holds the bar's height (kept exact by `bar.js`), so a full-height layout is:
+
+```css
+.shell { min-height: calc(100dvh - var(--studiohub-bar, 0px)); }
+```
+
+On its own, outside the hub, the variable is unset and the app fills the window as before.
+
 ### MailStudio behind StudioHub
 
 MailStudio 0.9.1 and later (from studioappsorg/mail_studio) runs behind the hub with

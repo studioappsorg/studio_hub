@@ -1,4 +1,6 @@
 /* The StudioHub bar. Its own colours (the Studio Apps palette), keyed to the page's data-theme. */
+/* Its height, for apps' full-height layouts (bar.js keeps it exact): calc(100dvh - var(--studiohub-bar, 0px)). */
+:root.studiohub { --studiohub-bar: 35px; }
 .shb {
   --shb-bg: #e9e3d6; --shb-text: #2f2a22; --shb-muted: #6b604f; --shb-border: #ddd3c0;
   --shb-menu: #faf7f1; --shb-hover: #f2ede3; --shb-accent: #4768da;

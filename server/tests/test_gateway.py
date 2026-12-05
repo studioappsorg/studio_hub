@@ -176,4 +176,7 @@ def test_bar_script_and_styles(client: TestClient) -> None:
     js = client.get("/_hub/bar.js")
     assert js.status_code == 200 and js.headers["content-type"].startswith("text/javascript")
     assert "studiohub-bar" in js.text
-    assert client.get("/_hub/bar.css").headers["content-type"].startswith("text/css")
+    css = client.get("/_hub/bar.css")
+    assert css.headers["content-type"].startswith("text/css")
+    # Apps take the bar's height off their full-height layouts with this variable.
+    assert "setProperty('--studiohub-bar'" in js.text and ":root.studiohub { --studiohub-bar: 35px; }" in css.text
