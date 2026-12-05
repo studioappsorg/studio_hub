@@ -9,7 +9,8 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 |---|-----------|--------|
 | F0 | Shared UI kit and the two-panel shell (hub 0.2.0) | Built; studioapps-common v0.1.0 released |
 | F1 | Contract 2 groundwork, History and signed-in devices (hub 0.3.0) | Built; builds on F0 |
-| F2–F10 | | Not started |
+| F2 | Shared business settings and email (hub 0.4.0, Campaign, Ledger) | In progress |
+| F3–F10 | | Not started |
 
 ### F0: shared UI kit and the two-panel shell (hub 0.2.0)
 
@@ -109,6 +110,41 @@ from Actions → Release → Run workflow; Claude Code sessions can't push tags 
 - Ruff, ruff format and mypy (strict) are clean, as are the web typecheck and build.
 - The real server was upgraded from 0.2 data: migration 008 ran and the roles carried over. History,
   Signed-in devices and a person's page were checked in Chrome.
+
+### F2: shared business settings and email (in progress)
+
+Done so far:
+- **studioapps-common 0.2.0** ([PR #4](https://github.com/studioappsorg/studioapps-common/pull/4)):
+  - `studioapps.settings`: the sections, validation, country defaults, and `SettingsStore`
+    (the app's own copy, marked app or hub, locked only in hub mode, released when leaving);
+  - `studioapps.mail`: `Message`, SMTP and hub senders, and a retrying `MailQueue`.
+
+Still to do, in this order:
+1. **Release studioapps-common 0.2.0** (Actions → Release → Run workflow, `0.2.0`).
+2. **Hub:**
+   - migration 009: `account_settings` and `accounts.settings_version`;
+   - the **Business** section: a card per settings section, logo upload into
+     `/data/<account>/_hub/brand/` served at `/_hub/brand/{account}/…`, previews, role names, and
+     per-area admin permission (sending and tax owner-only by default);
+   - push (`settings` job → `PUT /_studio/accounts/{a}/settings`) and pull
+     (`GET /_hub/api/apps/{app}/accounts/{a}/settings?version=`);
+   - joining: ask an app for its values and offer them, side by side where they differ;
+   - `POST /_hub/api/apps/{app}/accounts/{a}/mail`, handed to Campaign's Notifications when
+     Campaign is installed, otherwise plain text; one mail log; "Send a test";
+   - hosted: the DNS records for the sending domain (Cloudflare API where it applies);
+   - the server mail as the fallback when an account has none set up.
+3. **Campaign:**
+   - settings on `studioapps.settings`;
+   - `SettingsGate` for non-owners;
+   - `uses_settings` in its manifest, and the settings endpoints;
+   - Notifications taking messages from the hub;
+   - bulk sending using the shared `sending` section by default.
+4. **Ledger:**
+   - the same settings change;
+   - the hub's values as defaults for new books (existing books keep their own);
+   - invoice emails through the hub in hub mode;
+   - the whole Settings screen behind `SettingsGate`.
+5. The "Done when" checks in StudioHub-Functional-Iterations.md, standalone and in hub mode.
 
 ## Before this phase
 
