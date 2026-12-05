@@ -7,7 +7,7 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 
 | # | Iteration | Status |
 |---|-----------|--------|
-| F0 | Shared UI kit and the two-panel shell (hub 0.2.0) | Built; waiting for the studioapps-common v0.1.0 release |
+| F0 | Shared UI kit and the two-panel shell (hub 0.2.0) | Built; studioapps-common v0.1.0 released |
 | F1–F10 | | Not started |
 
 ### F0: shared UI kit and the two-panel shell (hub 0.2.0)
@@ -54,9 +54,8 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
   - an admin's greyed-out Email in the Server menu, with its reason, and the gate on `/server/email`;
   - `/account/users/x` going to `/people/x`.
 
-**Before merging:** the hub's `web/package.json` points at the kit's release file. Publish the
-studioapps-common v0.1.0 release first (it can't be done from a Claude Code session), then
-regenerate `web/package-lock.json` against it.
+The hub installs the kit from the studioapps-common v0.1.0 release file (released 5 Dec 2026
+from Actions → Release → Run workflow; Claude Code sessions can't push tags or publish releases).
 
 ## Before this phase
 
