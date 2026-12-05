@@ -296,3 +296,9 @@ a.btn--primary { color: #fff; }
 .job__log { margin: 6px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--ui-bg); font-size: 12px; white-space: pre-wrap; }
 .table + .card { margin-top: 20px; }
 .btn--link { border: 0; background: none; color: var(--ui-link); text-decoration: underline; padding: 4px 0; }
+
+/* StudioHub's own version and updates, on the Apps screen */
+.hub-version { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding-bottom: 12px; }
+.hub-updates { display: flex; flex-wrap: wrap; gap: 6px 18px; border: 0; padding: 0 0 14px; margin: 0 0 12px; border-bottom: 1px solid var(--ui-border); }
+.hub-updates legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
+.hub-updates label { display: inline-flex; align-items: center; gap: 6px; }

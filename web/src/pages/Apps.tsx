@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { api, type App, type CatalogList, type InstallJob, type SessionInfo } from '../api';
+import { api, type App, type CatalogList, type HubStatus, type InstallJob, type SessionInfo } from '../api';
 import { useSession } from '../session';
 import { Button, describe, EmptyState, formatDate, Loading, Notice, PageHeader, useLoad } from '../ui';
 import { AccountTabs } from './AccountTabs';
@@ -85,11 +85,13 @@ function ServerApps({ onChange }: { onChange: () => void }) {
   const [data, reload] = useLoad(async () => {
     const info = await api<SessionInfo>('/session');
     if (!owner || info.mode !== 'self-hosted') return null;
-    return Promise.all([api<CatalogList>('/server/catalog'), api<{ data: InstallJob[] }>('/server/installs')]);
+    return Promise.all([
+      api<CatalogList>('/server/catalog'), api<{ data: InstallJob[] }>('/server/installs'), api<HubStatus>('/server/hub'),
+    ]);
   });
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
-  const working = data.state === 'ready' && data.data?.[1].data.some((j) => j.status === 'pending' || j.status === 'running');
+  const working = data.state === 'ready' && (data.data?.[1].data.some((j) => j.status === 'pending' || j.status === 'running') || data.data?.[2].busy);
 
   // While something is being installed, check every couple of seconds.
   useEffect(() => {
@@ -102,7 +104,20 @@ function ServerApps({ onChange }: { onChange: () => void }) {
   }, [working]);
 
   if (data.state !== 'ready' || !data.data) return null;
-  const [catalog, installs] = data.data;
+  const [catalog, installs, hub] = data.data;
+  const updateHub = () => {
+    if (!confirm(`Update StudioHub to ${hub.latest}? It starts the new version beside this one and switches over once it's working, so apps and sign-ins carry on. This page reloads when it's done.`)) return;
+    setError(null);
+    api('/server/hub/update', 'POST')
+      .then(reload)
+      .catch((e: unknown) => setError(describe(e)));
+  };
+  const setUpdates = (updates: HubStatus['updates']) => {
+    setError(null);
+    api('/server/hub/updates', 'PUT', { updates })
+      .then(reload)
+      .catch((e: unknown) => setError(describe(e)));
+  };
   const ask = (type: InstallJob['type'], slug: string) => {
     setError(null);
     api('/server/installs', 'POST', { type, slug })
@@ -122,6 +137,20 @@ function ServerApps({ onChange }: { onChange: () => void }) {
     <section class="card">
       <h2 class="card__title">On this server</h2>
       {error && <Notice tone="error">{error}</Notice>}
+      <div class="hub-version">
+        <div>
+          <strong>StudioHub {hub.version}</strong>
+          <div class="muted small">
+            {hub.busy ? `Updating to ${hub.latest}…` : hub.update_available ? `${hub.latest} is ready.${hub.notes ? ` ${hub.notes}` : ''}` : hub.latest ? 'Up to date.' : "The catalog doesn't list a StudioHub version yet."}
+          </div>
+        </div>
+        {hub.update_available && !hub.busy && <Button variant="primary" disabled={working} onClick={updateHub}>Update StudioHub</Button>}
+      </div>
+      <fieldset class="hub-updates">
+        <legend class="small">When there's a new StudioHub</legend>
+        <label class="small"><input type="radio" name="hub-updates" checked={hub.updates === 'notify'} onChange={() => setUpdates('notify')} /> Tell me, and I'll update it here</label>
+        <label class="small"><input type="radio" name="hub-updates" checked={hub.updates === 'auto'} onChange={() => setUpdates('auto')} /> Update it automatically</label>
+      </fieldset>
       {catalog.data.length ? (
         <table class="table table--plain">
           <tbody>
