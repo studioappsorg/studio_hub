@@ -13,6 +13,7 @@ export function StatusBadge({ status }: { status: ManagedUser['status'] }) {
 
 /** Everyone in the account, the apps each can open, and anyone waiting for help getting back in. */
 export function Users() {
+  const { session } = useSession();
   const [data, reload] = useLoad(() =>
     Promise.all([
       api<{ data: ManagedUser[] }>('/users'),
@@ -39,7 +40,7 @@ export function Users() {
           const appNames = Object.fromEntries(apps.data.map((a) => [a.slug, a]));
           return (
             <>
-              <SupportAccess />
+              {session.mode === 'hosted' && <SupportAccess />}
               {recovery.data.map((r) => (
                 <RecoveryNotice key={r.id} request={r} onDone={reload} />
               ))}
@@ -144,8 +145,9 @@ function RecoveryNotice({ request, onDone }: { request: RecoveryRequest; onDone:
   );
 }
 
-/** For owners on hosted Studio Apps: let support in as an admin, and take that away again. */
-function SupportAccess() {
+/** For owners: let Studio Apps support in as an admin, and take that away again. On People when
+ * hosted; on Server when self-hosted, where `always` says so when the server doesn't offer it. */
+export function SupportAccess({ always = false }: { always?: boolean }) {
   const { session } = useSession();
   const [state, reload] = useLoad(() =>
     session.user.role === 'owner'
@@ -153,7 +155,9 @@ function SupportAccess() {
       : Promise.resolve(null),
   );
   const [busy, setBusy] = useState(false);
-  if (state.state !== 'ready' || !state.data) return null;
+  if (state.state !== 'ready') return null;
+  if (!state.data)
+    return always ? <p class="muted small">Studio Apps support isn't set up on this server (STUDIOHUB_SUPPORT_EMAIL).</p> : null;
   const s = state.data;
   const toggle = () => {
     setBusy(true);

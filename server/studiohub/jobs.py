@@ -279,6 +279,12 @@ class JobRunner:
                     log.info("A newer StudioHub is in the catalog; updating to it (automatic updates are on)")
             except Exception as exc:
                 log.warning("Couldn't start the automatic StudioHub update: %s", exc)
+            from .updates import auto_update_apps
+
+            try:
+                auto_update_apps(self.settings, conn)
+            except Exception as exc:
+                log.warning("Couldn't start automatic app updates: %s", exc)
             from .domain import expire
             from .runner import request
 

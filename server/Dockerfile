@@ -18,6 +18,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+# rclone copies backups off the server (Server > Backups: S3-compatible, Backblaze B2, SFTP).
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends rclone ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+
 COPY server/pyproject.toml server/README.md ./server/
 COPY server/studiohub ./server/studiohub
 RUN pip install --no-cache-dir ./server && mkdir -p /data

@@ -42,6 +42,14 @@
 .hub-updates { display: flex; flex-wrap: wrap; gap: 6px 18px; border: 0; padding: 0 0 14px; margin: 0 0 12px; border-bottom: 1px solid var(--ui-border); }
 .hub-updates legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
 .hub-updates label { display: inline-flex; align-items: center; gap: 6px; }
+.server-overview { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; align-items: start; }
+.server-overview > .card { margin: 0; }
+.server-overview .card p { margin: 0 0 6px; }
+.update-choice { display: inline-flex; gap: 14px; }
+.update-choice label { display: inline-flex; align-items: center; gap: 6px; }
+details.advanced { margin: 4px 0 12px; }
+details.advanced summary { cursor: pointer; margin-bottom: 8px; }
+details.advanced .btn { margin-top: 6px; }
 
 /* ---- StudioHub: the side panels ------------------------------------------ */
 

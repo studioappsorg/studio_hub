@@ -164,9 +164,12 @@ def request_hub_update(
 
 
 def auto_update_hub(settings: Settings, conn: sqlite3.Connection, current: str) -> str | None:
-    """With automatic updates on (and self-hosted), queue the newest StudioHub when there's one.
+    """With automatic updates on (and self-hosted), queue the newest StudioHub when there's one,
+    inside the update window.
     A version whose update failed isn't tried again on its own; the owner can still ask."""
-    if settings.hosted or hub_updates(conn) != "auto":
+    from .updates import in_window
+
+    if settings.hosted or hub_updates(conn) != "auto" or not in_window(conn):
         return None
     release = hub_release(settings)
     if not release:

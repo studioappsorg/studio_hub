@@ -105,12 +105,20 @@ SERVER = "_server"
 """backups/_server/: the server's own backups, beside each account's."""
 
 
+def offsite_command(template: str, target: Path, account: str) -> str:
+    """The off-site command for one backup: {path} is its folder, {account} whose it is, and
+    {name} the folder's own name (so each backup lands in a folder of its own)."""
+    return (
+        template.replace("{path}", shlex.quote(str(target)))
+        .replace("{account}", shlex.quote(account))
+        .replace("{name}", shlex.quote(target.name))
+    )
+
+
 def _offsite(settings: Settings, target: Path, name: str) -> str:
     if not settings.backup_command:
         return ""
-    command = settings.backup_command.replace("{path}", shlex.quote(str(target))).replace(
-        "{account}", shlex.quote(name)
-    )
+    command = offsite_command(settings.backup_command, target, name)
     result = subprocess.run(command, shell=True, capture_output=True, text=True, timeout=3600)
     offsite = "copied" if result.returncode == 0 else f"failed: {(result.stderr or result.stdout)[-300:]}"
     if result.returncode:

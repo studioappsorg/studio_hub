@@ -7,7 +7,6 @@ Saving restarts the hub (a few seconds) so every part of it uses the new values.
 from __future__ import annotations
 
 import dataclasses
-import shlex
 import shutil
 import subprocess
 import tempfile
@@ -17,8 +16,9 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Request
 from pydantic import EmailStr, Field
 
-from .. import audit
+from .. import audit, offsite
 from .. import domain as domains
+from ..backups import offsite_command
 from ..config import SET_ON_SERVER, Settings, save_settings
 from ..deps import Db, Owner
 from ..errors import ProblemError
@@ -53,6 +53,8 @@ def _view(settings: Settings) -> dict[str, Any]:
             "keep": settings.backup_keep,
             "command": settings.backup_command,
         },
+        "offsite": offsite.view(settings),
+        "rclone": offsite.rclone() is not None,
         "set_on_server": [k.removeprefix("STUDIOHUB_").lower() for k in on_server],
         "address": settings.base_url,
     }
@@ -150,22 +152,82 @@ def test_offsite(body: OffsiteTest, request: Request, conn: Db, owner: Owner) ->
     """Runs the command once on a folder holding one small file, so you know it works before
     the first real backup depends on it."""
     _self_hosted(request)
-    folder = Path(tempfile.mkdtemp(prefix="studiohub-offsite-test-"))
+    ok, output = _try_copy(body.command)
+    worked = "it worked" if ok else "it failed"
+    audit.note(conn, request, owner, "backups", "server.backups_test", f"Tested the off-site copy: {worked}")
+    return {"ok": ok, "output": output}
+
+
+def _try_copy(template: str) -> tuple[bool, str]:
+    """Run an off-site command once on a folder holding one small file."""
+    parent = Path(tempfile.mkdtemp(prefix="studiohub-offsite-test-"))
+    folder = parent / "studiohub-test"
     try:
+        folder.mkdir()
         (folder / "studiohub-test.txt").write_text("StudioHub off-site backup test. Safe to delete.\n")
-        command = body.command.replace("{path}", shlex.quote(str(folder))).replace(
-            "{account}", shlex.quote("_test")
-        )
+        command = offsite_command(template, folder, "_test")
         try:
             result = subprocess.run(command, shell=True, capture_output=True, text=True, timeout=300)
         except subprocess.TimeoutExpired:
-            return {"ok": False, "output": "It didn't finish within 5 minutes."}
+            return False, "It didn't finish within 5 minutes."
     finally:
-        shutil.rmtree(folder, ignore_errors=True)
-    output = (result.stdout + result.stderr)[-2000:]
-    worked = "it worked" if result.returncode == 0 else "it failed"
-    audit.note(conn, request, owner, "backups", "server.backups_test", f"Tested the off-site copy: {worked}")
-    return {"ok": result.returncode == 0, "output": output}
+        shutil.rmtree(parent, ignore_errors=True)
+    return result.returncode == 0, (result.stdout + result.stderr)[-2000:]
+
+
+class OffsiteTarget(Strict):
+    """Leave a secret out to keep the saved one (when the kind is the same)."""
+
+    kind: Literal["s3", "b2", "sftp"]
+    bucket: Annotated[str, Field(max_length=200)] = ""
+    prefix: Annotated[str, Field(max_length=200)] = ""
+    endpoint: Annotated[str, Field(max_length=300)] = ""
+    region: Annotated[str, Field(max_length=60)] = ""
+    access_key_id: Annotated[str, Field(max_length=200)] = ""
+    secret_access_key: Annotated[str | None, Field(max_length=500)] = None
+    key_id: Annotated[str, Field(max_length=200)] = ""
+    application_key: Annotated[str | None, Field(max_length=500)] = None
+    host: Annotated[str, Field(max_length=253)] = ""
+    port: Annotated[int, Field(ge=1, le=65535)] = 22
+    username: Annotated[str, Field(max_length=100)] = ""
+    password: Annotated[str | None, Field(max_length=500)] = None
+    private_key: Annotated[str | None, Field(max_length=20000)] = None
+    path: Annotated[str, Field(max_length=300)] = ""
+
+
+@router.put("/settings/offsite", summary="Copy backups to S3-compatible storage, Backblaze B2 or SFTP")
+def put_offsite(body: OffsiteTarget, request: Request, conn: Db, owner: Owner) -> dict[str, Any]:
+    """A small test folder is copied there first; nothing is saved unless that works."""
+    settings = _self_hosted(request)
+    _refuse_server_set(["STUDIOHUB_BACKUP_COMMAND"])
+    target = offsite.merged(settings, body.model_dump())
+    trial = Path(tempfile.mkdtemp(prefix="studiohub-offsite-"))
+    try:
+        try:
+            command, _ = offsite.prepare(settings, target, trial)
+        except offsite.OffsiteError as exc:
+            raise ProblemError(422, "offsite-incomplete", "That can't be used yet", str(exc)) from exc
+        ok, output = _try_copy(command)
+    finally:
+        shutil.rmtree(trial, ignore_errors=True)
+    if not ok:
+        raise ProblemError(422, "offsite-failed", "The test copy didn't work", output or None)
+    save_settings(settings.settings_file, {"STUDIOHUB_BACKUP_COMMAND": offsite.save(settings, target)})
+    audit.note(conn, request, owner, "backups", "server.offsite",
+               f"Backups are copied to {offsite.describe(target)}")  # fmt: skip
+    return {"saved": True, "offsite": offsite.view(settings), "restarting": restart_soon(settings)}
+
+
+@router.delete("/settings/offsite", summary="Stop copying backups off the server")
+def delete_offsite(request: Request, conn: Db, owner: Owner) -> dict[str, Any]:
+    settings = _self_hosted(request)
+    _refuse_server_set(["STUDIOHUB_BACKUP_COMMAND"])
+    offsite.forget(settings)
+    save_settings(settings.settings_file, {"STUDIOHUB_BACKUP_COMMAND": ""})
+    audit.note(
+        conn, request, owner, "backups", "server.offsite", "Backups are no longer copied off the server"
+    )
+    return {"saved": True, "restarting": restart_soon(settings)}
 
 
 # ---------------------------------------------------------------------------------- domain
