@@ -113,3 +113,10 @@
 .offer legend { font-weight: 700; display: flex; gap: 8px; align-items: center; }
 @media (max-width: 1100px) { .split { grid-template-columns: 1fr; } }
 .brand-file__img--dark .muted { color: #c9d3e6; }
+
+/* ---- Apps: health (F3) ------------------------------------------------------ */
+.health { display: grid; gap: 10px; padding: 4px 0 8px; }
+.health__facts { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 0; }
+.health__facts dt { font-size: 13px; color: var(--ui-muted); }
+.health__facts dd { margin: 0; }
+.health__log { max-height: 420px; overflow: auto; }

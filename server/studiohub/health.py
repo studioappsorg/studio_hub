@@ -28,7 +28,7 @@ NAMES = {
     "not_responding": "Not responding",
     "updating": "Updating",
     "stopped": "Stopped",
-    "unknown": "Not checked yet",
+    "unknown": "Checking",
 }
 
 
@@ -88,7 +88,7 @@ def check_app(
     elif failures >= DOWN_AFTER:
         status = "stopped" if container.get("state") in ("exited", "dead") else "not_responding"
     else:
-        status = old["status"] if old and old["status"] != "unknown" else "running"
+        status = old["status"] if old else "unknown"  # not down until it's missed three in a row
     down_since = (old["down_since"] if old and old["down_since"] else _iso(at)) if error else None
     emailed_at = old["emailed_at"] if old and error else None
 
@@ -189,6 +189,7 @@ def view(conn: sqlite3.Connection, app: sqlite3.Row, *, hosted: bool) -> dict[st
         "checks": json.loads(row["checks"]) if row else [],
         "container": {} if hosted or not row else json.loads(row["container"]),
         "uptime_7_days": uptime(conn, app["id"]),
+        "has_logs": not hosted and bool(app["container"]),
         "problems": problems,
     }
 
