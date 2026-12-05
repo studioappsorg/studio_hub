@@ -231,6 +231,14 @@ class JobRunner:
                 log.warning("Couldn't refresh the app catalog: %s", exc)
         conn = connect(self.settings.database_path)
         try:
+            from . import __version__
+            from .runner import auto_update_hub
+
+            try:
+                if auto_update_hub(self.settings, conn, __version__):
+                    log.info("A newer StudioHub is in the catalog; updating to it (automatic updates are on)")
+            except Exception as exc:
+                log.warning("Couldn't start the automatic StudioHub update: %s", exc)
             for account in due_for_backup(self.settings, conn):
                 try:
                     backup(self.settings, conn, account, "scheduled")

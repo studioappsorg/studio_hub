@@ -179,6 +179,17 @@ export interface CatalogList {
   refreshable: boolean;
 }
 
+/** This StudioHub's version, the newest one in the catalog, and how it updates. */
+export interface HubStatus {
+  version: string;
+  latest: string | null;
+  notes: string;
+  update_available: boolean;
+  updates: 'notify' | 'auto';
+  /** An update is waiting or under way. */
+  busy: boolean;
+}
+
 export interface InstallJob {
   id: string;
   type: 'install_app' | 'update_app' | 'remove_app' | 'update_hub' | 'reload_routes';
