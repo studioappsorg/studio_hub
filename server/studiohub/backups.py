@@ -24,7 +24,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from . import accounts, apps, jobs, usernames
+from . import accounts, apps, business, jobs, usernames
 from .config import Settings
 from .db import now, transaction
 from .ids import new_id
@@ -192,6 +192,7 @@ def export(settings: Settings, conn: sqlite3.Connection, account: sqlite3.Row) -
         "exported_at": now(),
         "account": {k: account[k] for k in ("username", "display_name", "plan", "created_at")},
         "apps": [r["slug"] for r in apps.account_apps(conn, account["id"])],
+        "settings": business.values(conn, account["id"]),
         "users": [
             {**{k: p[k] for k in ("id", "email", "name", "password_hash", "status", "created_at", "role")},
              "grants": apps.grants_for_user(conn, p["id"])}
@@ -262,6 +263,11 @@ def import_account(
             for slug, role in person["grants"].items():
                 if slug in installed and role in apps.manifest_of(installed[slug]).role_ids():
                     apps.set_grant(conn, user_id, installed[slug], role)
+        for section, value in (manifest.get("settings") or {}).items():
+            try:
+                business.save(conn, account_id, section, value, None)
+            except business.SettingsError as exc:
+                log.warning("Left out the %s settings from the export: %s", section, exc)
         for slug in manifest["apps"]:
             if slug in installed:
                 apps.enable(conn, account_id, installed[slug]["id"])

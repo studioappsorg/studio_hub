@@ -73,6 +73,53 @@ def users(account: str, conn: Db, app: CallingApp, version: int | None = None) -
     return {"version": current, "changed": True, "users": jobs.account_users(conn, row["id"], app["id"])}
 
 
+@router.get("/accounts/{account}/settings", summary="The account's shared business settings")
+def settings(account: str, conn: Db, app: CallingApp, version: int | None = None) -> dict[str, Any]:
+    """Apps pull on start-up and hourly with the last `version` they saw (design §5.2): `changed:
+    false` and nothing else when it hasn't moved. Only the sections the app declared."""
+    from .. import business
+
+    row = _account(conn, app, account)
+    current = business.version(conn, row["id"])
+    if version == current:
+        return {"version": current, "changed": False}
+    return {"changed": True, **business.document(conn, row["id"], app)}
+
+
+class Mail(Strict):
+    """A `studioapps.mail.Message`."""
+
+    to: Annotated[str, Field(min_length=3, max_length=320)]
+    subject: Annotated[str, Field(min_length=1, max_length=300)]
+    text: Annotated[str, Field(min_length=1, max_length=200_000)]
+    html: Annotated[str | None, Field(max_length=500_000)] = None
+    from_name: Annotated[str, Field(max_length=200)] = ""
+    from_email: Annotated[str, Field(max_length=320)] = ""
+    reply_to: Annotated[str, Field(max_length=320)] = ""
+    headers: dict[str, Annotated[str, Field(max_length=1000)]] = Field(default_factory=dict)
+    template: Annotated[str, Field(max_length=100)] = ""
+    data: dict[str, Any] = Field(default_factory=dict)
+
+
+@router.post("/accounts/{account}/mail", status_code=202, summary="Send an email for the account")
+def mail(account: str, body: Mail, conn: Db, app: CallingApp) -> dict[str, Any]:
+    """Sent with the account's settings, through Campaign's Notifications when the account uses
+    Campaign (design §5.3). Queued and retried; the id is for the app's own records."""
+    from studioapps.mail import MailError, Message
+
+    from .. import appmail
+
+    row = _account(conn, app, account)
+    if len(body.headers) > 20:
+        raise ProblemError(422, "headers", "Too many headers", None)
+    try:
+        with transaction(conn):
+            mail_id = appmail.queue(conn, row["id"], app["id"], Message(**body.model_dump()))
+    except MailError as exc:
+        raise ProblemError(422, "bad-message", str(exc), None) from exc
+    return {"id": mail_id, "status": "waiting"}
+
+
 class Event(Strict):
     """Contract 1 sends `type`, `account` and `payload`. Contract 2 (StudioHub-Functional-Design.md
     §4.3) sends `id`, `type`, `account`, `occurred_at`, `actor`, `data` and `caused_by`; the hub

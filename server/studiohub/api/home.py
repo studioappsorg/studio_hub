@@ -138,6 +138,34 @@ def attention_items(
             )
         )
 
+    from .. import appmail, business
+
+    offers = business.open_offers(conn, account_id)
+    if offers:
+        first = offers[0]["app"]["name"]
+        items.append(
+            _item(
+                "settings-offers",
+                "accent",
+                f"{first} has business details to share"
+                if len(offers) == 1
+                else f"{len(offers)} apps have business details to share",
+                "/business/joining",
+                "Choose which details to use for every app.",
+            )
+        )
+    bounced = appmail.failures(conn, account_id)
+    if bounced:
+        items.append(
+            _item(
+                "mail-failed",
+                "danger",
+                f"{bounced} {_plural(bounced, "email wasn't", "emails weren't")} sent",
+                "/business/sending",
+                "See why in the sent email list, then send them again.",
+            )
+        )
+
     if not settings.hosted:
         try:
             if _updates_ready(settings, conn):
@@ -159,8 +187,26 @@ def _updates_ready(settings: Settings, conn: sqlite3.Connection) -> bool:
 
 
 def setup_checklist(settings: Settings, conn: sqlite3.Connection, account_id: str) -> list[dict[str, Any]]:
-    """The owner's first steps. Each opens the screen that does it. Business details join in F2."""
-    steps: list[dict[str, Any]] = []
+    """The owner's first steps (design §3.6). Each opens the screen that does it."""
+    from .. import business
+
+    profile = business.section(conn, account_id, "profile")
+    steps: list[dict[str, Any]] = [
+        {
+            "key": "business",
+            "label": "Fill in your business details",
+            "href": "/business",
+            "done": bool(profile.business_name),
+        },
+        {
+            "key": "sending",
+            "label": "Choose how email is sent",
+            "href": "/business/sending",
+            # Self-hosted, the server's mail also sends the apps' email until the account has its own.
+            "done": bool(business.section(conn, account_id, "sending").ready)
+            or (not settings.hosted and bool(settings.smtp_host)),
+        },
+    ]
     if not settings.hosted:
         steps.append(
             {
