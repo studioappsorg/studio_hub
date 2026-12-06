@@ -87,7 +87,7 @@ StudioHub adopts the layout the apps already use, so moving between the hub and 
 │               │ ┌────────┐ ┌────────┐ ┌────────┐          │ Help for the  │
 │ ● 3 invoices  │ │Campaign│ │ Ledger │ │ Pages  │          │ screen you're │
 │   overdue     │ │ 1,240  │ │ $4,310 │ │ 3 new  │          │ on, or details│
-│ ● 5 form      │ │ sent   │ │ owed   │ │ orders │          │ of what you've│
+│ ● 5 form      │ │ sent   │ │ owed   │ │ visits │          │ of what you've│
 │   answers     │ └────────┘ └────────┘ └────────┘          │ selected      │
 │ ● Website     │                                          │               │
 │   sale failed │ Recent activity                          │               │
@@ -256,7 +256,7 @@ Apps keep using `POST /_hub/api/apps/{app}/events`. Contract 2 standardises the 
 ```json
 {
   "id": "evt_01J…",
-  "type": "order.paid",
+  "type": "invoice.paid",
   "account": "acme-bakery",
   "occurred_at": "2026-12-05T10:42:00Z",
   "actor": {"type": "customer", "email": "sam@example.com"},
@@ -373,7 +373,7 @@ Recipes are ready-made automations, switched on with one click and then editable
 
 | Recipe | Trigger | Steps |
 |---|---|---|
-| **Website sale** | Pages or Members `order.paid` | Contact `contact.upsert` → Ledger `invoice.create` (marked paid) → Ledger `invoice.send` or Campaign `notification.send` (receipt) → Campaign `list.subscribe` if the buyer opted in |
+| **Website sale** | Ledger `invoice.paid` for a sale made online (from a site built with Pages, or Members) | Contact `contact.upsert` → Ledger `invoice.send` or Campaign `notification.send` (receipt) → Campaign `list.subscribe` if the buyer opted in |
 | **New booking** | Timekeeper `booking.created` | Contact `contact.upsert` + `note.add` → Ledger `invoice.create` if the service has a price and isn't prepaid |
 | **Booking paid** | Timekeeper `booking.paid` | Ledger `invoice.create` (paid) → receipt |
 | **Form answer to contact** | Forms `response.received` (chosen form) | Contact `contact.upsert` → Campaign `list.subscribe` if the consent field is ticked → `notify` |
