@@ -25,8 +25,8 @@
     "slug": "pages",
     "name": "Pages",
     "description": "Websites built from templates and sections: a blog, downloads, forms from Forms and newsletter signups from Campaign.",
-    "version": "0.27.0",
-    "image": "ghcr.io/studioappsorg/pages@sha256:426416a81235b8c97d29c40d67403fa6c82b694a908e3d72612914d51a53d4e3",
+    "version": "0.27.1",
+    "image": "ghcr.io/studioappsorg/pages@sha256:fc37e10f36f2114305e9166fa47c0584479e9c79ae1726b6ac58a843233086fc",
     "port": 8080,
     "env": {
       "PAGES_BASE_URL": "{public_url}/{slug}"
@@ -36,8 +36,8 @@
     "slug": "timekeeper",
     "name": "Timekeeper",
     "description": "Appointment booking: booking pages customers use without an account, your team's hours and calendars, reminders, and no double bookings.",
-    "version": "0.14.0",
-    "image": "ghcr.io/studioappsorg/timekeeper@sha256:86432002a5671d599e1ca54783ae160d08b7702ff36b353a0b719c0d083a99b9",
+    "version": "0.14.1",
+    "image": "ghcr.io/studioappsorg/timekeeper@sha256:db61cf4654030fbc0956d48f96ff924f8e5834e233f8867a719804ecc4fdbc34",
     "port": 8080,
     "env": {
       "TIMEKEEPER_BASE_URL": "{public_url}/{slug}"
@@ -47,8 +47,8 @@
     "slug": "forms",
     "name": "Forms",
     "description": "Forms for your website: quote requests, bookings and enquiries, with file uploads, an inbox of answers and emails to you and the sender.",
-    "version": "0.14.1",
-    "image": "ghcr.io/studioappsorg/forms@sha256:8d8b78557dcecfddb2a9d1774e88d7db5ff3f56e493bcb2bc53e19f1e46813d7",
+    "version": "0.14.2",
+    "image": "ghcr.io/studioappsorg/forms@sha256:a4d209ab1ad358ee729b6b19fe12f5af4b77c2707be19081847db56931ca138e",
     "port": 8080,
     "env": {
       "FORMS_BASE_URL": "{public_url}/{slug}"
