@@ -3,8 +3,8 @@
     "slug": "mail",
     "name": "Campaign",
     "description": "Email campaigns and newsletters: lists, a section editor, and sending through your provider.",
-    "version": "0.13.0",
-    "image": "ghcr.io/studioappsorg/campaign@sha256:703c062410c44efd774739e1189dd5aac9643a7a301b614e467d76664ec8a710",
+    "version": "0.14.0",
+    "image": "ghcr.io/studioappsorg/campaign@sha256:9c16b99edb68880bc8ed9300eb2e38b87d4e47a3b7fa0b0450e4a022f7d468c5",
     "port": 8080,
     "env": {
       "CAMPAIGN_BASE_URL": "{public_url}/{slug}"
@@ -14,8 +14,8 @@
     "slug": "ledger",
     "name": "Ledger",
     "description": "Simple, free bookkeeping: quotes and invoices, bills, bank reconciliation, GST or sales tax, and clean books for your accountant.",
-    "version": "0.14.0",
-    "image": "ghcr.io/studioappsorg/ledger@sha256:d17dc308e5278b4dec2e674ae3dee50d1d1ac72322e609c86b43fd72817e44cc",
+    "version": "0.15.0",
+    "image": "ghcr.io/studioappsorg/ledger@sha256:3a676db2307fe0517ebbb97cd16e6ca6010b55a3fc94026b151ceea4a2b4b49e",
     "port": 8080,
     "env": {
       "LEDGER_BASE_URL": "{public_url}/{slug}"
@@ -25,8 +25,8 @@
     "slug": "pages",
     "name": "Pages",
     "description": "Websites built from templates and sections: a blog, downloads, forms from Forms and newsletter signups from Campaign.",
-    "version": "0.26.0",
-    "image": "ghcr.io/studioappsorg/pages@sha256:7f8119eeb105f34b2ca979155825fcddb2ab8c29d44e0142ea753f4c82779a5f",
+    "version": "0.27.0",
+    "image": "ghcr.io/studioappsorg/pages@sha256:426416a81235b8c97d29c40d67403fa6c82b694a908e3d72612914d51a53d4e3",
     "port": 8080,
     "env": {
       "PAGES_BASE_URL": "{public_url}/{slug}"
@@ -36,8 +36,8 @@
     "slug": "timekeeper",
     "name": "Timekeeper",
     "description": "Appointment booking: booking pages customers use without an account, your team's hours and calendars, reminders, and no double bookings.",
-    "version": "0.13.0",
-    "image": "ghcr.io/studioappsorg/timekeeper@sha256:136dacf1e93aa2cd6faae56268ebde7e542a1759423c4d54148abf35a56453c8",
+    "version": "0.14.0",
+    "image": "ghcr.io/studioappsorg/timekeeper@sha256:86432002a5671d599e1ca54783ae160d08b7702ff36b353a0b719c0d083a99b9",
     "port": 8080,
     "env": {
       "TIMEKEEPER_BASE_URL": "{public_url}/{slug}"
@@ -47,8 +47,8 @@
     "slug": "forms",
     "name": "Forms",
     "description": "Forms for your website: quote requests, bookings and enquiries, with file uploads, an inbox of answers and emails to you and the sender.",
-    "version": "0.13.0",
-    "image": "ghcr.io/studioappsorg/forms@sha256:6aea95a401bb46b92628317be24002baf33d2596a5d519c263741ee138b1256c",
+    "version": "0.14.0",
+    "image": "ghcr.io/studioappsorg/forms@sha256:503d44fa940fb3d3dff14cfeecb8484fd835bc39e5f5d81f3971fe28ded660b4",
     "port": 8080,
     "env": {
       "FORMS_BASE_URL": "{public_url}/{slug}"
@@ -58,8 +58,8 @@
     "slug": "_hub",
     "kind": "hub",
     "name": "StudioHub",
-    "version": "0.7.0",
-    "image": "ghcr.io/studioappsorg/studiohub@sha256:ff9865d0dfc45b61671afd305aa00983d959916901b7f8654b7592e9d613b87f",
+    "version": "0.8.0",
+    "image": "ghcr.io/studioappsorg/studiohub@sha256:04b52801b924dc45c586b5fbb16399199be1f9c2114add16858e038757f15399",
     "notes": "Search everywhere: one box (Ctrl/Cmd + K or /) across StudioHub and all your apps."
   }
 ]
