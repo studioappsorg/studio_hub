@@ -3,8 +3,8 @@
     "slug": "mail",
     "name": "Campaign",
     "description": "Email campaigns and newsletters: lists, a section editor, and sending through your provider.",
-    "version": "0.14.0",
-    "image": "ghcr.io/studioappsorg/campaign@sha256:9c16b99edb68880bc8ed9300eb2e38b87d4e47a3b7fa0b0450e4a022f7d468c5",
+    "version": "0.14.1",
+    "image": "ghcr.io/studioappsorg/campaign@sha256:06c672c3512fe4863757e7c54ce3b72cd92349539712e25b6f1be3d95a2c7681",
     "port": 8080,
     "env": {
       "CAMPAIGN_BASE_URL": "{public_url}/{slug}"
@@ -14,8 +14,8 @@
     "slug": "ledger",
     "name": "Ledger",
     "description": "Simple, free bookkeeping: quotes and invoices, bills, bank reconciliation, GST or sales tax, and clean books for your accountant.",
-    "version": "0.15.0",
-    "image": "ghcr.io/studioappsorg/ledger@sha256:3a676db2307fe0517ebbb97cd16e6ca6010b55a3fc94026b151ceea4a2b4b49e",
+    "version": "0.15.1",
+    "image": "ghcr.io/studioappsorg/ledger@sha256:7f21fb17f7e569547239c5014dac5c68104b28f3dca529213902df77b564e1fd",
     "port": 8080,
     "env": {
       "LEDGER_BASE_URL": "{public_url}/{slug}"
@@ -47,8 +47,8 @@
     "slug": "forms",
     "name": "Forms",
     "description": "Forms for your website: quote requests, bookings and enquiries, with file uploads, an inbox of answers and emails to you and the sender.",
-    "version": "0.14.0",
-    "image": "ghcr.io/studioappsorg/forms@sha256:503d44fa940fb3d3dff14cfeecb8484fd835bc39e5f5d81f3971fe28ded660b4",
+    "version": "0.14.1",
+    "image": "ghcr.io/studioappsorg/forms@sha256:8d8b78557dcecfddb2a9d1774e88d7db5ff3f56e493bcb2bc53e19f1e46813d7",
     "port": 8080,
     "env": {
       "FORMS_BASE_URL": "{public_url}/{slug}"
