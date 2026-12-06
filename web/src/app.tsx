@@ -12,6 +12,8 @@ import { DomainSettings } from './pages/Domain';
 import { EmailSettings } from './pages/EmailSettings';
 import { ServerOverview, UpdateSettings } from './pages/Server';
 import { History } from './pages/History';
+import { Automations } from './pages/Automations';
+import { AutomationEditor } from './pages/AutomationEditor';
 import { InviteUser } from './pages/InviteUser';
 import { Login } from './pages/Login';
 import { Me } from './pages/Me';
@@ -163,6 +165,7 @@ function Shell() {
 
   let page;
   const person = match('/people/:id', path);
+  const automation = match('/automations/:id', path);
   if (path === '/') page = <Dashboard />;
   else if (path === '/me') page = <Me />;
   else if (path === '/me/devices') page = <Devices />;
@@ -173,6 +176,10 @@ function Shell() {
   else if (admin && path === '/apps') page = <Apps />;
   else if (admin && path === '/backups') page = <Backups />;
   else if (admin && path === '/history') page = <History />;
+  // Run history (/automations/runs) is the next release; until then its links land on the list.
+  else if (admin && (path === '/automations' || path === '/automations/runs')) page = <Automations />;
+  else if (admin && path === '/automations/new') page = <AutomationEditor key="new" />;
+  else if (admin && automation?.id?.startsWith('aut_')) page = <AutomationEditor key={automation.id} id={automation.id} />;
   else if (admin && path === '/business') page = <Business />;
   else if (admin && path === '/business/sending') page = <Sending />;
   else if (admin && path === '/business/roles') page = <RoleNames />;

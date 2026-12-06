@@ -283,7 +283,7 @@ Goal: when something happens in one app, the hub runs steps in others, reliably 
   - 500 runs an hour per account
   - pause one automation, or all
 - [ ] **Permissions:** the author's app roles are checked when saved and when run. Apps show the author as "by automation: {name}"
-- [ ] **Automations screen:**
+- [x] **Automations screen** (hub 0.8.1):
   - each automation drawn as app icons joined by arrows, with a plain sentence beside it
   - an editor that is a form per step
   - "Test with a sample", using the event's example from the manifest

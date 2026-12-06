@@ -717,8 +717,14 @@ def test_webhooks_only_reach_the_internet() -> None:
 
 
 def test_a_private_webhook_address_stops_the_run(
-    client: TestClient, hub: dict[str, Any], settings: Settings, mailer: CaptureMailer
+    client: TestClient,
+    hub: dict[str, Any],
+    settings: Settings,
+    mailer: CaptureMailer,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """A name that's only looked up when the step runs, and turns out to be private."""
+    monkeypatch.setattr(webhooks.socket, "getaddrinfo", lambda *a, **k: [(2, 1, 6, "", ("10.1.2.3", 80))])
     create(
         client,
         hub["owner"],
@@ -730,7 +736,7 @@ def test_a_private_webhook_address_stops_the_run(
                     "name": "hook",
                     "app": "hub",
                     "action": "webhook.post",
-                    "input": {"url": "http://10.1.2.3/x"},
+                    "input": {"url": "http://hooks.example.test/x"},
                 }
             ],
         },
@@ -872,3 +878,95 @@ def test_a_fault_in_matching_never_stops_events_arriving(
     assert conn.execute("SELECT COUNT(*) FROM events WHERE type = 'response.received'").fetchone()[0] == 1
     assert conn.execute("SELECT automations_paused FROM accounts").fetchone()[0] == 0
     conn.close()
+
+
+# ----------------------------------------------------------------------------- release 3: the screen
+
+
+def test_trying_with_a_sample_fills_in_each_step_and_calls_nothing(
+    client: TestClient, hub: dict[str, Any]
+) -> None:
+    body = {
+        **SUBSCRIBE,
+        "steps": [
+            *SUBSCRIBE["steps"],
+            {
+                "name": "invoice",
+                "app": "ledger",
+                "action": "invoice.create",
+                "input": {"email": "{{event.email}}"},
+            },
+            {
+                "name": "tell",
+                "app": "hub",
+                "action": "notify",
+                "input": {"to": ["owners"], "text": "Invoice {{steps.invoice.number}} for {{event.name}}"},
+            },
+        ],
+    }
+    response = client.post("/_hub/automations/try", json=body, headers=hub["owner"])
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["example"] is True and result["runs"] is True and result["problems"] == []
+    assert result["event"]["data"]["form_name"] == "Newsletter signup"
+    assert result["conditions"] == [
+        {"field": "event.consent", "op": "equals", "value": True, "actual": True, "holds": True}
+    ]
+    subscribe, invoice, tell = result["steps"]
+    assert subscribe["input"] == {"list_id": "news", "email": "sam@example.com", "name": "Sam Lee"}
+    assert subscribe["action_name"] == "Add to a list"
+    assert invoice["input"] == {"email": "Sam@Example.com"}
+    assert tell["input"]["text"] == "Invoice [number from invoice] for Sam Lee"
+    assert hub["fake"].calls == [] and runs(client, hub) == []
+    assert client.get("/_hub/automations").json()["data"] == []
+
+
+def test_trying_shows_conditions_that_dont_hold_and_problems(client: TestClient, hub: dict[str, Any]) -> None:
+    body = {
+        **SUBSCRIBE,
+        "trigger": {
+            **SUBSCRIBE["trigger"],
+            "conditions": [{"field": "event.form_id", "op": "equals", "value": "frm_9"}],
+        },
+        "steps": [
+            {
+                "name": "subscribe",
+                "app": "mail",
+                "action": "list.subscribe",
+                "input": {"email": "{{event.nope}}"},
+            }
+        ],
+    }
+    result = client.post("/_hub/automations/try", json=body, headers=hub["owner"]).json()
+    assert result["runs"] is False
+    assert result["conditions"][0]["actual"] == "frm_1" and result["conditions"][0]["holds"] is False
+    assert any("no 'nope'" in p for p in result["problems"])
+    assert any("list_id" in p for p in result["problems"])
+    assert result["steps"][0]["input"] == {}
+
+
+def test_a_tick_box_condition_takes_yes_or_no(client: TestClient, hub: dict[str, Any]) -> None:
+    for wanted, holds in (("yes", True), ("Yes", True), ("no", False), ("true", True), (True, True)):
+        body = {
+            **SUBSCRIBE,
+            "trigger": {
+                **SUBSCRIBE["trigger"],
+                "conditions": [{"field": "event.consent", "op": "equals", "value": wanted}],
+            },
+        }
+        result = client.post("/_hub/automations/try", json=body, headers=hub["owner"]).json()
+        assert result["runs"] is holds, wanted
+
+
+@pytest.mark.parametrize(
+    "url", ["http://10.0.0.1/hook", "https://127.0.0.1/", "http://[::1]/", "http://localhost/x"]
+)
+def test_a_webhook_written_as_a_private_address_cant_be_saved(
+    client: TestClient, hub: dict[str, Any], url: str
+) -> None:
+    body = {
+        **SUBSCRIBE,
+        "steps": [{"name": "post", "app": "hub", "action": "webhook.post", "input": {"url": url}}],
+    }
+    problems = create(client, hub["owner"], body, 422)["problems"]
+    assert problems == ["Step 1 (post): the address must be on the internet, not a private or local one"]

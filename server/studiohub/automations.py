@@ -336,9 +336,11 @@ def _built_in_problems(step: Step) -> list[str]:
             return ["the address must be written out, not a placeholder"]
         if isinstance(url, str):
             try:
-                webhooks.check_url(url, hosted=False)
+                _, host, _, _ = webhooks.check_url(url, hosted=False)
             except webhooks.WebhookError as exc:
                 return [str(exc)]
+            if webhooks.private_literal(host):
+                return ["the address must be on the internet, not a private or local one"]
     if step.action == "wait":
         amount, unit = step.input.get("amount"), step.input.get("unit")
         if isinstance(amount, int) and unit in _UNIT and amount * _UNIT[unit] > WAIT_LIMIT.total_seconds():
@@ -450,6 +452,9 @@ def public(conn: sqlite3.Connection, row: sqlite3.Row) -> dict[str, Any]:
 # ------------------------------------------------------------------------------ events in
 
 
+_YES_NO = {"yes": True, "no": False, "true": True, "false": False}
+
+
 def _holds(condition: dict[str, Any], event: dict[str, Any]) -> bool:
     try:
         path = placeholders.parse_one(str(condition["field"]).removeprefix("{{").removesuffix("}}")).path
@@ -457,6 +462,8 @@ def _holds(condition: dict[str, Any], event: dict[str, Any]) -> bool:
         return False
     value = placeholders.lookup({"event": event}, path)
     op, wanted = condition["op"], condition.get("value")
+    if isinstance(value, bool) and isinstance(wanted, str) and wanted.strip().lower() in _YES_NO:
+        wanted = _YES_NO[wanted.strip().lower()]  # a tick box compared with "yes" or "no"
     if op == "is_empty":
         return value in (None, "", [], {})
     if op == "is_not_empty":
@@ -1081,6 +1088,81 @@ def run_public(
 
 
 # ------------------------------------------------------------------------------ the catalog
+
+
+# ------------------------------------------------------------------------------ trying with a sample
+
+SAMPLE_EVENT_ID = "evt_sample"
+
+
+def _sample_output(step: str, returns: list[str]) -> dict[str, Any]:
+    """Stand-ins for what a step gives back, so later steps' placeholders show where they lead."""
+    return {field: f"[{field} from {step}]" for field in returns}
+
+
+def dry_run(conn: sqlite3.Connection, account_id: str, author: Author, body: AutomationIn) -> dict[str, Any]:
+    """What the automation would do with its event's example from the app's manifest (design
+    §6.5): whether the conditions hold, and each step's input filled in. Nothing is called,
+    sent or saved, so it can be tried before it's saved or switched on."""
+    try:
+        check(conn, account_id, author, body)
+        problems: list[str] = []
+    except Invalid as exc:
+        problems = exc.problems
+    trigger_app = apps.app_by_slug(conn, account_id, body.trigger.app)
+    declared = None
+    if trigger_app is not None:
+        events = apps.manifest_of(trigger_app).events
+        declared = next((e for e in events if e.type == body.trigger.event), None)
+    event = {
+        "id": SAMPLE_EVENT_ID,
+        "type": body.trigger.event,
+        "app": body.trigger.app,
+        "occurred_at": now(),
+        "actor": None,
+        "data": dict(declared.example) if declared else {},
+        "link": None,
+    }
+    conditions = []
+    for condition in body.trigger.conditions:
+        given = condition.model_dump()
+        try:
+            path = placeholders.parse_one(condition.field.removeprefix("{{").removesuffix("}}")).path
+            actual = placeholders.lookup({"event": event}, path)
+        except placeholders.PlaceholderError:
+            actual = None
+        conditions.append({**given, "actual": actual, "holds": _holds(given, event)})
+    outputs: dict[str, Any] = {}
+    steps = []
+    for position, step in enumerate(body.steps, 1):
+        declared_action = action_of(conn, account_id, step.app, step.action)
+        result: dict[str, Any] = {
+            "position": position,
+            "name": step.name,
+            "app": step.app,
+            "action": step.action,
+            "action_name": declared_action["name"] if declared_action else step.action,
+            "input": None,
+            "error": None,
+        }
+        try:
+            filled = placeholders.render(step.input, {"event": event, "steps": outputs})
+            result["input"] = filled if isinstance(filled, dict) else {}
+        except placeholders.PlaceholderError as exc:
+            result["error"] = str(exc)
+        if step.app == HUB and step.action == "webhook.post" and result["input"] is not None:
+            result["input"].setdefault("body", event)
+        returns = list(declared_action["returns"]) if declared_action else []
+        outputs[step.name] = _sample_output(step.name, returns)
+        steps.append(result)
+    return {
+        "example": bool(declared and declared.example),
+        "event": event,
+        "conditions": conditions,
+        "runs": all(c["holds"] for c in conditions),
+        "steps": steps,
+        "problems": problems,
+    }
 
 
 def catalog(conn: sqlite3.Connection, account_id: str, author: Author) -> dict[str, Any]:
