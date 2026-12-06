@@ -18,7 +18,7 @@ from .users import _target
 router = APIRouter(tags=["History and devices"])
 
 Kind = Annotated[
-    str | None, Query(pattern=r"^(sign-in|people|access|apps|backups|settings|security|account)$")
+    str | None, Query(pattern=r"^(sign-in|people|access|apps|backups|settings|security|account|automations)$")
 ]
 Moment = Annotated[str | None, Query(pattern=r"^\d{4}-\d{2}-\d{2}(T[\d:.]+Z?)?$")]
 

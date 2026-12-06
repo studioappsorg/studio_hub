@@ -16,7 +16,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Path, Query, Request
 from pydantic import Field
 
-from .. import __version__, apps, dashboard, runner
+from .. import __version__, apps, automations, dashboard, runner
 from .. import search as searching
 from ..config import Settings
 from ..deps import Db, Person
@@ -280,7 +280,11 @@ def attention(request: Request, conn: Db, person: Person) -> dict[str, Any]:
     )
     return {
         "items": dashboard.merge(
-            conn, person.user_id, attention_items(settings, conn, person.account_id, person.role), from_apps
+            conn,
+            person.user_id,
+            attention_items(settings, conn, person.account_id, person.role),
+            automations.attention(conn, person.account_id, person.user_id, person.role),
+            from_apps,
         ),
         "checklist": checklist if any(not s["done"] for s in checklist) else [],
     }
@@ -318,6 +322,8 @@ class Dismissal(Strict):
 def dismiss(
     key: Annotated[str, Path(max_length=100)], body: Dismissal, conn: Db, person: Person
 ) -> dict[str, Any]:
+    if automations.dismiss_notice(conn, person.user_id, key):
+        return {"key": key, "until": None}  # a notice from an automation goes for good
     return {"key": key, "until": dashboard.dismiss(conn, person.user_id, key, body.count)}
 
 

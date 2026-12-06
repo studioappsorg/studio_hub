@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import logging
 import re
 import sqlite3
 from typing import Annotated, Any
@@ -26,6 +27,7 @@ from ..keys import signing_keys
 from ..schemas import Strict
 
 router = APIRouter(prefix="/api/apps/{app}", tags=["For apps"])
+log = logging.getLogger("studiohub")
 
 
 def calling_app(app: str, conn: Db, authorization: Annotated[str | None, Header()] = None) -> sqlite3.Row:
@@ -178,11 +180,12 @@ def event(body: Event, conn: Db, app: CallingApp) -> Response:
             ).fetchone()
         ):
             return Response(status_code=204)  # already have it
+        event_id = new_id("event")
         conn.execute(
             "INSERT INTO events (id, app_id, account_id, type, payload, received_at, app_event_id,"
             " occurred_at, caused_by, feed_text, link) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
-                new_id("event"),
+                event_id,
                 app["id"],
                 account_id,
                 body.type,
@@ -195,6 +198,27 @@ def event(body: Event, conn: Db, app: CallingApp) -> Response:
                 body.link or "",
             ),
         )
+        if account_id is not None:
+            # Automations this sets off start in the same transaction: an event is never lost
+            # between being stored and being acted on (design §6.2).
+            from .. import automations
+
+            # A fault in matching mustn't stop events arriving: undo just this part and carry on.
+            conn.execute("SAVEPOINT automations")
+            try:
+                automations.on_event(
+                    conn, account_id, app,
+                    {
+                        "id": body.id or event_id, "type": body.type, "app": app["slug"],
+                        "occurred_at": body.occurred_at or now(), "actor": body.actor, "data": data,
+                        "link": body.link,
+                    },
+                    event_id=event_id, caused_by=body.caused_by,
+                )  # fmt: skip
+            except Exception:
+                log.exception("Couldn't start automations for %s event %s", app["slug"], body.type)
+                conn.execute("ROLLBACK TO automations")
+            conn.execute("RELEASE automations")
         if body.type == "started" and isinstance(data.get("version"), str):
             conn.execute("UPDATE apps SET version = ? WHERE id = ?", (data["version"][:40], app["id"]))
     return Response(status_code=204)

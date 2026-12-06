@@ -18,6 +18,7 @@ from .api import (
     app_api,
     apps,
     auth,
+    automations,
     backups,
     bar,
     business,
@@ -116,6 +117,7 @@ def create_app(
         business,
         health,
         server_settings,
+        automations,
     )
     for module in modules:
         hub.include_router(module.router)

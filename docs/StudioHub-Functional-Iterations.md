@@ -230,7 +230,7 @@ Suggested first figures and attention items:
 | Ledger | Owed to you, cash this month | Overdue invoices, items in Inbox, bank to reconcile |
 | Forms | New answers this week | Unread answers |
 | Timekeeper | Bookings today, this week | Bookings waiting for approval |
-| Pages | Orders this month, visits (built: messages this week, unread, pages live, sites) | Comments waiting (built: unread messages) |
+| Pages | Visits (no orders: sales come from Ledger; built: visits this week, messages, pages live, sites) | Comments waiting (later, from Forms; built: unread messages) |
 
 Done when:
 - an owner sees figures from all five apps;
@@ -254,7 +254,7 @@ Goal: one search box, Ctrl/Cmd + K, across every app the person can open, on Hom
   - Ledger: invoices, bills, contacts, items
   - Forms: forms, answers
   - Timekeeper: bookings, services, customers
-  - Pages: pages, posts (no orders yet)
+  - Pages: pages, posts (no orders: sales come from Ledger)
 
 Done when:
 - typing a customer's name finds their invoice, booking and form answer in one list;
@@ -271,14 +271,14 @@ Done when:
 Goal: when something happens in one app, the hub runs steps in others, reliably and visibly.
 
 **StudioHub**
-- [ ] Tables: `automations`, `automation_steps`, `automation_runs`, `automation_run_steps`
-- [ ] Engine:
+- [x] Tables: `automations`, `automation_steps`, `automation_runs`, `automation_run_steps`
+- [x] Engine:
   - match events to automations, and check conditions
   - create runs, with steps as jobs using the existing retry and back-off
   - `Idempotency-Key: <run>:<step>` on every call
-- [ ] Placeholders `{{event…}}` and `{{steps.<name>…}}` with the `default`, `lower` and `date` filters, checked against the action schemas when saved
-- [ ] Built-in actions: `email.send`, `webhook.post` (private addresses blocked; HTTPS only on hosted), `wait` (up to 30 days), `notify`
-- [ ] Guards:
+- [x] Placeholders `{{event…}}` and `{{steps.<name>…}}` with the `default`, `lower` and `date` filters, checked against the action schemas when saved
+- [x] Built-in actions: `email.send`, `webhook.post` (private addresses blocked; HTTPS only on hosted), `wait` (up to 30 days), `notify`
+- [x] Guards:
   - `caused_by` loop check, and depth 3
   - 500 runs an hour per account
   - pause one automation, or all
@@ -292,7 +292,7 @@ Goal: when something happens in one app, the hub runs steps in others, reliably 
   - "Retry from this step" and "Skip"
   - failed runs appear in Needs attention
   - runs kept 90 days
-- [ ] `GET /_hub/automations/catalog`: every event and action available, with schemas
+- [x] `GET /_hub/automations/catalog`: every event and action available, with schemas
 
 **Each app**
 - [ ] Declare `actions` with JSON Schemas and `events` with example payloads
@@ -303,12 +303,12 @@ Goal: when something happens in one app, the hub runs steps in others, reliably 
   - **Ledger:** `invoice.create`, `invoice.send`, `payment.record`
   - **Forms:** `response.get`
   - **Timekeeper:** `booking.create`, `booking.cancel`
-  - **Pages:** `order.get`
+  - **Pages:** none yet (Pages is the entry point: a purchase made on a site is invoiced by Ledger, so sales come from Ledger)
 - [ ] Minimum events:
   - **Ledger:** `invoice.paid`
   - **Forms:** `response.received`
   - **Timekeeper:** `booking.created`, `booking.paid`, `booking.cancelled`
-  - **Pages:** `order.paid`
+  - **Pages:** `message.received` (a visitor's message from a site's contact form)
   - **Campaign:** `subscriber.unsubscribed`
 
 Done when:
@@ -338,7 +338,7 @@ Goal: owners switch on the common joins with one click, see what they'll do firs
 - [ ] Setup checklist gains "Connect your apps" once two apps are installed
 
 Done when:
-- "Website sale" with Pages, Ledger and Campaign turns a test order into a paid invoice, a branded receipt and a subscriber, once each, including when the order event is sent twice;
+- "Website sale" with Ledger and Campaign turns a paid online invoice into a branded receipt and a subscriber, once each, including when Ledger's `invoice.paid` is sent twice;
 - "Form answer to contact" switched on turns off Forms' own Campaign link after the owner agrees;
 - Forms standalone still uses its own link.
 

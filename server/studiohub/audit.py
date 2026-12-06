@@ -20,8 +20,12 @@ from .db import now
 from .deps import client_ip
 from .ids import new_id
 
-Kind = Literal["sign-in", "people", "access", "apps", "backups", "settings", "security", "account"]
-KINDS: tuple[str, ...] = ("sign-in", "people", "access", "apps", "backups", "settings", "security", "account")
+Kind = Literal[
+    "sign-in", "people", "access", "apps", "backups", "settings", "security", "account", "automations"
+]
+KINDS: tuple[str, ...] = (
+    "sign-in", "people", "access", "apps", "backups", "settings", "security", "account", "automations",
+)  # fmt: skip
 KEEP = timedelta(days=365)
 _SECRET_WORDS = ("password", "token", "secret", "credential", "key")
 

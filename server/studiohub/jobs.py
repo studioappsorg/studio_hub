@@ -154,9 +154,12 @@ class JobRunner:
         sender_factory: Any = None,
         inspector: Any = None,
         health: bool = False,
+        webhook_poster: Any = None,
     ) -> None:
         self.settings = settings
         self.transport = transport
+        self.webhook_poster = webhook_poster
+        """For automations' webhook.post steps (None: the real, guarded one)."""
         self.mailer = mailer or configured_mailer(settings)
         self.sender_factory = sender_factory
         self.inspector = inspector
@@ -314,6 +317,9 @@ class JobRunner:
                     log.info("Removed %d History entries over a year old", gone)
                 trim_activity(conn)
                 trim_mail(conn)
+                from .automations import trim as trim_runs
+
+                trim_runs(conn)
         finally:
             conn.close()
 
@@ -350,9 +356,22 @@ class JobRunner:
                 self._checked = at
                 self.check_health(conn, at)
                 self.refresh_figures(conn)
-            return len(due) + self.send_mail(conn, at)
+            return len(due) + self.run_automations(conn, at) + self.send_mail(conn, at)
         finally:
             conn.close()
+
+    def run_automations(self, conn: sqlite3.Connection, at: datetime) -> int:
+        """Automation steps that are due (design §6.2)."""
+        from . import automations, webhooks
+
+        engine = automations.Engine(
+            self.settings, self.transport, self.webhook_poster or webhooks.poster(self.settings.hosted)
+        )
+        try:
+            return automations.run_due(engine, conn, at, self.batch)
+        except Exception:
+            log.exception("Running automations failed")
+            return 0
 
     def refresh_figures(self, conn: sqlite3.Connection) -> None:
         """Each app's Home figures for each account, every 10 minutes (design §7.1)."""
