@@ -12,7 +12,7 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 | F2 | Shared business settings and email (hub 0.4.0, Campaign, Ledger) | Built; needs studioapps-common 0.2.1 released |
 | F3 | Health, logs, backups and server settings (hub 0.5.0, Ledger 0.12.0) | Released; real-server checks to go |
 | F4 | Live Home: figures, activity, needs attention (hub 0.6.0, all five apps) | Released; real-server checks to go |
-| F5 | Search everywhere (hub 0.7.0, all five apps) | Built; release to go |
+| F5 | Search everywhere (hub 0.7.0, all five apps) | Released; real-server checks to go |
 | F6–F10 | | Not started |
 
 ### F0: shared UI kit and the two-panel shell (hub 0.2.0)
@@ -205,7 +205,7 @@ from Actions → Release → Run workflow; Claude Code sessions can't push tags 
   versions of `SettingsGate` and `LockedField`, styled the same.
 - Role names reach the apps, but the apps don't show them yet.
 
-### F5: search everywhere (built 6 Dec; release to go)
+### F5: search everywhere (released 6 Dec; checks on a real server to go)
 
 On the `0.7.0-Dev` branch of studio_hub, and in the apps: Ledger `0.14.0-Dev`, Campaign
 `0.13.0-Dev`, Forms `0.13.0-Dev`, Timekeeper `0.13.0-Dev`, Pages `0.25.0-Dev`.
@@ -250,7 +250,8 @@ Pages has no orders yet, so they're left out (as on Home).
   Ctrl+K, and Enter opening the result.
 
 **Still to do in F5**
-1. Release the six (hub 0.7.0 and the five apps), then the catalog.
+1. Released and in `catalog/catalog.json`: StudioHub 0.7.0, Ledger 0.14.0, Campaign 0.13.0,
+   Forms 0.13.0, Timekeeper 0.13.0, Pages 0.25.0. Upload it to getstudioapps.com/catalog.json.
 2. The "Done when" checks on the test server: a customer's name finding their invoice, booking and
    form answer in one list; Ctrl/Cmd + K inside Campaign behind the hub.
 
