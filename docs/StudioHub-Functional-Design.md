@@ -374,12 +374,18 @@ Recipes are ready-made automations, switched on with one click and then editable
 | Recipe | Trigger | Steps |
 |---|---|---|
 | **Website sale** | Ledger `invoice.paid` for a sale made online (from a site built with Pages, or Members) | Contact `contact.upsert` → Ledger `invoice.send` or Campaign `notification.send` (receipt) → Campaign `list.subscribe` if the buyer opted in |
-| **New booking** | Timekeeper `booking.created` | Contact `contact.upsert` + `note.add` → Ledger `invoice.create` if the service has a price and isn't prepaid |
-| **Booking paid** | Timekeeper `booking.paid` | Ledger `invoice.create` (paid) → receipt |
+| **New booking** | Timekeeper `booking.created` | Contact `contact.upsert` + `note.add` → Ledger `invoice.create` with the booking as its `source` (and `paid: true` when it's paid as it's booked) |
+| **Booking paid** | Ledger `invoice.paid` for a booking (`source.app` is Timekeeper) | Receipt: Ledger `invoice.send` or Campaign `notification.send` |
 | **Form answer to contact** | Forms `response.received` (chosen form) | Contact `contact.upsert` → Campaign `list.subscribe` if the consent field is ticked → `notify` |
 | **New member** | Members `member.joined` | Contact `contact.upsert` → Groups `group.add_person` for the course's group → Campaign `series.enrol` (welcome series) |
 | **Course completed** | Members `course.completed` | Campaign `notification.send` (congratulations, certificate link) |
 | **Unsubscribe everywhere** | Contact `contact.consent_changed` | Campaign `contact.suppress` (Contact owns consent, decided 27 Nov) |
+
+**Payments live in Ledger only** (decided 6 Dec). Timekeeper, Pages and Members never keep
+payments. An invoice another app's sale leads to carries a `source` (`{app, id, name}`: the
+booking or order), and `invoice.paid` carries it back, so "paid" can be matched to what was
+sold. Booking and paying can happen in the same run: Timekeeper `booking.create` and Ledger
+`invoice.create` with `paid: true`, in either order.
 
 ### 6.6 Guards
 
