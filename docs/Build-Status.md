@@ -278,8 +278,32 @@ actions that need more than any role.
 1. ~~Release 2, the apps~~: released 6 Dec (Forms 0.14, Campaign 0.14, Ledger 0.15, Timekeeper
    0.14, Pages 0.27; hub 0.8.0), with fixes since: Forms 0.14.2, Campaign 0.14.1, Ledger 0.15.1,
    Timekeeper 0.14.1, Pages 0.27.1.
-2. Release 3, the Automations screen; release 4, run history (the API for both is here).
+2. ~~Release 3, the Automations screen~~: hub 0.8.1 (below). Release 4, run history (the API is
+   here; until then the "failed runs" link in Needs attention opens the Automations list).
 3. The "Done when" checks on a real server.
+
+**StudioHub 0.8.1: the Automations screen (release 3, 6 Dec)** (`web/src/pages/Automations.tsx`,
+`AutomationEditor.tsx`, `automation.tsx`)
+- **Automations** in the toolbar (owners and admins). Each automation is drawn as its apps' icons
+  joined by arrows (a letter on a tile for apps without an icon; a clock for a wait), with a
+  sentence beside it: "When a response is received in Forms, if consent is yes: add to a list in
+  Campaign, then tell people in Needs attention." Pause or switch on each one, or all of them.
+- **The editor** is a form for the trigger (event, then conditions) and one per step. Each step's
+  boxes come from its action's JSON Schema: text, numbers, yes/no, choices, lists, and JSON for
+  anything nested; `notify` gets tick boxes for the owner, admins and each person. **Insert a
+  value** puts `{{event.…}}` or an earlier step's `{{steps.<name>.…}}` into a box. Events and
+  actions your roles don't allow are listed but can't be picked. Steps move up and down. Every
+  problem the server finds is listed in words. A webhook's secret shows once, with Copy.
+- **Test with a sample:** `POST /_hub/automations/try` takes the automation as it stands (saved or
+  not) and the trigger event's example from the app's manifest, and shows whether each condition
+  holds and each step's input filled in. Earlier steps' results stand in as
+  `[subscriber_id from subscribe]`. Nothing is called, sent or saved.
+- **Fixes found while building it:** a condition on a tick box now takes yes or no (it only matched
+  true before), for real runs too; a webhook written as a private or local IP address
+  (`10.0.0.1`, `127.0.0.1`, `[::1]`, `localhost`) is refused when saved, not only when it runs.
+- **Tested:** 216 server tests pass, 6 skipped without Caddy (4 new); ruff, mypy, tsc and the
+  build are clean. Checked in a browser against a local hub with three apps: made, tried, saved,
+  paused and listed automations; a private webhook address refused; the secret shown once.
 
 **Email behind the hub (6 Dec).** Every app now hands its email to the hub (§5.3): Forms 0.14.2,
 Timekeeper 0.14.1 and Pages 0.27.1 joined Ledger. Campaign is the exception: the hub hands mail

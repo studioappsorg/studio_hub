@@ -17,6 +17,8 @@ export class ApiError extends Error {
   readonly type: string;
   readonly detail: string | undefined;
   readonly errors: FieldError[];
+  /** Everything that stops an automation saving, in words for the owner. */
+  readonly problems: string[];
 
   constructor(status: number, body: Record<string, unknown> | null) {
     super(String(body?.title ?? `Request failed (${status})`));
@@ -24,6 +26,7 @@ export class ApiError extends Error {
     this.type = String(body?.type ?? '');
     this.detail = typeof body?.detail === 'string' ? body.detail : undefined;
     this.errors = Array.isArray(body?.errors) ? (body.errors as FieldError[]) : [];
+    this.problems = Array.isArray(body?.problems) ? (body.problems as unknown[]).map(String) : [];
   }
 
   /** One line suitable for showing to a person. */
@@ -288,4 +291,112 @@ export interface Device {
   first_seen: string;
   last_seen: string;
   current: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Automations (design §6)
+
+export type ConditionOp =
+  | 'equals' | 'not_equals' | 'contains' | 'not_contains' | 'is_empty' | 'is_not_empty' | 'greater_than' | 'less_than';
+
+export interface Condition {
+  field: string;
+  op: ConditionOp;
+  value?: unknown;
+}
+
+export interface AutomationStep {
+  name: string;
+  app: string;
+  action: string;
+  input: Record<string, unknown>;
+}
+
+/** What's sent to save or try an automation. */
+export interface AutomationDraft {
+  name: string;
+  trigger: { app: string; event: string; conditions: Condition[] };
+  steps: AutomationStep[];
+  status: 'on' | 'paused';
+}
+
+export interface Automation extends AutomationDraft {
+  id: string;
+  author: string | null;
+  recipe: string | null;
+  created_at: string;
+  updated_at: string;
+  last_run: { status: RunStatus; at: string } | null;
+}
+
+/** Saving returns webhook steps' new secrets, by step name, this once only. */
+export interface SavedAutomation extends Automation {
+  secrets: Record<string, string>;
+}
+
+export type RunStatus = 'queued' | 'running' | 'done' | 'failed' | 'stopped';
+
+/** A JSON Schema, as far as the editor reads one. */
+export interface Schema {
+  type?: string | string[];
+  properties?: Record<string, Schema>;
+  required?: string[];
+  items?: Schema;
+  enum?: unknown[];
+  format?: string;
+  description?: string;
+  title?: string;
+  maxLength?: number;
+  minimum?: number;
+  maximum?: number;
+}
+
+export interface CatalogEvent {
+  type: string;
+  summary: string;
+  example: Record<string, unknown>;
+  allowed: boolean;
+}
+
+export interface CatalogAction {
+  id: string;
+  name: string;
+  summary?: string;
+  input: Schema;
+  returns: string[];
+  allowed: boolean;
+}
+
+export interface CatalogApp {
+  slug: string;
+  name: string;
+  icon: string | null;
+  role: string | null;
+  events: CatalogEvent[];
+  actions: CatalogAction[];
+}
+
+export interface AutomationCatalog {
+  apps: CatalogApp[];
+  conditions: ConditionOp[];
+  filters: string[];
+  limits: { steps: number; depth: number; runs_per_hour: number; wait_days: number };
+}
+
+/** What an automation would do with its event's example, without doing it. */
+export interface TryResult {
+  example: boolean;
+  event: { id: string; type: string; app: string; occurred_at: string; data: Record<string, unknown> };
+  conditions: Array<Condition & { actual: unknown; holds: boolean }>;
+  runs: boolean;
+  steps: Array<{
+    position: number;
+    name: string;
+    app: string;
+    action: string;
+    action_name: string;
+    input: Record<string, unknown> | null;
+    error: string | null;
+  }>;
+  problems: string[];
 }

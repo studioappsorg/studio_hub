@@ -42,6 +42,37 @@ const HELP: Array<[pattern: string, help: Help]> = [
       </>
     ),
   }],
+  ['/automations', {
+    title: 'Automations',
+    body: (
+      <>
+        <p>An automation waits for something to happen in one app, like a form being answered, then does things in your other apps, one step after another.</p>
+        <p>Each row shows the apps it joins and what it does, in a sentence. Open one to change it.</p>
+        <p><strong>Pause them all</strong> while you import a lot of data, so nothing runs for every row. Runs already going wait and carry on when you switch them back on.</p>
+      </>
+    ),
+  }],
+  ['/automations/new', {
+    title: 'Making an automation',
+    body: (
+      <>
+        <p>Choose the event that starts it, and add conditions if it should only run some of the time.</p>
+        <p>Then add steps. Each one is something an app can do. Fill in its boxes with fixed words, or use <strong>Insert a value</strong> to take them from the event or an earlier step.</p>
+        <p><strong>Test with a sample</strong> shows what it would do with an example of the event. Nothing is sent or changed.</p>
+        <p>It runs with your roles in each app, so you can only choose actions your roles allow.</p>
+      </>
+    ),
+  }],
+  ['/automations/:id', {
+    title: 'An automation',
+    body: (
+      <>
+        <p>Change any step, then save. Saving makes you its author: from then on it runs with your roles in each app.</p>
+        <p><strong>Test with a sample</strong> shows what it would do with an example of the event. Nothing is sent or changed.</p>
+        <p>Pausing stops new runs. Runs already going wait at their next step until it's switched back on.</p>
+      </>
+    ),
+  }],
   ['/people/:id', {
     title: 'One person',
     body: (

@@ -61,6 +61,15 @@ def _public(address: str) -> bool:
     return ip.is_global and not ip.is_multicast
 
 
+def private_literal(host: str) -> bool:
+    """Whether `host` is written as an IP address that isn't on the internet (10.0.0.1, ::1).
+    Names are only checked when the step runs, when they're looked up."""
+    try:
+        return not _public(host.strip("[]"))
+    except ValueError:
+        return host.lower() == "localhost" or host.lower().endswith(".localhost")
+
+
 def resolve(host: str, port: int) -> str:
     """A public address for `host`. Refuses the lot if any address it gives is private."""
     try:
