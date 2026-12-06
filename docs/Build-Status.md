@@ -275,10 +275,24 @@ actions that need more than any role.
   step). Ruff and mypy clean; the web app type-checks and builds.
 
 **Still to do in F6**
-1. Release 2, the apps: actions and events in the manifests, the actions endpoint, outgoing
-   webhooks with the contract 2 body.
+1. ~~Release 2, the apps~~: released 6 Dec (Forms 0.14, Campaign 0.14, Ledger 0.15, Timekeeper
+   0.14, Pages 0.27; hub 0.8.0), with fixes since: Forms 0.14.2, Campaign 0.14.1, Ledger 0.15.1,
+   Timekeeper 0.14.1, Pages 0.27.1.
 2. Release 3, the Automations screen; release 4, run history (the API for both is here).
-3. Release 0.8.0 once the apps' side is ready, so the engine has something to call.
+3. The "Done when" checks on a real server.
+
+**Email behind the hub (6 Dec).** Every app now hands its email to the hub (§5.3): Forms 0.14.2,
+Timekeeper 0.14.1 and Pages 0.27.1 joined Ledger. Campaign is the exception: the hub hands mail
+to Campaign's Notifications.
+
+**Flagged, not fixed: email is set up in two places** (decided 6 Dec, to change later with other
+work). On a self-hosted hub the same SMTP2GO account is entered in Server > Email (invites,
+resets, the fallback) and again in Business > Sending (what the apps and Campaign send with). With
+Campaign installed, app mail goes to Campaign's Notifications, which uses Business > Sending, so
+the server's mail isn't reached. Gavin's direction: **the outbound mail server is set up once for
+the whole site, and everything is routed through it.** Until then, enter the same SMTP details in
+both. Also: Business > Sending says "Used by Campaign, Ledger" though Forms, Timekeeper and Pages
+send through it too.
 
 ### F5: search everywhere (released 6 Dec; checks on a real server to go)
 
