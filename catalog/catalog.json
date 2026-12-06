@@ -58,8 +58,8 @@
     "slug": "_hub",
     "kind": "hub",
     "name": "StudioHub",
-    "version": "0.8.0",
-    "image": "ghcr.io/studioappsorg/studiohub@sha256:04b52801b924dc45c586b5fbb16399199be1f9c2114add16858e038757f15399",
-    "notes": "Search everywhere: one box (Ctrl/Cmd + K or /) across StudioHub and all your apps."
+    "version": "0.8.1",
+    "image": "ghcr.io/studioappsorg/studiohub@sha256:9af45d4a0f37d4f2f29d92168357445130e7f2b6eb67d3895209a6b8d32491c7",
+    "notes": "Automations: when something happens in one app, do things in others. Make them step by step and test them with a sample first."
   }
 ]
