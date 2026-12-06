@@ -1,6 +1,6 @@
 /*
  * The StudioHub bar: a slim strip at the top of every Studio app, with the app switcher,
- * who's signed in, and Sign out. An app includes it with
+ * search everywhere (/_hub/search.js: Ctrl/Cmd + K or "/"), who's signed in, and Sign out. An app includes it with
  *     <script src="/_hub/bar.js" defer></script>
  * It needs nothing from the app: it brings its own styles (/_hub/bar.css) and follows
  * the page's data-theme="light|dark".
@@ -41,10 +41,20 @@
     el('span', { class: 'shb-grid', 'aria-hidden': 'true' }),
     el('span', { class: 'shb-brand', text: 'Studio Apps' }),
   ]);
+  var MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  var finder = el('button', {
+    type: 'button', class: 'shb-search', hidden: '',
+    title: 'Search everything (' + (MAC ? '⌘K' : 'Ctrl+K') + ' or /)', 'aria-keyshortcuts': MAC ? 'Meta+K /' : 'Control+K /',
+  }, [
+    el('span', { class: 'shb-glass', 'aria-hidden': 'true' }),
+    el('span', { class: 'shb-search-label', text: 'Search' }),
+    el('kbd', { class: 'shb-kbd', text: MAC ? '⌘K' : 'Ctrl K' }),
+  ]);
+  finder.addEventListener('click', function () { if (window.StudioHubSearch) window.StudioHubSearch.open(); });
   var who = el('a', { class: 'shb-link', href: '/me' });
   var out = el('button', { type: 'button', class: 'shb-link', text: 'Sign out' });
   var bar = el('div', { id: 'studiohub-bar', class: 'shb', role: 'navigation', 'aria-label': 'Studio Apps' }, [
-    el('div', { class: 'shb-left' }, [switcher, menu]),
+    el('div', { class: 'shb-left' }, [switcher, menu, finder]),
     el('div', { class: 'shb-right' }, [who, out]),
   ]);
 
@@ -76,6 +86,10 @@
       if (!s || !s.user) return;
       csrf = s.csrf_token;
       who.textContent = (s.user.name || s.user.email) + ' · ' + s.account.display_name;
+      // Search everywhere: the same box as on the hub's own screens.
+      var script = el('script', { src: '/_hub/search.js', defer: '' });
+      script.addEventListener('load', function () { finder.removeAttribute('hidden'); });
+      document.head.appendChild(script);
       return json('/_hub/me/apps');
     }).then(function (apps) {
       if (!apps) return;

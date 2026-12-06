@@ -13,10 +13,11 @@ import sqlite3
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Path, Request
+from fastapi import APIRouter, Path, Query, Request
 from pydantic import Field
 
 from .. import __version__, apps, dashboard, runner
+from .. import search as searching
 from ..config import Settings
 from ..deps import Db, Person
 from ..errors import ProblemError
@@ -318,3 +319,13 @@ def dismiss(
     key: Annotated[str, Path(max_length=100)], body: Dismissal, conn: Db, person: Person
 ) -> dict[str, Any]:
     return {"key": key, "until": dashboard.dismiss(conn, person.user_id, key, body.count)}
+
+
+@router.get("/search", summary="Search everywhere: the hub and every app this person can open")
+def search(
+    request: Request, conn: Db, person: Person, q: Annotated[str, Query(min_length=1, max_length=100)]
+) -> dict[str, Any]:
+    """Apps answer within 800 ms or are named in `slow`; each filters by the person's role there."""
+    settings: Settings = request.app.state.settings
+    transport = getattr(request.app.state, "app_transport", None) or dashboard.quick_http
+    return searching.everywhere(settings, conn, transport, person, q.strip())

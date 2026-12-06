@@ -43,6 +43,26 @@ export function sections(role: string, hosted: boolean, owner: string | null, co
   return items;
 }
 
+declare global {
+  interface Window {
+    StudioHubSearch?: { open: (query?: string) => void; close: () => void; shortcut: string };
+  }
+}
+
+/** Search everywhere (/_hub/search.js, the same box the bar opens inside every app). */
+function SearchButton() {
+  const shortcut = typeof window !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘K' : 'Ctrl K';
+  return (
+    <button type="button" class="hub-search" title={`Search everything (${shortcut} or /)`}
+            aria-keyshortcuts={shortcut === '⌘K' ? 'Meta+K /' : 'Control+K /'}
+            onClick={() => window.StudioHubSearch?.open()}>
+      <span class="hub-search__glass" aria-hidden="true" />
+      <span class="hub-search__label">Search</span>
+      <kbd class="hub-search__kbd">{shortcut}</kbd>
+    </button>
+  );
+}
+
 export function AppBar({ path, counts }: { path: string; counts: Record<string, number> }) {
   const { session, signOut } = useSession();
   const [theme, setTheme] = useTheme();
@@ -54,6 +74,7 @@ export function AppBar({ path, counts }: { path: string; counts: Record<string, 
       items={sections(session.user.role, session.mode === 'hosted', session.owner_name, counts)}
       end={
         <>
+          <SearchButton />
           <PanelButtons />
           <Menu label={<span class="app-bar__who">{who} · {session.account.display_name}</span>} align="right" path={path}>
             <MenuLink href="/me" label="Your details" hint="Name and password" />

@@ -246,15 +246,15 @@ Done when:
 
 Goal: one search box, Ctrl/Cmd + K, across every app the person can open, on Home and inside every app.
 
-- [ ] `GET /_hub/me/search?q=`: fans out in parallel with an 800 ms limit, merges results grouped by app, and adds hub items (people, teams, settings pages, automations, "Open Ledger")
-- [ ] Search palette in `@studioapps/ui`, used on Home and in `bar.js`, so Ctrl/Cmd + K works inside every app behind the hub
-- [ ] Keyboard: arrows, Enter opens, Esc closes. Recent searches are kept in the browser only
-- [ ] **Each app:** `GET …/search?q=&user=&limit=`, filtered by the person's role and sharing code with the app's own search box:
+- [x] `GET /_hub/me/search?q=`: fans out in parallel with an 800 ms limit, merges results grouped by app, and adds hub items (people, teams, settings pages, automations, "Open Ledger")
+- [x] Search palette ~~in `@studioapps/ui`~~ served by the hub (`/_hub/search.js`), used on Home and in `bar.js`, so Ctrl/Cmd + K works inside every app behind the hub (not in rich-text editors; "/" too)
+- [x] Keyboard: arrows, Enter opens, Esc closes. Recent searches are kept in the browser only
+- [x] **Each app:** `GET …/search?q=&user=&limit=`, filtered by the person's role and sharing code with the app's own search box:
   - Campaign: campaigns, lists, subscribers
   - Ledger: invoices, bills, contacts, items
   - Forms: forms, answers
   - Timekeeper: bookings, services, customers
-  - Pages: pages, posts, orders
+  - Pages: pages, posts (no orders yet)
 
 Done when:
 - typing a customer's name finds their invoice, booking and form answer in one list;
