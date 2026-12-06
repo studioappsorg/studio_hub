@@ -146,3 +146,17 @@ details.advanced .btn { margin-top: 6px; }
 .health__facts dt { font-size: 13px; color: var(--ui-muted); }
 .health__facts dd { margin: 0; }
 .health__log { max-height: 420px; overflow: auto; }
+
+/* Search everywhere: the button that opens /_hub/search.js (Ctrl/Cmd + K or "/"). */
+.hub-search {
+  display: inline-flex; align-items: center; gap: 8px; min-width: 200px; padding: 6px 8px 6px 10px; margin-right: 6px;
+  border: 1px solid var(--ui-border); border-radius: 8px; background: var(--ui-surface); color: var(--ui-muted);
+  font: inherit; font-size: 13px; cursor: pointer;
+}
+.hub-search:hover { color: var(--ui-text); border-color: var(--ui-input-border, var(--ui-border)); }
+.hub-search:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ui-focus); }
+.hub-search__label { flex: 1; text-align: left; }
+.hub-search__glass { width: 12px; height: 12px; border: 1.7px solid currentColor; border-radius: 50%; position: relative; flex: none; }
+.hub-search__glass::after { content: ""; position: absolute; width: 5px; height: 1.7px; background: currentColor; right: -4px; bottom: -2px; transform: rotate(45deg); }
+.hub-search__kbd { font: 500 11px/1 inherit; padding: 2px 5px; border: 1px solid var(--ui-border); border-radius: 4px; }
+@media (max-width: 900px) { .hub-search { min-width: 0; } .hub-search__label, .hub-search__kbd { display: none; } }
