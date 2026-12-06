@@ -12,7 +12,8 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 | F2 | Shared business settings and email (hub 0.4.0, Campaign, Ledger) | Built; needs studioapps-common 0.2.1 released |
 | F3 | Health, logs, backups and server settings (hub 0.5.0, Ledger 0.12.0) | Released; real-server checks to go |
 | F4 | Live Home: figures, activity, needs attention (hub 0.6.0, all five apps) | Released; real-server checks to go |
-| F5–F10 | | Not started |
+| F5 | Search everywhere (hub 0.7.0, all five apps) | Built; release to go |
+| F6–F10 | | Not started |
 
 ### F0: shared UI kit and the two-panel shell (hub 0.2.0)
 
@@ -203,6 +204,55 @@ from Actions → Release → Run workflow; Claude Code sessions can't push tags 
 - Campaign and Ledger don't use `@studioapps/ui` yet, so their gates and locks are small local
   versions of `SettingsGate` and `LockedField`, styled the same.
 - Role names reach the apps, but the apps don't show them yet.
+
+### F5: search everywhere (built 6 Dec; release to go)
+
+On the `0.7.0-Dev` branch of studio_hub, and in the apps: Ledger `0.14.0-Dev`, Campaign
+`0.13.0-Dev`, Forms `0.13.0-Dev`, Timekeeper `0.13.0-Dev`, Pages `0.25.0-Dev`.
+
+**StudioHub 0.7.0**
+- `GET /_hub/me/search?q=` (`search.py`): asks every app the person can open, in parallel, signed
+  with their hub ID and app role, and waits 800 ms; an app later than that is named in `slow` and
+  never holds up the rest. Results grouped by app, links kept inside each app. The hub adds its
+  own: "Open <app>", its screens (by role; Server screens on a self-hosted hub only), and people
+  for owners and admins.
+- **The box** is `/_hub/search.js` and `search.css`, used by the hub's own screens and by the bar
+  inside every app. **Changed from the plan:** it isn't in `@studioapps/ui`; the hub serves it,
+  so it's the same box everywhere without a kit release (the hub's web app is still on kit 0.1.0).
+- Keys, as agreed on 6 Dec: Ctrl/Cmd + K anywhere except in a rich-text editor (which keeps it for
+  "insert link"; `data-own-shortcuts` opts any other element out); "/" when the cursor isn't in a
+  field. Arrows move, Enter opens (Ctrl/Cmd + Enter in a new tab), Esc closes. A visible Search
+  button in the hub's toolbar and in the bar shows the shortcut. Recent searches are kept in the
+  browser only. Inside an app, its own results come first.
+
+**The apps** (each `GET /_studio/accounts/{a}/search?q=&user=&limit=`, filtered as its own
+screens are, and the manifest's `search: true`)
+
+| App | Finds | Who sees what |
+|---|---|---|
+| Ledger 0.14.0 | Invoices, bills, quotes and credits by number (INV-0042, inv42, 42), reference or contact; contacts; items | Only books the person belongs to; links open those books. Also `GET /api/search` for Ledger itself |
+| Campaign 0.13.0 | Campaigns, lists, subscribers (with the contacts screen's own match) | Everyone with Campaign |
+| Forms 0.13.0 | Forms, and answers by every word typed (the answers screen's own match); not spam | Owners and members alike |
+| Timekeeper 0.13.0 | Bookings (nearest in time first), services, customers (the screens' own matches) | Owners everyone's; team members their own |
+| Pages 0.25.0 | Pages by title or address, posts by title | Owners every site; managers and editors pages and posts; authors posts only |
+
+Pages has no orders yet, so they're left out (as on Home).
+
+**How it was tested**
+- StudioHub: 189 server tests pass, 6 skipped without Caddy (4 new in `test_f5.py`: a customer's
+  name found in three apps at once; a Forms member never seeing (or asking) Ledger or Campaign,
+  nor people or admin screens; an app slowed to 2 s left out and named, the search back in under
+  1.5 s; the box served for the bar). Ruff and mypy clean, web builds.
+- Ledger 201, Campaign 275, Forms 139 (5 skipped), Timekeeper 114 (6 skipped), Pages 315: all
+  pass, each with a new search test by role.
+- In Chromium against a running hub with three stand-in apps: Ctrl+K and typing on Home; inside
+  an app page with the bar, "/" opening the box, Ctrl+K from a plain field, an editor keeping
+  Ctrl+K, and Enter opening the result.
+
+**Still to do in F5**
+1. Release the six (hub 0.7.0 and the five apps), then the catalog.
+2. The "Done when" checks on the test server: a customer's name finding their invoice, booking and
+   form answer in one list; Ctrl/Cmd + K inside Campaign behind the hub.
 
 ### F4: live Home (released 6 Dec; checks on a real server to go)
 
