@@ -27,6 +27,9 @@ PREFIXES: Final = {
     "audit": "aud",
     "mail": "mail",
     "offer": "ofr",
+    "automation": "aut",
+    "run": "run",
+    "notice": "ntc",
 }
 
 

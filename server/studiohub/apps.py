@@ -60,6 +60,8 @@ class ActionDecl(_Declared):
     input: dict[str, Any] | str = Field(default_factory=dict)
     """A JSON Schema, or the app-relative address of one."""
     returns: list[str] = Field(default_factory=list)
+    roles: list[str] | None = None
+    """App roles that may use it in an automation (design §6.3); None: anyone with access."""
 
 
 class StatDecl(_Declared):

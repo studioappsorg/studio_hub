@@ -271,14 +271,14 @@ Done when:
 Goal: when something happens in one app, the hub runs steps in others, reliably and visibly.
 
 **StudioHub**
-- [ ] Tables: `automations`, `automation_steps`, `automation_runs`, `automation_run_steps`
-- [ ] Engine:
+- [x] Tables: `automations`, `automation_steps`, `automation_runs`, `automation_run_steps`
+- [x] Engine:
   - match events to automations, and check conditions
   - create runs, with steps as jobs using the existing retry and back-off
   - `Idempotency-Key: <run>:<step>` on every call
-- [ ] Placeholders `{{event…}}` and `{{steps.<name>…}}` with the `default`, `lower` and `date` filters, checked against the action schemas when saved
-- [ ] Built-in actions: `email.send`, `webhook.post` (private addresses blocked; HTTPS only on hosted), `wait` (up to 30 days), `notify`
-- [ ] Guards:
+- [x] Placeholders `{{event…}}` and `{{steps.<name>…}}` with the `default`, `lower` and `date` filters, checked against the action schemas when saved
+- [x] Built-in actions: `email.send`, `webhook.post` (private addresses blocked; HTTPS only on hosted), `wait` (up to 30 days), `notify`
+- [x] Guards:
   - `caused_by` loop check, and depth 3
   - 500 runs an hour per account
   - pause one automation, or all
@@ -292,7 +292,7 @@ Goal: when something happens in one app, the hub runs steps in others, reliably 
   - "Retry from this step" and "Skip"
   - failed runs appear in Needs attention
   - runs kept 90 days
-- [ ] `GET /_hub/automations/catalog`: every event and action available, with schemas
+- [x] `GET /_hub/automations/catalog`: every event and action available, with schemas
 
 **Each app**
 - [ ] Declare `actions` with JSON Schemas and `events` with example payloads

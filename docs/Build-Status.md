@@ -13,7 +13,8 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 | F3 | Health, logs, backups and server settings (hub 0.5.0, Ledger 0.12.0) | Released; real-server checks to go |
 | F4 | Live Home: figures, activity, needs attention (hub 0.6.0, all five apps) | Released; real-server checks to go |
 | F5 | Search everywhere (hub 0.7.0, all five apps) | Released; real-server checks to go |
-| F6–F10 | | Not started |
+| F6 | Automations engine (hub 0.8.0, all five apps) | Release 1 of 4 built: the hub's engine |
+| F7–F10 | | Not started |
 
 ### F0: shared UI kit and the two-panel shell (hub 0.2.0)
 
@@ -204,6 +205,80 @@ from Actions → Release → Run workflow; Claude Code sessions can't push tags 
 - Campaign and Ledger don't use `@studioapps/ui` yet, so their gates and locks are small local
   versions of `SettingsGate` and `LockedField`, styled the same.
 - Role names reach the apps, but the apps don't show them yet.
+
+### F6: automations (release 1 of 4 built 6 Dec: the hub's engine)
+
+On the `0.8.0-Dev` branch of studio_hub, with `plan-sales-from-ledger` merged in (sales come from
+Ledger's `invoice.paid`; Pages has no actions and reports `message.received`). The apps' side
+(release 2), the Automations screen (3) and run history (4) are still to come.
+
+**StudioHub 0.8.0: the engine** (`automations.py`, `placeholders.py`, `schemacheck.py`,
+`webhooks.py`, `api/automations.py`, migration 013)
+- **Tables:** `automations`, `automation_steps`, `automation_runs`, `automation_run_steps`, and
+  `automation_notices` for the `notify` action. `accounts.automations_paused` pauses them all.
+- **Matching:** when an app's event arrives, each switched-on automation for that app and event
+  whose conditions all hold (equals, not equals, contains, doesn't contain, is empty, isn't empty,
+  greater than, less than; text compared ignoring case) gets a run, in the same transaction as the
+  event. An event the hub already has (same app `id`) starts nothing new. A fault in matching is
+  logged and undone on its own, so it never stops events arriving.
+- **Steps run one at a time** from the job runner, with the jobs' back-off (10 s up to 6 h, nine
+  tries in all, about 10½ hours). Each call to an app is
+  `POST /_studio/accounts/{a}/actions/{action}`, signed, with `Idempotency-Key: <run>:<step>` and
+  the claims `run` (the run's id) and `automation` (its name, for "by automation: {name}").
+  A refusal (400, 404, 422…) stops the run at once; being unreachable, 401/403/408/409/429 and
+  5xx are retried.
+- **Placeholders:** `{{event.…}}` (the event's data first, then `id`, `type`, `app`,
+  `occurred_at`, `actor`, `link`) and `{{steps.<name>.…}}`, lists by position (`items.0.name`),
+  with `default: "…"`, `lower` and `date` / `date: "%d %b %Y"`. A value that is exactly one
+  placeholder keeps its type; a placeholder with nothing behind it leaves the field out.
+- **Checked when saved,** with every problem listed in words: the trigger is an event the app
+  declares; each step is a declared action; inputs fit the action's JSON Schema (placeholders
+  pass the type checks until run time); `{{event.x}}` exists in the event's example;
+  `{{steps.x.y}}` is an earlier step and something it returns; filters are known.
+- **Built-in actions:** `email.send` (queued in the hub's mail, so through Campaign's Notifications
+  when installed); `webhook.post` (public addresses only, checked after the name is looked up and
+  connected to that address so it can't be swapped; HTTPS only on hosted; signed
+  `X-Studio-Signature: sha256=HMAC(secret, "<timestamp>.<body>")`, the secret shown once when
+  saved and kept when the automation is changed; sends the event if no body is given);
+  `wait` (up to 30 days); `notify` (Needs attention for owners, admins or chosen people, gone
+  once dismissed).
+- **Guards:** an event caused by a run of the same automation doesn't start it again; a chain of
+  automations stops at depth 3 (A→B→A runs, the next B is stopped and shown); 500 runs start an
+  hour per account, the rest queue with a Needs attention item; pause one automation or all.
+  A paused automation ignores new events, and its runs wait at their next step.
+- **Permissions:** saving needs owner or admin, access to the trigger's app, and a role in each
+  step's app that the action allows (`roles` on the action in the manifest; none listed means any
+  role). Checked again before every step: if the author has lost the role, the run stops with
+  "The person who saved this automation no longer has a role that allows this step."
+- **Runs:** each step's input (filled in), output and error are kept, 90 days. Failed runs, and
+  runs the loop guard stopped, show in Needs attention. Retry from a step (the stopped one or an
+  earlier one: steps keep their idempotency keys) or skip the stopped one. Someone who can't open
+  every app a run touched sees its status but not its data.
+- **API** (owners and admins): `GET /_hub/automations/catalog` (every event with its example and
+  every action with its schema, the hub's own included, each marked `allowed` for this person);
+  `GET/POST /_hub/automations`, `GET/PUT/DELETE /_hub/automations/{id}`, `…/{id}/pause`,
+  `…/{id}/resume`; `GET/PUT /_hub/automations/settings` (`paused`); `GET /_hub/automations/runs`
+  (`status`, `automation`, `before`), `GET …/runs/{id}`, `POST …/runs/{id}/steps/{n}/retry`,
+  `…/skip`, `POST …/runs/{id}/dismiss`. Changes are recorded in History under a new kind,
+  Automations.
+
+**For the apps (release 2):** take `POST /_studio/accounts/{a}/actions/{action}`, keep the
+reply of a *successful* call under its `Idempotency-Key` for 7 days and hand it back for a repeat,
+and send `caused_by` set to the `run` claim on any event the action leads to. Declare `roles` on
+actions that need more than any role.
+
+**How it was tested**
+- StudioHub: 209 server tests pass, 6 skipped without Caddy (20 new in `test_f6.py`, including
+  each "Done when": Form answer → subscribe in Campaign end to end; Campaign down and then its
+  reply lost, retried with the same key, one subscriber; a refused step in Needs attention and
+  retried once fixed; A→B loop stopped at depth 3; an admin without Ledger refused a Ledger
+  step). Ruff and mypy clean; the web app type-checks and builds.
+
+**Still to do in F6**
+1. Release 2, the apps: actions and events in the manifests, the actions endpoint, outgoing
+   webhooks with the contract 2 body.
+2. Release 3, the Automations screen; release 4, run history (the API for both is here).
+3. Release 0.8.0 once the apps' side is ready, so the engine has something to call.
 
 ### F5: search everywhere (released 6 Dec; checks on a real server to go)
 

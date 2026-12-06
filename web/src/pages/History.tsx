@@ -13,6 +13,7 @@ export const KINDS: Array<[string, string]> = [
   ['settings', 'Settings'],
   ['security', 'Security'],
   ['account', 'The account'],
+  ['automations', 'Automations'],
 ];
 
 const day = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
