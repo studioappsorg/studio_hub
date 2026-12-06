@@ -1,5 +1,5 @@
 """/_hub/automations: owners and admins make automations, pause them and look after their runs
-(design §6). The engine is automations.py; the screen comes in the next release."""
+(design §6). The engine is automations.py; the screen is web/src/pages/Automations.tsx."""
 
 from __future__ import annotations
 
@@ -108,6 +108,14 @@ def create(body: engine.AutomationIn, request: Request, conn: Db, admin: Admin) 
         raise _invalid(exc) from exc
     row = _automation(conn, admin, automation_id)
     return {**engine.public(conn, row), "secrets": secrets}
+
+
+@router.post("/try", summary="Try an automation with a sample event, without running it")
+def try_with_sample(body: engine.AutomationIn, conn: Db, admin: Admin) -> dict[str, Any]:
+    """Uses the trigger event's example from the app's manifest. Shows whether the conditions
+    hold and each step's input filled in; earlier steps' results stand in as `[field from step]`.
+    Nothing is called, sent or saved, and it works on an automation that isn't saved yet."""
+    return engine.dry_run(conn, admin.account_id, _author(admin), body)
 
 
 @router.get("/runs", summary="Runs, newest first")

@@ -160,3 +160,57 @@ details.advanced .btn { margin-top: 6px; }
 .hub-search__glass::after { content: ""; position: absolute; width: 5px; height: 1.7px; background: currentColor; right: -4px; bottom: -2px; transform: rotate(45deg); }
 .hub-search__kbd { font: 500 11px/1 inherit; padding: 2px 5px; border: 1px solid var(--ui-border); border-radius: 4px; }
 @media (max-width: 900px) { .hub-search { min-width: 0; } .hub-search__label, .hub-search__kbd { display: none; } }
+
+/* ---- Automations (F6) ----------------------------------------------------- */
+.app-mark {
+  flex: none; width: 34px; height: 34px; border-radius: 9px; display: inline-grid; place-items: center; overflow: hidden;
+  background: var(--ui-accent-soft); color: var(--ui-accent-text); font-weight: 800; font-size: 15px;
+}
+.app-mark img { width: 100%; height: 100%; object-fit: cover; }
+.app-mark--hub { background: var(--ui-surface-hover); color: var(--ui-text); box-shadow: inset 0 0 0 1px var(--ui-border); }
+.app-mark--wait { background: transparent; color: var(--ui-muted); box-shadow: inset 0 0 0 1px var(--ui-border); font-size: 18px; font-weight: 400; }
+.flow { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.flow__arrow { color: var(--ui-muted); font-size: 16px; }
+.automation-list { list-style: none; margin: 0; padding: 0; background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: var(--radius); }
+.automation-row { display: grid; grid-template-columns: 170px 1fr auto; gap: 18px; align-items: center; padding: 16px 18px; }
+.automation-row + .automation-row { border-top: 1px solid var(--ui-border); }
+.automation-row.is-paused .flow { opacity: 0.55; }
+.automation-row__name { font-weight: 700; font-size: 16px; }
+.automation-row__words p { margin: 4px 0 0; }
+.automation-row__end { display: flex; align-items: center; gap: 12px; }
+@media (max-width: 760px) { .automation-row { grid-template-columns: 1fr; } }
+.automation-editor .card + .card, .automation-editor .card { margin-top: 0; margin-bottom: 16px; }
+.automation-editor__add { margin: -4px 0 16px; }
+.automation-editor__actions { align-items: center; gap: 10px; }
+.automation-editor__on { align-items: center; margin-left: 8px; }
+.automation-editor__on input { margin-top: 0; }
+.conditions { margin-top: 14px; display: grid; gap: 8px; justify-items: stretch; }
+.conditions > .btn--link { justify-self: start; padding-left: 0; }
+.conditions__intro { margin: 0; color: var(--ui-label); font-weight: 600; font-size: 14px; }
+.condition { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(130px, auto) minmax(140px, 1fr) auto; gap: 8px; align-items: center; }
+.condition .field { gap: 0; }
+@media (max-width: 760px) { .condition { grid-template-columns: 1fr; } }
+.step-card__inputs { display: grid; gap: 14px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--ui-border); }
+.step-card__name { margin: 0; }
+.step-card__name code, .glance code { font-size: 12px; }
+.field__label-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.field__label-row label { color: var(--ui-label); font-size: 13px; font-weight: 700; }
+.field select.insert, select.insert {
+  width: auto; max-width: 220px; padding: 2px 6px; font-size: 12px; border: 1px solid var(--ui-border); border-radius: 6px;
+  background: var(--ui-surface); color: var(--ui-link);
+}
+.field textarea.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+.notify-to { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; }
+.notify-to legend { color: var(--ui-label); font-size: 13px; font-weight: 700; margin-bottom: 6px; padding: 0; }
+.problems { margin: 6px 0 0; padding-left: 20px; }
+.try-result { margin-top: 20px; }
+.try-result__conditions { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 4px; }
+.try-result__conditions .is-ok > span:first-child { color: var(--ui-success); font-weight: 800; }
+.try-result__conditions .is-not > span:first-child { color: var(--ui-danger); font-weight: 800; }
+.try-result__steps { margin: 14px 0 0; padding-left: 22px; display: grid; gap: 14px; }
+.values { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 8px 0 0; font-size: 14px; }
+.values > div { display: contents; }
+.values dt { color: var(--ui-muted); }
+.values dd { margin: 0; overflow-wrap: anywhere; }
+.glance .flow { margin: 6px 0 8px; }
+.glance .app-mark { width: 28px; height: 28px; font-size: 13px; }

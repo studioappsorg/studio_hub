@@ -25,6 +25,7 @@ export function sections(role: string, hosted: boolean, owner: string | null, co
   });
   items.push({ href: '/people', label: 'People', count: counts['/people'] });
   items.push({ href: '/apps', label: 'Apps', count: counts['/apps'] });
+  items.push({ href: '/automations', label: 'Automations', count: (counts['/automations'] ?? 0) + (counts['/automations/runs?status=failed'] ?? 0) || undefined });
   items.push({ href: '/history', label: 'History' });
   if (hosted) {
     items.push({ href: '/backups', label: 'Backups', count: counts['/backups'] });

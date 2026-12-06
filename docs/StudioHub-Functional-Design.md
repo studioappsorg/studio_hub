@@ -585,7 +585,7 @@ Owner and admin screens (session plus CSRF, checked by account role):
 | Area | Endpoints |
 |---|---|
 | Business | `GET/PUT /_hub/account/settings/{section}`, `POST /_hub/account/settings/branding/logo`, `POST /_hub/account/sending/test`, `GET /_hub/account/sending/dns` |
-| Automations | `GET/POST /_hub/automations`, `GET/PUT/DELETE /_hub/automations/{id}`, `POST …/{id}/pause\|resume\|test`, `GET /_hub/automations/runs`, `POST /_hub/automations/runs/{id}/retry\|skip`, `GET /_hub/automations/recipes`, `GET /_hub/automations/catalog` (every event and action available, with schemas) |
+| Automations | `GET/POST /_hub/automations`, `GET/PUT/DELETE /_hub/automations/{id}`, `POST …/{id}/pause\|resume`, `POST /_hub/automations/try` (with a sample, nothing run), `GET /_hub/automations/runs`, `POST /_hub/automations/runs/{id}/retry\|skip`, `GET /_hub/automations/recipes`, `GET /_hub/automations/catalog` (every event and action available, with schemas) |
 | Dashboard | `GET /_hub/me/home` (tiles, attention, activity in one call), `POST /_hub/me/attention/{key}/dismiss`, `GET /_hub/me/search?q=` |
 | Health | `GET /_hub/server/health`, `GET /_hub/server/apps/{slug}/logs?lines=` |
 | Server | `GET/PUT /_hub/server/settings`, `POST /_hub/server/domain` (start a change), `POST /_hub/server/backups/test` |
