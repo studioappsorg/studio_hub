@@ -300,14 +300,14 @@ Goal: when something happens in one app, the hub runs steps in others, reliably 
 - [ ] Standalone: outgoing webhooks send the same contract 2 event body (§6.8)
 - [ ] Minimum actions:
   - **Campaign:** `list.subscribe`, `contact.suppress`, `notification.send`, `series.enrol` (once Series exists)
-  - **Ledger:** `invoice.create`, `invoice.send`, `payment.record`
+  - **Ledger:** `invoice.create` (with `source`: the booking or order it's for), `invoice.send`, `payment.record`
   - **Forms:** `response.get`
   - **Timekeeper:** `booking.create`, `booking.cancel`
   - **Pages:** none yet (Pages is the entry point: a purchase made on a site is invoiced by Ledger, so sales come from Ledger)
 - [ ] Minimum events:
   - **Ledger:** `invoice.paid`
   - **Forms:** `response.received`
-  - **Timekeeper:** `booking.created`, `booking.paid`, `booking.cancelled`
+  - **Timekeeper:** `booking.created`, `booking.cancelled` (no `booking.paid`: payments are kept in Ledger only, and "booking paid" is Ledger's `invoice.paid` with the booking as its `source`)
   - **Pages:** `message.received` (a visitor's message from a site's contact form)
   - **Campaign:** `subscriber.unsubscribed`
 
