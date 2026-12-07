@@ -274,10 +274,10 @@ Apps keep using `POST /_hub/api/apps/{app}/events`. Contract 2 standardises the 
 ```json
 {"email": "sam@example.com", "name": "Sam Lee", "phone": "+61 400 000 000",
  "company": "Lee Catering", "address": {"line1": "", "line2": "", "city": "", "region": "", "postcode": "", "country": "AU"},
- "contact_id": "con_…"}
+ "contact_id": "per_…"}
 ```
 
-`contact_id` is filled in once Contact knows the person (§12.1). Until then, apps match on email.
+`contact_id` is Contact's own id for the person (`per_…`), filled in once Contact knows them (§12.1). Until then, apps match on email.
 
 ---
 
