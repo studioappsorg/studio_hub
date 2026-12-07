@@ -55,6 +55,17 @@
     }
   },
   {
+    "slug": "contact",
+    "name": "Contact",
+    "description": "A simple CRM: everyone you deal with, their deals and tasks, emails and follow-up sequences, with what they did in your other apps on their timeline.",
+    "version": "0.2.0",
+    "image": "ghcr.io/studioappsorg/contact@sha256:b7f240ccc5ca888b2790b7a45e9b3a65c04bb4cc8b1a550c7cc151b00bcd3169",
+    "port": 8080,
+    "env": {
+      "CONTACT_BASE_URL": "{public_url}/{slug}"
+    }
+  },
+  {
     "slug": "_hub",
     "kind": "hub",
     "name": "StudioHub",
