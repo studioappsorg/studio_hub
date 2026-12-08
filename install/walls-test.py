@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Walls between apps, for real: every app in the catalog, on a server that's already running.
 
-Starts the StudioHub in the catalog (or --from-hub), installs every app, and swaps it for the one
+Starts StudioHub 0.9.4 (or --from-hub), installs every app, and swaps it for the one
 being tested. It should give each app a user of its own, leaving nothing lost and nothing readable
 by another app. Then a backup is restored, and an app removed and installed again.
 
@@ -25,6 +25,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+# 0.9.4, the last without walls: what a server being updated may still have.
+BEFORE_WALLS = "ghcr.io/studioappsorg/studiohub@sha256:99987d36436b9c145e02099752eecf5283f653a676912ee6d98bc8f76b9e68d4"
 ROOT = Path(__file__).resolve().parent.parent
 CATALOG = json.loads((ROOT / "catalog/catalog.json").read_text())
 DATA = Path("/tmp/studiohub-walls/data")
@@ -194,7 +196,7 @@ def main() -> None:
     catalog = CATALOG
     parser = argparse.ArgumentParser()
     parser.add_argument("--hub-image", required=True)
-    parser.add_argument("--from-hub", default=next(e["image"] for e in catalog if e["slug"] == "_hub"))
+    parser.add_argument("--from-hub", default=BEFORE_WALLS)
     args = parser.parse_args()
     if os.geteuid():
         sys.exit("Run this as root.")

@@ -58,8 +58,8 @@
     "slug": "contact",
     "name": "Contact",
     "description": "A simple CRM: everyone you deal with, their deals and tasks, emails and follow-up sequences, with what they did in your other apps on their timeline.",
-    "version": "0.4.0",
-    "image": "ghcr.io/studioappsorg/contact@sha256:92bc972ef05ab24d09ed5c3750fb2da3780c71a2b5f6447b1cab17b85da95b7f",
+    "version": "0.4.1",
+    "image": "ghcr.io/studioappsorg/contact@sha256:6424f2709c6b222a942052981c598c0298b609e844ae54fbff4c2c7c2ba6be9d",
     "port": 8080,
     "env": {
       "CONTACT_BASE_URL": "{public_url}/{slug}"
@@ -80,8 +80,8 @@
     "slug": "_hub",
     "kind": "hub",
     "name": "StudioHub",
-    "version": "0.9.4",
-    "image": "ghcr.io/studioappsorg/studiohub@sha256:99987d36436b9c145e02099752eecf5283f653a676912ee6d98bc8f76b9e68d4",
-    "notes": "How To: numbered steps for each screen, in the right panel."
+    "version": "0.9.5",
+    "image": "ghcr.io/studioappsorg/studiohub@sha256:7c7694415ec605917e2fb9a85eec0ea27f210a6680f6e8801e9d1426294848a9",
+    "notes": "Walls between apps: no app can read another's data. Each app is away for a few seconds, about two minutes after the update."
   }
 ]
