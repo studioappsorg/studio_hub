@@ -14,8 +14,8 @@
     "slug": "ledger",
     "name": "Ledger",
     "description": "Simple, free bookkeeping: quotes and invoices, bills, bank reconciliation, GST or sales tax, and clean books for your accountant.",
-    "version": "0.16.0",
-    "image": "ghcr.io/studioappsorg/ledger@sha256:9cba1ed2e87b9db0f4dcf822faf52a6a9691a4c395947b8de958d908cdc624fa",
+    "version": "0.17.0",
+    "image": "ghcr.io/studioappsorg/ledger@sha256:7bae3033f46618185019fab3a40eb923295d5a53bd6584aa848c232a273da2ae",
     "port": 8080,
     "env": {
       "LEDGER_BASE_URL": "{public_url}/{slug}"
@@ -36,8 +36,8 @@
     "slug": "timekeeper",
     "name": "Timekeeper",
     "description": "Appointment booking: booking pages customers use without an account, your team's hours and calendars, reminders, and no double bookings.",
-    "version": "0.14.1",
-    "image": "ghcr.io/studioappsorg/timekeeper@sha256:db61cf4654030fbc0956d48f96ff924f8e5834e233f8867a719804ecc4fdbc34",
+    "version": "0.15.0",
+    "image": "ghcr.io/studioappsorg/timekeeper@sha256:e703eaabdbb3a85d11a47fc759f81b1f1c1cdb4042ad3605b1c99c0d28465b15",
     "port": 8080,
     "env": {
       "TIMEKEEPER_BASE_URL": "{public_url}/{slug}"
@@ -47,8 +47,8 @@
     "slug": "forms",
     "name": "Forms",
     "description": "Forms for your website: quote requests, bookings and enquiries, with file uploads, an inbox of answers and emails to you and the sender.",
-    "version": "0.14.2",
-    "image": "ghcr.io/studioappsorg/forms@sha256:a4d209ab1ad358ee729b6b19fe12f5af4b77c2707be19081847db56931ca138e",
+    "version": "0.15.0",
+    "image": "ghcr.io/studioappsorg/forms@sha256:9c2b5fefdffadd2f5a156924170d61495ec90627cd18a810ca7e5043bd446834",
     "port": 8080,
     "env": {
       "FORMS_BASE_URL": "{public_url}/{slug}"
