@@ -15,13 +15,25 @@
 }
 .shb-left, .shb-right { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .shb-left { position: relative; }
+.shb-right { flex: none; }
+.shb .shb-icon {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 28px; padding: 0;
+  border-radius: 6px; color: var(--shb-muted); text-decoration: none;
+}
+.shb .shb-icon:hover { background: var(--shb-hover); color: var(--shb-text); }
+.shb-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.shb-icon:hover::after, .shb-icon:focus-visible::after {
+  content: attr(data-tip); position: absolute; top: calc(100% + 6px); right: 0; padding: 6px 9px; border-radius: 6px;
+  max-width: calc(100vw - 110px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none;
+  background: var(--shb-text); color: var(--shb-bg); font-size: 12px; font-weight: 600; line-height: 1.3;
+}
 .shb button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
-.shb-switch, .shb-link {
+.shb-switch {
   display: inline-flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px;
   color: var(--shb-muted); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.shb-switch:hover, .shb-link:hover, .shb-switch[aria-expanded="true"] { background: var(--shb-hover); color: var(--shb-text); }
-.shb-switch:focus-visible, .shb-link:focus-visible, .shb-item:focus-visible { outline: 2px solid var(--shb-accent); outline-offset: 1px; }
+.shb-switch:hover, .shb-switch[aria-expanded="true"] { background: var(--shb-hover); color: var(--shb-text); }
+.shb-switch:focus-visible, .shb-icon:focus-visible, .shb-item:focus-visible { outline: 2px solid var(--shb-accent); outline-offset: 1px; }
 .shb-brand { color: var(--shb-text); }
 .shb-grid {
   width: 12px; height: 12px; flex: none;
@@ -51,4 +63,4 @@
 .shb-glass { width: 11px; height: 11px; border: 1.6px solid currentColor; border-radius: 50%; position: relative; flex: none; }
 .shb-glass::after { content: ""; position: absolute; width: 5px; height: 1.6px; background: currentColor; right: -4px; bottom: -2px; transform: rotate(45deg); }
 .shb-kbd { font: 500 11px/1 inherit; padding: 2px 5px; border: 1px solid var(--shb-border); border-radius: 4px; color: var(--shb-muted); }
-@media (max-width: 640px) { .shb-look { display: none; } .shb-search { min-width: 0; } .shb-search-label, .shb-kbd { display: none; } }
+@media (max-width: 640px) { .shb-search { min-width: 0; } .shb-search-label, .shb-kbd { display: none; } }

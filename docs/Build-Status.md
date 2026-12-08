@@ -16,6 +16,11 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 | F6 | Automations engine (hub 0.8.0, all five apps) | Release 1 of 4 built: the hub's engine |
 | F7–F10 | | Not started |
 
+### StudioHub 0.9.2: icons in the bar (8 Dec)
+
+- In the bar at the top of each app, Appearance, the account and Sign out are icons. Pointing at
+  one says what it is; the account's says who is signed in. Appearance is there on phones too.
+
 ### StudioHub 0.9.1: polish (8 Dec)
 
 - App icons (`web/src/icons.tsx`), in the buttons' colour, on Home, in the left panel, Apps, People and
