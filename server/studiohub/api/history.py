@@ -33,9 +33,10 @@ def history(
     until: Moment = None,
     before: Annotated[str | None, Query(max_length=60)] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ) -> dict[str, Any]:
     """`since` and `until` are dates (or moments) in UTC; `until` is not included. Pass the last
-    entry's id as `before` for the next page."""
+    entry's id as `before` for the next page, or use `offset`. `total` is how many match."""
     rows = audit.entries(
         conn,
         admin.account_id,
@@ -45,10 +46,16 @@ def history(
         until=until,
         before=before,
         limit=limit + 1,
+        offset=offset,
     )
+    total = audit.count(conn, admin.account_id, actor=actor, kind=kind, since=since, until=until)
     more = len(rows) > limit
     rows = rows[:limit]
-    return {"data": [audit.public(r) for r in rows], "next": rows[-1]["id"] if more and rows else None}
+    return {
+        "data": [audit.public(r) for r in rows],
+        "next": rows[-1]["id"] if more and rows else None,
+        "total": total,
+    }
 
 
 @router.get("/history.csv", summary="History as a spreadsheet file")

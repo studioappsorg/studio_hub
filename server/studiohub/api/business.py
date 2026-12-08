@@ -308,8 +308,11 @@ def mail_log(
     conn: Db,
     admin: Admin,
     status: Annotated[Literal["waiting", "sent", "failed"] | None, Query()] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 100,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ) -> dict[str, Any]:
-    return {"data": appmail.entries(conn, admin.account_id, status)}
+    data, total = appmail.entries(conn, admin.account_id, status, limit, offset)
+    return {"data": data, "total": total}
 
 
 @router.post("/account/sending/log/{mail_id}/retry", summary="Try a failed email again")

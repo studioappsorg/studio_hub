@@ -105,3 +105,28 @@ def test_only_owners_change_emails(client: TestClient, owner: dict[str, str], ma
     own = {"name": "Cy", "email": "x@example.com", "current_password": "cy's new password"}
     assert theirs.status_code == 403
     assert client.patch("/_hub/me", json=own, headers=admin).status_code == 403
+
+
+def test_long_lists_come_a_page_at_a_time(
+    client: TestClient, owner: dict[str, str], settings: Settings
+) -> None:
+    for n in range(5):
+        client.patch("/_hub/me", json={"name": f"Ada {n}"}, headers=owner)
+    every = client.get("/_hub/history", params={"kind": "people"}).json()
+    part = client.get("/_hub/history", params={"kind": "people", "limit": "2", "offset": "2"}).json()
+    assert part["total"] == len(every["data"]) == 5
+    assert part["data"] == every["data"][2:4]
+
+    conn = connect(settings.database_path)
+    account = conn.execute("SELECT id FROM accounts").fetchone()["id"]
+    for n in range(5):
+        conn.execute(
+            "INSERT INTO mail_log (id, account_id, to_addr, subject, message, next_attempt_at, created_at,"
+            " status) VALUES (?, ?, 'x@example.com', ?, '{}', '', ?, 'sent')",
+            (f"mail_{n}", account, f"No. {n}", f"2026-12-0{n + 1}"),
+        )
+    conn.commit()
+    log = client.get("/_hub/account/sending/log", params={"limit": "2", "offset": "4"}).json()
+    assert (log["total"], [m["subject"] for m in log["data"]]) == (5, ["No. 0"])
+    failed = client.get("/_hub/account/sending/log", params={"status": "failed"}).json()
+    assert failed == {"data": [], "total": 0}

@@ -7,6 +7,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { api, ApiError, upload as uploadFile } from '../api';
 import { useGlanceFor } from '../glance';
+import { ServerPages } from '../paging';
 import { usePath } from '../router';
 import { useSession } from '../session';
 import { Tabs, type Tab } from '../tabs';
@@ -179,7 +180,7 @@ function SectionCard({
             Save
           </Button>
         )}
-        {saved ? <span class="muted" role="status">Saved. Your apps have it within seconds.</span> : <UsedBy apps={section.used_by} />}
+        <span class="opposite" role="status">{saved ? <span class="muted small">Saved. Your apps have it within seconds.</span> : <UsedBy apps={section.used_by} />}</span>
       </div>
     </form>
   );
@@ -319,7 +320,7 @@ function CountryDefaults({ value, change, onTax }: { value: Value; change: (v: V
   return (
     <div class="row-actions row-actions--left">
       <Button busy={busy} onClick={fill}>Fill in the usual for {country}</Button>
-      {note && <span class="muted" role="status">{note}</span>}
+      {note && <span class="muted small opposite" role="status">{note}</span>}
     </div>
   );
 }
@@ -579,25 +580,27 @@ function TestSend({ ready }: { ready: boolean }) {
 
 export function MailLog() {
   const [only, setOnly] = useState('');
-  const [log, reload] = useLoad(() => api<{ data: MailEntry[] }>(`/account/sending/log${only ? `?status=${only}` : ''}`), [only]);
+  const [again, setAgain] = useState(0);
+  const reload = () => setAgain((n) => n + 1);
   const retry = (id: string) => void api(`/account/sending/log/${id}/retry`, 'POST').then(reload);
   const clear = () => void api('/account/sending/log/dismiss', 'POST').then(reload);
   return (
     <Card title="Sent email">
-      <div class="row-actions row-actions--left">
+      <div class="mail-log__show">
         <Select label="Show" value={only} onValue={setOnly} options={[['', 'Everything'], ['failed', "Didn't send"], ['waiting', 'Waiting to send'], ['sent', 'Sent']]} />
         {only === 'failed' && <Button variant="link" onClick={clear}>Clear from Needs attention</Button>}
       </div>
-      <Loading result={log}>
-        {() =>
-          log.state === 'ready' && log.data.data.length === 0 ? (
-            <EmptyState title="Nothing yet">Email your apps send shows here, with what happened to each.</EmptyState>
-          ) : (
-            log.state === 'ready' && (
-              <table class="table">
+      <ServerPages<MailEntry>
+        path={`/account/sending/log${only ? `?status=${only}` : ''}`}
+        row={42}
+        again={again}
+        empty={<EmptyState title="Nothing yet">Email your apps send shows here, with what happened to each.</EmptyState>}
+      >
+        {(shown) => (
+              <table class="table mail-log">
                 <thead><tr><th>When</th><th>App</th><th>To</th><th>Subject</th><th>What happened</th><th /></tr></thead>
                 <tbody>
-                  {log.data.data.map((m) => (
+                  {shown.map((m) => (
                     <tr key={m.id}>
                       <td>{formatDate(m.created_at)}</td>
                       <td>{m.app ?? 'StudioHub'}</td>
@@ -614,10 +617,8 @@ export function MailLog() {
                   ))}
                 </tbody>
               </table>
-            )
-          )
-        }
-      </Loading>
+        )}
+      </ServerPages>
     </Card>
   );
 }
@@ -670,7 +671,7 @@ export function RoleNames({ view, setView }: { view: BusinessView; setView: (v: 
       {canEdit && (
         <div class="row-actions row-actions--left">
           <Button type="submit" variant="primary" busy={busy}>Save</Button>
-          {saved && <span class="muted" role="status">Saved.</span>}
+          <span class="muted small opposite" role="status">{saved ? 'Saved.' : ''}</span>
         </div>
       )}
     </form>

@@ -1,6 +1,9 @@
 import { Fragment } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { api, type App, type CatalogList, type HubStatus, type InstallJob, type SessionInfo } from '../api';
+import { AppIcon } from '../icons';
+import { Modal } from '../modal';
+import { Pages } from '../paging';
 import { usePath } from '../router';
 import { useSession } from '../session';
 import { Tabs, type Tab } from '../tabs';
@@ -53,6 +56,7 @@ function YourApps() {
       <Loading result={apps}>
         {() =>
           apps.state === 'ready' && apps.data.data.length ? (
+            <Pages items={apps.data.data} row={62}>{(shown) => (
             <table class="table">
               <thead>
                 <tr>
@@ -64,13 +68,12 @@ function YourApps() {
                 </tr>
               </thead>
               <tbody>
-                {apps.data.data.map((app) => {
+                {shown.map((app) => {
                   const h = healthOf(app.slug);
                   return (<Fragment key={app.slug}>
                   <tr>
                     <td>
-                      <strong>{app.name}</strong>
-                      <div class="muted small">{app.path}</div>
+                      <span class="with-icon"><AppIcon slug={app.slug} name={app.name} icon={app.icon} /><strong>{app.name}</strong></span>
                     </td>
                     <td class="small">
                       {h ? <StatusDot status={DOT[h.status] ?? 'off'} label={h.status_name} /> : <span class="muted">—</span>}
@@ -108,6 +111,7 @@ function YourApps() {
                 })}
               </tbody>
             </table>
+            )}</Pages>
           ) : (
             <EmptyState title="No apps yet">
               <p class="muted">Apps added to this server will appear here.</p>
@@ -204,6 +208,7 @@ function ServerApps({ part }: { part: 'catalog' | 'changes' }) {
   });
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  const [showing, setShowing] = useState<string | null>(null);
   const working = data.state === 'ready' && (data.data?.[1].data.some((j) => j.status === 'pending' || j.status === 'running') || data.data?.[2].busy);
 
   // While something is being installed, check every couple of seconds.
@@ -241,18 +246,26 @@ function ServerApps({ part }: { part: 'catalog' | 'changes' }) {
   };
 
   const latest = installs.data[0];
+  const shownJob = installs.data.find((job) => job.id === showing);
   if (part === 'changes')
     return installs.data.length ? (
       <section class="card">
-        {installs.data.slice(0, 10).map((job) => (
-          <details key={job.id} class="job" open={job.status === 'running'}>
-            <summary>
+        <Pages items={installs.data} row={38} head={30}>{(shown) => <>
+        {shown.map((job) => (
+          <div key={job.id} class="job-row">
+            <span>
               {JOB_NAMES[job.type]} {job.slug} · {formatDate(job.created_at)} ·{' '}
               <span class={job.status === 'failed' ? 'field__error' : ''}>{job.status === 'pending' ? 'waiting' : job.status}</span>
-            </summary>
-            {job.log && <pre class="job__log">{job.log}</pre>}
-          </details>
+            </span>
+            {job.log && <button type="button" class="btn btn--link" onClick={() => setShowing(job.id)}>What happened</button>}
+          </div>
         ))}
+        </>}</Pages>
+        {shownJob && (
+          <Modal title={`${JOB_NAMES[shownJob.type]} ${shownJob.slug}`} intro={`${formatDate(shownJob.created_at)} · ${shownJob.status}`} onClose={() => setShowing(null)}>
+            <div class="modal__body"><pre class="job__log">{shownJob.log}</pre></div>
+          </Modal>
+        )}
       </section>
     ) : (
       <EmptyState title="Nothing yet"><p class="muted">Apps you install, update or remove show here.</p></EmptyState>
@@ -274,13 +287,16 @@ function ServerApps({ part }: { part: 'catalog' | 'changes' }) {
         </span>
       </div>
       {catalog.data.length ? (
+        <Pages items={catalog.data} row={66} head={16}>{(shown) => (
         <table class="table table--plain">
           <tbody>
-            {catalog.data.map((entry) => (
+            {shown.map((entry) => (
               <tr key={entry.slug}>
                 <td>
-                  <strong>{entry.name}</strong>
-                  <div class="muted small">{entry.description}</div>
+                  <span class="with-icon">
+                    <AppIcon slug={entry.slug} name={entry.name} />
+                    <span><strong>{entry.name}</strong><div class="muted small">{entry.description}</div></span>
+                  </span>
                 </td>
                 <td class="small">
                   {entry.installed ? `Installed: ${entry.installed_version}` : 'Not installed'}
@@ -302,6 +318,7 @@ function ServerApps({ part }: { part: 'catalog' | 'changes' }) {
             ))}
           </tbody>
         </table>
+        )}</Pages>
       ) : (
         <p class="muted small">{catalog.refreshable ? 'No apps are available yet.' : 'No app catalog is set up on this server.'}</p>
       )}

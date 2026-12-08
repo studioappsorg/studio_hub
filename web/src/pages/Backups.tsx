@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { api, type Backup } from '../api';
+import { Pages } from '../paging';
 import { useSession } from '../session';
 import { Button, Card, describe, EmptyState, Field, formatDate, Loading, Notice, Select, TextArea, useLoad, useSubmit } from '../ui';
 
@@ -40,6 +41,7 @@ export function BackupList() {
       <Loading result={list}>
         {() =>
           list.state === 'ready' && list.data.data.length ? (
+            <Pages items={list.data.data} row={54}>{(shown) => (
             <table class="table">
               <thead>
                 <tr>
@@ -50,7 +52,7 @@ export function BackupList() {
                 </tr>
               </thead>
               <tbody>
-                {list.data.data.map((b) => (
+                {shown.map((b) => (
                   <tr key={b.id}>
                     <td>{formatDate(b.created_at)}</td>
                     <td class="small">
@@ -77,6 +79,7 @@ export function BackupList() {
                 ))}
               </tbody>
             </table>
+            )}</Pages>
           ) : (
             <EmptyState title="No backups yet">
               <p class="muted">The first one is made within a few minutes of an app being added.</p>

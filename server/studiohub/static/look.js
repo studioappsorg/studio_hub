@@ -109,6 +109,8 @@
     }
     if (look.buttons === 'right') {
       // No heavier than the apps' own rules, so a row an app lays out specially stays as it is.
+      // What's beside the button goes to the other end, so the button stays at the edge.
+      out += ':root .opposite{order:-1;margin-left:0;margin-right:auto;text-align:left}\n';
       out += ROWS + '{display:flex;flex-wrap:wrap;justify-content:flex-end}\n' +
         ':where(.form, .form-card, .card) > :where(div:not([class]):has(> .btn:only-child)){text-align:right}\n' +
         ':where(.form, .form-card, .card):where(:not(.auth__card, .auth__card *)) > :where(button.btn){align-self:flex-end}\n';

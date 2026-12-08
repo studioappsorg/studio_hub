@@ -69,7 +69,7 @@ def installs(request: Request, conn: Db, owner: Owner) -> dict[str, Any]:
     _self_hosted(request)
     rows = conn.execute(
         "SELECT id, type, slug, image, status, log, created_at, finished_at FROM installs"
-        " ORDER BY created_at DESC LIMIT 20"
+        " ORDER BY created_at DESC LIMIT 100"
     ).fetchall()
     return {"data": [dict(r) for r in rows]}
 

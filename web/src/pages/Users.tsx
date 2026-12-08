@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'preact/hooks';
 import { api, type App, type ManagedUser, type RecoveryRequest } from '../api';
-import { Link } from '../router';
+import { AppIcon } from '../icons';
+import { Modal } from '../modal';
+import { Pages } from '../paging';
+import { Link, navigate, usePath } from '../router';
 import { useSession } from '../session';
 import { Tabs, type Tab } from '../tabs';
 import { Button, CopyText, describe, formatDate, Loading, Notice, PageHeader, useLoad } from '../ui';
 import { AdminAreas, loadBusiness, RoleNames, type BusinessView } from './Business';
+import { InviteUser } from './InviteUser';
 
 export const ROLE_NAMES = { owner: 'Owner', admin: 'Admin', user: 'User' } as const;
 
@@ -21,8 +25,11 @@ export function People() {
   useEffect(() => {
     if (loaded.state === 'ready') setView(loaded.data);
   }, [loaded]);
+  // Adding someone is a box over the list, at /people/new so links can open it.
+  const adding = usePath() === '/people/new';
+  const [added, setAdded] = useState<(ManagedUser & { email_problem: string | null }) | null>(null);
   const tabs: Tab[] = [
-    ['/people', 'People', () => <Users />],
+    ['/people', 'People', () => <Users added={added} />],
     ['/people/roles', 'Role names', () => <Loading result={loaded}>{() => view && <RoleNames view={view} setView={setView} />}</Loading>],
   ];
   if (session.user.role === 'owner')
@@ -31,12 +38,17 @@ export function People() {
     <>
       <PageHeader title="People" actions={<Link href="/people/new" class="btn btn--primary">Add someone</Link>} />
       <Tabs label="People" tabs={tabs} />
+      {adding && (
+        <Modal title="Add someone" intro="They'll get an email with a link to choose a password." onClose={() => navigate('/people')}>
+          <InviteUser onDone={(user) => { setAdded(user); navigate('/people', { replace: true }); }} />
+        </Modal>
+      )}
     </>
   );
 }
 
 /** Everyone in the account, the apps each can open, and anyone waiting for help getting back in. */
-function Users() {
+function Users({ added }: { added: (ManagedUser & { email_problem: string | null }) | null }) {
   const { session } = useSession();
   const [data, reload] = useLoad(() =>
     Promise.all([
@@ -45,6 +57,10 @@ function Users() {
       api<{ data: RecoveryRequest[] }>('/recovery-requests'),
     ]),
   );
+
+  useEffect(() => {
+    if (added) reload();
+  }, [added]);
 
   return (
     <>
@@ -55,10 +71,18 @@ function Users() {
           const appNames = Object.fromEntries(apps.data.map((a) => [a.slug, a]));
           return (
             <>
+              {added && (
+                <Notice tone={added.email_problem ? 'error' : 'success'}>
+                  {added.email_problem
+                    ? `${added.name || added.email} is added, but the invite couldn't be emailed. Check Settings, Email, then open them to send it again.`
+                    : `${added.name || added.email} is added, and their invite is on its way.`}
+                </Notice>
+              )}
               {session.mode === 'hosted' && <SupportAccess />}
               {recovery.data.map((r) => (
                 <RecoveryNotice key={r.id} request={r} onDone={reload} />
               ))}
+              <Pages items={newestFirst(users.data, added?.id)} row={64}>{(shown) => (
               <table class="table">
                 <thead>
                   <tr>
@@ -69,8 +93,8 @@ function Users() {
                   </tr>
                 </thead>
                 <tbody>
-                  {users.data.map((u) => (
-                    <tr key={u.id}>
+                  {shown.map((u) => (
+                    <tr key={u.id} class={u.id === added?.id ? 'is-new' : undefined}>
                       <td>
                         <Link href={`/people/${u.id}`} class="row-link">
                           <strong>{u.name || u.email}</strong>
@@ -85,31 +109,36 @@ function Users() {
                       </td>
                       <td>{ROLE_NAMES[u.role]}</td>
                       <td>
-                        {Object.keys(u.grants).length ? (
-                          Object.entries(u.grants).map(([slug, role]) => {
+                        <span class="app-row">
+                          {Object.entries(u.grants).map(([slug, role]) => {
                             const app = appNames[slug];
-                            const roleName = app?.roles.find((r) => r.id === role)?.name ?? role;
+                            const tip = `${app?.name ?? slug}: ${app?.roles.find((r) => r.id === role)?.name ?? role}`;
                             return (
-                              <div key={slug} class="small">
-                                {app?.name ?? slug} <span class="muted">· {roleName}</span>
-                              </div>
+                              <span key={slug} class="has-tip" tabIndex={0} role="img" aria-label={tip} data-tip={tip}>
+                                <AppIcon slug={slug} name={app?.name ?? slug} icon={app?.icon} size="small" />
+                              </span>
                             );
-                          })
-                        ) : (
-                          <span class="muted small">None</span>
-                        )}
+                          })}
+                        </span>
+                        {!Object.keys(u.grants).length && <span class="muted small">None</span>}
                       </td>
                       <td class="muted small">{formatDate(u.last_login_at)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              )}</Pages>
             </>
           );
         }}
       </Loading>
     </>
   );
+}
+
+/** Someone just added goes to the top, so they're seen. */
+function newestFirst(users: ManagedUser[], id?: string): ManagedUser[] {
+  return [...users.filter((u) => u.id === id), ...users.filter((u) => u.id !== id)];
 }
 
 function RecoveryNotice({ request, onDone }: { request: RecoveryRequest; onDone: () => void }) {

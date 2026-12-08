@@ -243,18 +243,21 @@ def public(row: sqlite3.Row) -> dict[str, Any]:
     }
 
 
-def entries(conn: sqlite3.Connection, account_id: str, status: str | None, limit: int = 100) -> list[Any]:
-    sql = (
-        "SELECT m.*, a.name AS app_name FROM mail_log m LEFT JOIN apps a ON a.id = m.app_id"
-        " WHERE m.account_id = ?"
-    )
-    args: list[Any] = [account_id]
+def entries(
+    conn: sqlite3.Connection, account_id: str, status: str | None, limit: int = 100, offset: int = 0
+) -> tuple[list[Any], int]:
+    """A page of the log, newest first, and how many there are altogether."""
+    where, args = "m.account_id = ?", [account_id]
     if status:
-        sql += " AND m.status = ?"
+        where += " AND m.status = ?"
         args.append(status)
-    sql += " ORDER BY m.created_at DESC LIMIT ?"
-    args.append(limit)
-    return [public(r) for r in conn.execute(sql, args)]
+    rows = conn.execute(
+        "SELECT m.*, a.name AS app_name FROM mail_log m LEFT JOIN apps a ON a.id = m.app_id"
+        f" WHERE {where} ORDER BY m.created_at DESC, m.id DESC LIMIT ? OFFSET ?",
+        [*args, limit, offset],
+    )
+    total = conn.execute(f"SELECT COUNT(*) FROM mail_log m WHERE {where}", args).fetchone()[0]
+    return [public(r) for r in rows], int(total)
 
 
 def failures(conn: sqlite3.Connection, account_id: str) -> int:

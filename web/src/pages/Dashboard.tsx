@@ -1,5 +1,7 @@
 import { useState } from 'preact/hooks';
 import { api, type ActivityItem, type HomeTile, type HomeView } from '../api';
+import { AppIcon } from '../icons';
+import { Pages } from '../paging';
 import { Link } from '../router';
 import { useSession } from '../session';
 import { Tabs } from '../tabs';
@@ -82,7 +84,7 @@ function Tile({ tile, onChanged }: { tile: HomeTile; onChanged: () => void }) {
   return (
     <div class="app-tile card">
       <a class="app-tile__head" href={tile.path}>
-        {tile.icon ? <img class="app-tile__icon" src={tile.icon} alt="" /> : <span class="app-tile__icon" />}
+        <AppIcon slug={tile.slug} name={tile.name} icon={tile.icon} size="large" />
         <span>
           <span class="app-tile__name">{tile.name}</span>
           <span class="muted small app-tile__role">{tile.role}</span>
@@ -127,16 +129,20 @@ function Activity({ items }: { items: ActivityItem[] }) {
     <section class="card activity">
       <h2 class="card__title">Recent activity</h2>
       {items.length ? (
-        <ul class="activity__list">
-          {items.map((item, i) => (
-            <li key={i}>
-              <a href={item.link}>{item.text}</a>
-              <span class="small muted">
-                {item.app_name} · {when.format(new Date(item.at))}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <Pages items={items} row={42} head={20}>
+          {(shown) => (
+            <ul class="activity__list">
+              {shown.map((item, i) => (
+                <li key={i}>
+                  <a href={item.link}>{item.text}</a>
+                  <span class="small muted">
+                    {item.app_name} · {when.format(new Date(item.at))}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Pages>
       ) : (
         <p class="muted small">Nothing yet. Paid invoices, new bookings, form answers and the like show here as they happen.</p>
       )}

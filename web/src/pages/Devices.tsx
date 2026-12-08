@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { api, type Device } from '../api';
+import { Pages } from '../paging';
 import { useSession } from '../session';
 import { Button, Checkbox, describe, formatDate, Loading, Notice, useLoad } from '../ui';
 
@@ -68,6 +69,7 @@ export function DeviceList({ devices, busy, onEnd, canEnd = true }: {
 }) {
   if (!devices.length) return <p class="muted">Not signed in anywhere.</p>;
   return (
+    <Pages items={devices} row={62} head={190}>{(shown) => (
     <table class="table devices">
       <thead>
         <tr>
@@ -78,7 +80,7 @@ export function DeviceList({ devices, busy, onEnd, canEnd = true }: {
         </tr>
       </thead>
       <tbody>
-        {devices.map((d) => (
+        {shown.map((d) => (
           <tr key={d.id}>
             <td>
               <strong>{d.device}</strong>
@@ -98,5 +100,6 @@ export function DeviceList({ devices, busy, onEnd, canEnd = true }: {
         ))}
       </tbody>
     </table>
+    )}</Pages>
   );
 }
