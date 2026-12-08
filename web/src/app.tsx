@@ -189,7 +189,7 @@ function Shell() {
       <DeletionBanner />
       <Workspace
         left={{ title: 'Needs attention', count: items, body: <NeedsAttention attention={attention} apps={apps} onChanged={reloadAttention} /> }}
-        right={{ title: 'Help', body: <AboutThisScreen path={path} /> }}
+        right={{ title: 'How to', body: <AboutThisScreen path={path} /> }}
       >
         <main class="content" id="main" key={person && path !== '/people/new' && path !== '/people/roles' && path !== '/people/admins' ? path : top}><div class="content__page">{page}</div></main>
       </Workspace>

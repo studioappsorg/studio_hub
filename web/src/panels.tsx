@@ -8,7 +8,7 @@
 import { Link } from '@studioapps/ui';
 import { api, type AppTile, type Attention, type AttentionItem } from './api';
 import { useGlance } from './glance';
-import { helpFor } from './help';
+import { HowToPanel } from './howto';
 import { AppIcon } from './icons';
 import type { Loaded } from './ui';
 
@@ -103,13 +103,12 @@ function PutAside({ item, onDone }: { item: AttentionItem; onDone: () => void })
 
 export function AboutThisScreen({ path }: { path: string }) {
   const glance = useGlance();
-  const help = helpFor(path);
   return (
     <>
       {glance && <section class="panel-section glance" aria-label="At a glance">{glance}</section>}
-      <section class="panel-section help" aria-label="Help">
-        <h3>{help.title}</h3>
-        {help.body}
+      <section class="panel-section" aria-label="How to">
+        {glance && <h3>How to</h3>}
+        <HowToPanel path={path} />
       </section>
     </>
   );
