@@ -164,6 +164,9 @@ def mend(settings: Settings, conn: sqlite3.Connection) -> None:
     walls gives whole accounts to the one user, so going back to one for a while leaves some."""
     if not on():
         return
+    hub = settings.data_dir / "_hub"
+    os.chown(hub, 0, 0)
+    hub.chmod(0o700)  # as bootstrap.sh makes it: hub.db, the keys and the backups
     for row in conn.execute("SELECT slug FROM apps WHERE status = 'installed'").fetchall():
         slug = row["slug"]
         if not walled(conn, slug):

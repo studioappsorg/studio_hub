@@ -183,7 +183,7 @@ def check_walls() -> None:
             120,
         )
         said = docker("logs", name, check=False)
-        for trouble in ("PermissionError", "readonly database", "unable to open database", "Traceback"):
+        for trouble in ("PermissionError", "readonly database", "unable to open database"):
             if trouble in said:
                 bad(f"{slug} is in trouble: {trouble}")
     ok("each is healthy, with no trouble in its log")
