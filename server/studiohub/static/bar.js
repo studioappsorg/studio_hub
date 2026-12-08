@@ -52,10 +52,11 @@
   ]);
   finder.addEventListener('click', function () { if (window.StudioHubSearch) window.StudioHubSearch.open(); });
   var who = el('a', { class: 'shb-link', href: '/me' });
+  var look = el('a', { class: 'shb-link shb-look', href: '/me/appearance', text: 'Appearance' });
   var out = el('button', { type: 'button', class: 'shb-link', text: 'Sign out' });
   var bar = el('div', { id: 'studiohub-bar', class: 'shb', role: 'navigation', 'aria-label': 'Studio Apps' }, [
     el('div', { class: 'shb-left' }, [switcher, menu, finder]),
-    el('div', { class: 'shb-right' }, [who, out]),
+    el('div', { class: 'shb-right' }, [look, who, out]),
   ]);
 
   function open(show) {
@@ -85,6 +86,14 @@
     json('/_hub/session').then(function (s) {
       if (!s || !s.user) return;
       csrf = s.csrf_token;
+      window.StudioLook.sync(s.look);
+      // The app's own light/dark switch was pressed: remember it for every app.
+      window.StudioLook.onSwitch = function (mode) {
+        json('/_hub/me/look', {
+          method: 'PATCH', body: JSON.stringify({ mode: mode }),
+          headers: { 'X-CSRF-Token': csrf, 'Content-Type': 'application/json', Accept: 'application/json' },
+        }).catch(function () {});
+      };
       who.textContent = (s.user.name || s.user.email) + ' · ' + s.account.display_name;
       // Search everywhere: the same box as on the hub's own screens.
       var script = el('script', { src: '/_hub/search.js', defer: '' });

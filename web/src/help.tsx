@@ -195,6 +195,16 @@ const HELP: Array<[pattern: string, help: Help]> = [
       </>
     ),
   }],
+  ['/me/appearance', {
+    title: 'Appearance',
+    body: (
+      <>
+        <p>How StudioHub and all your apps look, just for you. Nobody else's screens change.</p>
+        <p>Pick one accent colour. Buttons, links and highlights are worked out from it, so they stay easy to read in light and dark.</p>
+        <p>Changes save as you make them.</p>
+      </>
+    ),
+  }],
   ['/me', {
     title: 'Your details',
     body: <p>Your name and password. If you think someone else is signed in as you, sign out everywhere.</p>,

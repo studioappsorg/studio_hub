@@ -12,6 +12,7 @@ import { DomainSettings } from './pages/Domain';
 import { EmailSettings } from './pages/EmailSettings';
 import { ServerOverview, UpdateSettings } from './pages/Server';
 import { History } from './pages/History';
+import { Appearance } from './pages/Appearance';
 import { Automations } from './pages/Automations';
 import { AutomationEditor } from './pages/AutomationEditor';
 import { InviteUser } from './pages/InviteUser';
@@ -25,6 +26,7 @@ import { NoSuchAccount, Signup } from './pages/Signup';
 import { UserDetail } from './pages/UserDetail';
 import { Users } from './pages/Users';
 import { match, navigate, usePath } from './router';
+import { look } from './look';
 import { SessionContext, useSession } from './session';
 import { describe, Notice, useLoad } from './ui';
 
@@ -54,6 +56,7 @@ export function App() {
     api<SessionInfo>('/session')
       .then((info) => {
         setCsrfToken(info.csrf_token);
+        if (info.user) look()?.sync(info.look ?? null);
         if (info.signup) setState({ kind: 'signup' });
         else if (info.setup_required) setState({ kind: 'setup' });
         else if (!info.account) setState({ kind: 'no-account' });
@@ -169,6 +172,7 @@ function Shell() {
   if (path === '/') page = <Dashboard />;
   else if (path === '/me') page = <Me />;
   else if (path === '/me/devices') page = <Devices />;
+  else if (path === '/me/appearance') page = <Appearance />;
   else if (path === '/no-access') page = <NoAccess />;
   else if (admin && path === '/people') page = <Users />;
   else if (admin && path === '/people/new') page = <InviteUser />;
