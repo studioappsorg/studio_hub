@@ -56,7 +56,7 @@ Local data lives in `./data` (ignored by Git). Delete it for a fresh start.
 | `STUDIOHUB_SIGNUP_APPS` | `all` | Apps a new hosted account starts with (the owner gets each app's owner role): `all`, `none`, or slugs like `mail,ledger` |
 | `STUDIOHUB_BACKUP_EVERY_HOURS` | `24` | How often each account's app data is backed up; `0` turns it off |
 | `STUDIOHUB_BACKUP_KEEP` | `14` | Scheduled backups kept per account (manual ones are kept until deleted) |
-| `STUDIOHUB_BACKUP_COMMAND` | (none) | Run after each backup to copy it off the server; `{path}`, `{account}` and `{name}` (the backup folder's name) are filled in, e.g. `rclone copy {path} b2:studio-backups/{account}/{name}`. Server > Backups writes one for S3-compatible storage, Backblaze B2 or SFTP |
+| `STUDIOHUB_BACKUP_COMMAND` | (none) | Run after each backup to copy it off the server; `{path}`, `{account}` and `{name}` (the backup folder's name) are filled in, e.g. `rclone copy {path} b2:studio-backups/{account}/{name}`. Settings > Off-site copy writes one for S3-compatible storage, Backblaze B2 or SFTP |
 | `STUDIOHUB_DELETE_GRACE_DAYS` | `14` | How long a deleted account can still be kept |
 | `STUDIOHUB_JOBS` | `1` | `0` stops the hub pushing changes to apps (for tests) |
 | `STUDIOHUB_SMTP_HOST`, `_PORT`, `_SECURITY`, `_USERNAME`, `_PASSWORD`, `STUDIOHUB_MAIL_FROM` | (none) | Mail server for invites and resets; without one, emails go to `_hub/outbox/` |

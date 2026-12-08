@@ -2,7 +2,8 @@ import { useState } from 'preact/hooks';
 import { api, type App, type Device, type ManagedUser } from '../api';
 import { Link, navigate } from '../router';
 import { useSession } from '../session';
-import { Button, describe, formatDate, Loading, Notice, PageHeader, Select, useLoad } from '../ui';
+import { Tabs, type Tab } from '../tabs';
+import { Button, describe, Field, formatDate, Loading, Notice, PageHeader, Select, useLoad } from '../ui';
 import { useGlanceFor } from '../glance';
 import { AppAccess } from './AppAccess';
 import { DeviceList } from './Devices';
@@ -49,7 +50,7 @@ export function UserDetail({ id }: { id: string }) {
         const canChangeApps = self || user.role === 'user' || isOwner;
         return (
           <>
-            <p class="small">
+            <p class="small crumbs">
               <Link href="/people">← People</Link>
             </p>
             <PageHeader
@@ -57,28 +58,15 @@ export function UserDetail({ id }: { id: string }) {
               intro={`${user.email} · ${ROLE_NAMES[user.role]} · last signed in ${formatDate(user.last_login_at)}`}
             />
             {message && <Notice tone={message.tone}>{message.text}</Notice>}
-            <section class="card">
-              <h2 class="card__title">
-                Apps <StatusBadge status={user.status} />
-              </h2>
-              <p class="muted small">Choose which apps {self ? 'you' : 'they'} can open, and the role in each.</p>
-              <AppAccess
-                apps={apps.data}
-                grants={user.grants}
-                disabled={busy || !canChangeApps}
-                onChange={(slug, role) =>
-                  run(() =>
-                    role
-                      ? api(`/users/${id}/apps/${slug}`, 'PUT', { role })
-                      : api(`/users/${id}/apps/${slug}`, 'DELETE'),
-                  'Saved.')
-                }
-              />
-            </section>
-            {canManage && (
-              <section class="card">
-                <h2 class="card__title">Account</h2>
-                <div class="form narrow">
+            <Tabs label={user.name || user.email} tabs={[
+              [`/people/${id}`, 'Details', () => (
+                <>
+                  <Identity key={user.id} user={user} self={self} canManage={canManage} canEmail={canManage && isOwner}
+                            onSave={(body) => run(() => api(`/users/${id}`, 'PATCH', body), 'Saved.')} busy={busy} />
+                  {canManage && (
+                    <section class="card">
+                <h2 class="card__title">Their account</h2>
+                <div class="form">
                   {isOwner && (
                     <Select
                       label="Account role"
@@ -145,12 +133,59 @@ export function UserDetail({ id }: { id: string }) {
                   </div>
                 </div>
               </section>
-            )}
-            {user.status !== 'invited' && <PersonDevices id={id} canEnd={canManage} />}
+                  )}
+                </>
+              )],
+              [`/people/${id}?tab=apps`, 'Apps', () => (
+            <section class="card">
+              <h2 class="card__title">
+                Apps <StatusBadge status={user.status} />
+              </h2>
+              <p class="muted small">Choose which apps {self ? 'you' : 'they'} can open, and the role in each.</p>
+              <AppAccess
+                apps={apps.data}
+                grants={user.grants}
+                disabled={busy || !canChangeApps}
+                onChange={(slug, role) =>
+                  run(() =>
+                    role
+                      ? api(`/users/${id}/apps/${slug}`, 'PUT', { role })
+                      : api(`/users/${id}/apps/${slug}`, 'DELETE'),
+                  'Saved.')
+                }
+              />
+            </section>
+              )],
+              ...(user.status === 'invited' ? [] : [[`/people/${id}?tab=devices`, 'Devices', () => <PersonDevices id={id} canEnd={canManage} />] as Tab]),
+            ]} />
           </>
         );
       }}
     </Loading>
+  );
+}
+
+/** Their name and email, which the owner sets. */
+function Identity({ user, self, canManage, canEmail, busy, onSave }: {
+  user: ManagedUser; self: boolean; canManage: boolean; canEmail: boolean; busy: boolean;
+  onSave: (body: { name: string; email?: string }) => void;
+}) {
+  const [name, setName] = useState(user.name);
+  const [email, setEmail] = useState(user.email);
+  const submit = (event: Event) => {
+    event.preventDefault();
+    onSave({ name, ...(canEmail && email !== user.email ? { email } : {}) });
+  };
+  return (
+    <form class="card form" onSubmit={submit}>
+      <h2 class="card__title">Name and email</h2>
+      <div class="form-grid">
+        <Field label="Name" value={name} onValue={setName} disabled={!canManage} required />
+        <Field label="Email" type="email" value={email} onValue={setEmail} disabled={!canEmail} required hint="They sign in with this." />
+      </div>
+      {self && <p class="small"><Link href="/me">Change your own in Your account</Link></p>}
+      {canManage && <div class="row-actions row-actions--left"><Button type="submit" variant="primary" busy={busy}>Save</Button></div>}
+    </form>
   );
 }
 

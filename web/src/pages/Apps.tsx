@@ -1,16 +1,39 @@
 import { Fragment } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { api, type App, type CatalogList, type HubStatus, type InstallJob, type SessionInfo } from '../api';
+import { usePath } from '../router';
 import { useSession } from '../session';
+import { Tabs, type Tab } from '../tabs';
 import { Button, describe, EmptyState, formatDate, Loading, Notice, PageHeader, StatusDot, useLoad } from '../ui';
 
-/** The apps this account uses, and whether each is keeping up with changes made here. */
+/** Apps: the ones in use, and for a self-hosted owner, adding and updating them. */
 export function Apps() {
+  const { session } = useSession();
+  const owner = session.user.role === 'owner' && session.mode !== 'hosted';
+  const tabs: Tab[] = [['/apps', 'Your apps', () => <YourApps />]];
+  if (owner)
+    tabs.push(
+      ['/apps/add', 'Add or update', () => <ServerApps part="catalog" />],
+      ['/apps/changes', 'Recent changes', () => <ServerApps part="changes" />],
+    );
+  return (
+    <>
+      <PageHeader title="Apps" />
+      <Tabs label="Apps" tabs={tabs} />
+    </>
+  );
+}
+
+/** Whether each app is running, and keeping up with changes made here. */
+function YourApps() {
   const [apps, reload] = useLoad(() => api<{ data: App[] }>('/apps'));
   const [health, reloadHealth] = useLoad(() => api<{ data: AppHealth[]; logs: boolean }>('/server/health'));
   const [open, setOpen] = useState<string | null>(null);
   useEffect(() => {
-    const timer = setInterval(reloadHealth, 30_000);
+    const timer = setInterval(() => {
+      reload();
+      reloadHealth();
+    }, 30_000);
     return () => clearInterval(timer);
   }, []);
   const healthOf = (slug: string) => (health.state === 'ready' ? health.data.data.find((h) => h.slug === slug) : undefined);
@@ -26,7 +49,6 @@ export function Apps() {
 
   return (
     <>
-      <PageHeader title="Apps" intro="The apps your team can use here. Changes to people reach each app within seconds." />
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
       <Loading result={apps}>
         {() =>
@@ -93,7 +115,6 @@ export function Apps() {
           )
         }
       </Loading>
-      <ServerApps onChange={reload} />
     </>
   );
 }
@@ -171,7 +192,7 @@ function HealthDetails({ health, logs }: { health: AppHealth; logs: boolean }) {
 const JOB_NAMES = { install_app: 'Install', update_app: 'Update', remove_app: 'Remove', update_hub: 'Update StudioHub', reload_routes: 'Reload routes' } as const;
 
 /** Self-hosted owners: install, update and remove apps on this server, and see what happened. */
-function ServerApps({ onChange }: { onChange: () => void }) {
+function ServerApps({ part }: { part: 'catalog' | 'changes' }) {
   const { session } = useSession();
   const owner = session.user.role === 'owner';
   const [data, reload] = useLoad(async () => {
@@ -188,12 +209,12 @@ function ServerApps({ onChange }: { onChange: () => void }) {
   // While something is being installed, check every couple of seconds.
   useEffect(() => {
     if (!working) return;
-    const timer = setInterval(() => {
-      reload();
-      onChange();
-    }, 2000);
+    const timer = setInterval(reload, 2000);
     return () => clearInterval(timer);
   }, [working]);
+  // Both tabs stay open behind each other: catch up when this one's shown.
+  const path = usePath();
+  useEffect(() => reload(), [path]);
 
   if (data.state !== 'ready' || !data.data) return null;
   const [catalog, installs, hub] = data.data;
@@ -201,12 +222,6 @@ function ServerApps({ onChange }: { onChange: () => void }) {
     if (!confirm(`Update StudioHub to ${hub.latest}? It starts the new version beside this one and switches over once it's working, so apps and sign-ins carry on. This page reloads when it's done.`)) return;
     setError(null);
     api('/server/hub/update', 'POST')
-      .then(reload)
-      .catch((e: unknown) => setError(describe(e)));
-  };
-  const setUpdates = (updates: HubStatus['updates']) => {
-    setError(null);
-    api('/server/hub/updates', 'PUT', { updates })
       .then(reload)
       .catch((e: unknown) => setError(describe(e)));
   };
@@ -225,9 +240,26 @@ function ServerApps({ onChange }: { onChange: () => void }) {
       .finally(() => setChecking(false));
   };
 
+  const latest = installs.data[0];
+  if (part === 'changes')
+    return installs.data.length ? (
+      <section class="card">
+        {installs.data.slice(0, 10).map((job) => (
+          <details key={job.id} class="job" open={job.status === 'running'}>
+            <summary>
+              {JOB_NAMES[job.type]} {job.slug} · {formatDate(job.created_at)} ·{' '}
+              <span class={job.status === 'failed' ? 'field__error' : ''}>{job.status === 'pending' ? 'waiting' : job.status}</span>
+            </summary>
+            {job.log && <pre class="job__log">{job.log}</pre>}
+          </details>
+        ))}
+      </section>
+    ) : (
+      <EmptyState title="Nothing yet"><p class="muted">Apps you install, update or remove show here.</p></EmptyState>
+    );
+
   return (
     <section class="card">
-      <h2 class="card__title">On this server</h2>
       {error && <Notice tone="error">{error}</Notice>}
       <div class="hub-version">
         <div>
@@ -236,13 +268,11 @@ function ServerApps({ onChange }: { onChange: () => void }) {
             {hub.busy ? `Updating to ${hub.latest}…` : hub.update_available ? `${hub.latest} is ready.${hub.notes ? ` ${hub.notes}` : ''}` : hub.latest ? 'Up to date.' : "The catalog doesn't list a StudioHub version yet."}
           </div>
         </div>
-        {hub.update_available && !hub.busy && <Button variant="primary" disabled={working} onClick={updateHub}>Update StudioHub</Button>}
+        <span class="row-actions">
+          {catalog.refreshable && <Button busy={checking} disabled={working} onClick={check}>Check for new apps and versions</Button>}
+          {hub.update_available && !hub.busy && <Button variant="primary" disabled={working} onClick={updateHub}>Update StudioHub</Button>}
+        </span>
       </div>
-      <fieldset class="hub-updates">
-        <legend class="small">When there's a new StudioHub</legend>
-        <label class="small"><input type="radio" name="hub-updates" checked={hub.updates === 'notify'} onChange={() => setUpdates('notify')} /> Tell me, and I'll update it here</label>
-        <label class="small"><input type="radio" name="hub-updates" checked={hub.updates === 'auto'} onChange={() => setUpdates('auto')} /> Update it automatically</label>
-      </fieldset>
       {catalog.data.length ? (
         <table class="table table--plain">
           <tbody>
@@ -275,25 +305,7 @@ function ServerApps({ onChange }: { onChange: () => void }) {
       ) : (
         <p class="muted small">{catalog.refreshable ? 'No apps are available yet.' : 'No app catalog is set up on this server.'}</p>
       )}
-      {catalog.refreshable && (
-        <p>
-          <Button variant="plain" busy={checking} disabled={working} onClick={check}>Check for new apps and versions</Button>
-        </p>
-      )}
-      {installs.data.length > 0 && (
-        <>
-          <h3 class="small muted">Recent changes</h3>
-          {installs.data.slice(0, 5).map((job) => (
-            <details key={job.id} class="job" open={job.status === 'failed' || job.status === 'running'}>
-              <summary>
-                {JOB_NAMES[job.type]} {job.slug} · {formatDate(job.created_at)} ·{' '}
-                <span class={job.status === 'failed' ? 'field__error' : ''}>{job.status === 'pending' ? 'waiting' : job.status}</span>
-              </summary>
-              {job.log && <pre class="job__log">{job.log}</pre>}
-            </details>
-          ))}
-        </>
-      )}
+      {latest && <p class="small muted">Last change: {JOB_NAMES[latest.type]} {latest.slug}, {latest.status === 'pending' ? 'waiting' : latest.status}</p>}
     </section>
   );
 }

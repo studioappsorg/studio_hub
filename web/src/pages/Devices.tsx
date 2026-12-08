@@ -1,9 +1,11 @@
 import { useState } from 'preact/hooks';
 import { api, type Device } from '../api';
-import { Button, Checkbox, describe, formatDate, Loading, Notice, PageHeader, useLoad } from '../ui';
+import { useSession } from '../session';
+import { Button, Checkbox, describe, formatDate, Loading, Notice, useLoad } from '../ui';
 
 /** Where you're signed in, and signing out of any of them (design §10.2). */
 export function Devices() {
+  const { signOut } = useSession();
   const [data, reload] = useLoad(() => api<{ data: Device[]; new_device_email: boolean }>('/me/sessions'));
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -21,7 +23,6 @@ export function Devices() {
 
   return (
     <>
-      <PageHeader title="Signed-in devices" intro="Everywhere you're signed in at the moment." />
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
       <Loading result={data}>
         {() => {
@@ -31,14 +32,17 @@ export function Devices() {
             <>
               <DeviceList devices={data.data.data} busy={busy}
                           onEnd={(d) => run(() => api(`/me/sessions/${d.id}`, 'DELETE'), `Signed out ${d.device}.`)} />
-              {others.length > 1 && (
-                <div class="actions">
-                  <Button busy={busy} onClick={() => run(() => api('/me/sessions/end-others', 'POST'), 'Signed out every other device.')}>
+              {(
+                <div class="row-actions row-actions--left">
+                  {others.length > 1 && <Button busy={busy} onClick={() => run(() => api('/me/sessions/end-others', 'POST'), 'Signed out every other device.')}>
                     Sign out every other device
+                  </Button>}
+                  <Button busy={busy} onClick={() => confirm('Sign out on every device, including this one?') && run(() => api('/me/sign-out-everywhere', 'POST').then(signOut), '')}>
+                    Sign out everywhere
                   </Button>
                 </div>
               )}
-              <section class="card narrow">
+              <section class="card">
                 <h2 class="card__title">New sign-ins</h2>
                 <Checkbox
                   label="Email me when I sign in from a device I haven't used before"

@@ -500,7 +500,7 @@ def test_an_app_can_keep_its_own_sending(client: TestClient, settings: Settings,
 
 def test_setup_checklist_starts_with_the_business(client: TestClient, owner: dict[str, str]) -> None:
     steps = client.get("/_hub/me/attention", headers=owner).json()["checklist"]
-    assert [s["key"] for s in steps][:2] == ["business", "sending"]
+    assert [s["key"] for s in steps][:2] == ["business", "email"]
     client.put("/_hub/account/settings/profile", json=PROFILE, headers=owner)
     steps = client.get("/_hub/me/attention", headers=owner).json()["checklist"]
     assert next(s for s in steps if s["key"] == "business")["done"] is True

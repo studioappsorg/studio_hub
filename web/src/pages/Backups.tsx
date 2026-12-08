@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { api, type Backup } from '../api';
 import { useSession } from '../session';
-import { Button, Card, describe, EmptyState, Field, formatDate, Loading, Notice, PageHeader, Select, TextArea, useLoad, useSubmit } from '../ui';
+import { Button, Card, describe, EmptyState, Field, formatDate, Loading, Notice, Select, TextArea, useLoad, useSubmit } from '../ui';
 
 const KINDS = { scheduled: 'Daily', manual: 'Made by hand', 'before-restore': 'Just before a restore' } as const;
 
@@ -10,8 +10,8 @@ function size(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-/** Backups of every app's data in this account, restores, the export, and deleting the account. */
-export function Backups() {
+/** Backups of every app's data in this account, restores, and the export. */
+export function BackupList() {
   const { session } = useSession();
   const owner = session.user.role === 'owner';
   const [list, reload] = useLoad(() => api<{ data: Backup[] }>('/backups'));
@@ -32,22 +32,10 @@ export function Backups() {
 
   return (
     <>
-      <PageHeader
-        title="Backups"
-        intro="Every app's data in this account is backed up each day. Backups are kept for two weeks."
-        actions={
-          <>
-            {owner && (
-              <a class="btn" href="/_hub/account/export" download>
-                Download everything
-              </a>
-            )}
-            <Button variant="primary" busy={busy} onClick={() => run(() => api('/backups', 'POST'), 'Backed up.')}>
-              Back up now
-            </Button>
-          </>
-        }
-      />
+      <div class="row-actions row-actions--left tab-actions">
+        <Button variant="primary" busy={busy} onClick={() => run(() => api('/backups', 'POST'), 'Backed up.')}>Back up now</Button>
+        {owner && <a class="btn" href="/_hub/account/export" download>Download everything</a>}
+      </div>
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
       <Loading result={list}>
         {() =>
@@ -96,9 +84,6 @@ export function Backups() {
           )
         }
       </Loading>
-      {owner && session.mode !== 'hosted' && <BackupSettings />}
-      {owner && session.mode !== 'hosted' && <ServerBackups />}
-      {owner && <DeleteAccount />}
     </>
   );
 }
@@ -118,19 +103,20 @@ interface ServerSettings {
   set_on_server: string[];
 }
 
-/** Self-hosted owners: how often, how many, and the off-site copy, with a Test (design §9). */
-function BackupSettings() {
-  const [loaded, reload] = useLoad(() => api<ServerSettings>('/server/settings'));
+/** Self-hosted owners: how often and how many (design §9). */
+export function BackupSchedule() {
+  const [loaded] = useLoad(() => api<ServerSettings>('/server/settings'));
   return (
     <Loading result={loaded}>
-      {() => loaded.state === 'ready' && (
-        <>
-          <BackupForm current={loaded.data} />
-          <OffsiteForm current={loaded.data} onSaved={reload} />
-        </>
-      )}
+      {() => loaded.state === 'ready' && <><BackupForm current={loaded.data} /><ServerBackups /></>}
     </Loading>
   );
+}
+
+/** Self-hosted owners: a copy of each backup somewhere else. */
+export function OffsiteSettings() {
+  const [loaded, reload] = useLoad(() => api<ServerSettings>('/server/settings'));
+  return <Loading result={loaded}>{() => loaded.state === 'ready' && <OffsiteForm current={loaded.data} onSaved={reload} />}</Loading>;
 }
 
 function BackupForm({ current }: { current: ServerSettings }) {
@@ -171,7 +157,7 @@ function BackupForm({ current }: { current: ServerSettings }) {
         <summary class="small">Advanced: copy off the server with your own command</summary>
         <Field label="Copy each backup off the server with" value={command} onValue={setCommand} disabled={held('backup_command')}
                placeholder="rclone copy {path} b2:my-bucket/studio/{account}/{name}"
-               hint={held('backup_command') ? onServer : '{path} is the backup\'s folder, {account} whose it is and {name} the folder\'s name. The off-site form below writes this for you.'} />
+               hint={held('backup_command') ? onServer : '{path} is the backup\'s folder, {account} whose it is and {name} the folder\'s name. The Off-site copy tab writes this for you.'} />
         <Button busy={testing} disabled={!command.trim()} onClick={runTest}>Test the command</Button>
       </details>
       <div class="row-actions row-actions--left">
@@ -226,7 +212,7 @@ function OffsiteForm({ current, onSaved }: { current: ServerSettings; onSaved: (
       <p class="muted small">A copy of every backup somewhere other than this server, so a lost server doesn't mean lost data.</p>
       {o && <Notice tone="info">Copied to {o.kind === 'sftp' ? `${o.username}@${o.host}:${o.where}` : o.where} after each backup.</Notice>}
       {held && <Notice tone="info">The off-site command is set in the server's own settings. Change it there.</Notice>}
-      {!current.rclone && <Notice tone="info">This StudioHub doesn't include rclone yet. Update StudioHub, or use your own command under Advanced above.</Notice>}
+      {!current.rclone && <Notice tone="info">This StudioHub doesn't include rclone yet. Update StudioHub, or use your own command under Advanced on the Backup schedule tab.</Notice>}
       {error && <Notice tone="error">{error}</Notice>}
       {done && <Notice tone="success">{done}</Notice>}
       <fieldset class="locked" disabled={held || !current.rclone}>
@@ -300,7 +286,7 @@ function ServerBackups() {
   );
 }
 
-function DeleteAccount() {
+export function DeleteAccount() {
   const { session } = useSession();
   const [password, setPassword] = useState('');
   const { busy, error, onSubmit } = useSubmit(async () => {
@@ -309,7 +295,7 @@ function DeleteAccount() {
     location.reload();
   });
   return (
-    <form class="card form narrow danger-zone" onSubmit={onSubmit}>
+    <form class="card form danger-zone" onSubmit={onSubmit}>
       <h2 class="card__title">Delete this account</h2>
       <p class="muted small">
         Apps stop working for everyone here straight away. You have two weeks to change your mind; after that

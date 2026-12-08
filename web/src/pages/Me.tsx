@@ -1,66 +1,78 @@
 import { useState } from 'preact/hooks';
 import { api } from '../api';
 import { useSession } from '../session';
+import { Tabs } from '../tabs';
 import { Button, Field, Notice, PageHeader, useSubmit } from '../ui';
+import { Appearance } from './Appearance';
+import { Devices } from './Devices';
 
-/** Your own name, password, and signing out on every device. */
+/** Everything about the person signed in: name, password, devices and how things look. */
 export function Me() {
-  const { session, signOut } = useSession();
+  return (
+    <>
+      <PageHeader title="Your account" />
+      <Tabs label="Your account" tabs={[
+        ['/me', 'Details', () => <Details />],
+        ['/me/password', 'Password', () => <Password />],
+        ['/me/devices', 'Devices', () => <Devices />],
+        ['/me/appearance', 'Appearance', () => <Appearance />],
+      ]} />
+    </>
+  );
+}
+
+function Details() {
+  const { session, refresh } = useSession();
+  const owner = session.user.role === 'owner';
   const [name, setName] = useState(session.user.name);
-  const [saved, setSaved] = useState<string | null>(null);
-  const profile = useSubmit(async () => {
-    await api('/me', 'PATCH', { name });
-    setSaved('Name saved.');
+  const [email, setEmail] = useState(session.user.email);
+  const [password, setPassword] = useState('');
+  const [saved, setSaved] = useState(false);
+  const moving = email.trim().toLowerCase() !== session.user.email;
+  const { busy, error, onSubmit } = useSubmit(async () => {
+    setSaved(false);
+    await api('/me', 'PATCH', { name, ...(moving ? { email, current_password: password } : {}) });
+    setPassword('');
+    await refresh();
+    setSaved(true);
   });
+  return (
+    <form class="card form" onSubmit={onSubmit}>
+      <h2 class="card__title">Name and email</h2>
+      {error && <Notice tone="error">{error}</Notice>}
+      {saved && <Notice tone="success">Saved.</Notice>}
+      <div class="form-grid">
+        <Field label="Your name" value={name} onValue={setName} autoComplete="name" />
+        <Field label="Your email" type="email" value={email} onValue={setEmail} disabled={!owner} required
+               hint={owner ? 'You sign in with this.' : `You sign in with this. Ask ${session.owner_name || 'the owner'} to change it.`} />
+        {moving && <Field label="Your password, to change your email" type="password" value={password} onValue={setPassword} autoComplete="current-password" required />}
+      </div>
+      <div class="row-actions row-actions--left"><Button type="submit" variant="primary" busy={busy}>Save</Button></div>
+    </form>
+  );
+}
+
+function Password() {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
-  const password = useSubmit(async () => {
+  const [saved, setSaved] = useState(false);
+  const { busy, error, onSubmit } = useSubmit(async () => {
+    setSaved(false);
     await api('/me/password', 'POST', { current_password: current, new_password: next });
     setCurrent('');
     setNext('');
-    setSaved('Password changed. Your other devices have been signed out.');
+    setSaved(true);
   });
-  const everywhere = useSubmit(async () => {
-    if (!confirm('Sign out on every device, including this one?')) return;
-    await api('/me/sign-out-everywhere', 'POST');
-    await signOut();
-  });
-
   return (
-    <>
-      <PageHeader title="Your details" intro={session.user.email} />
-      {saved && <Notice tone="success">{saved}</Notice>}
-      <form class="card form narrow" onSubmit={profile.onSubmit}>
-        <h2 class="card__title">Name</h2>
-        {profile.error && <Notice tone="error">{profile.error}</Notice>}
-        <Field label="Your name" value={name} onValue={setName} autoComplete="name" />
-        <div>
-          <Button type="submit" busy={profile.busy}>
-            Save
-          </Button>
-        </div>
-      </form>
-      <form class="card form narrow" onSubmit={password.onSubmit}>
-        <h2 class="card__title">Password</h2>
-        {password.error && <Notice tone="error">{password.error}</Notice>}
+    <form class="card form" onSubmit={onSubmit}>
+      <h2 class="card__title">Change your password</h2>
+      {error && <Notice tone="error">{error}</Notice>}
+      {saved && <Notice tone="success">Password changed. Your other devices have been signed out.</Notice>}
+      <div class="form-grid">
         <Field label="Current password" type="password" value={current} onValue={setCurrent} autoComplete="current-password" required />
         <Field label="New password" type="password" hint="At least 10 characters." value={next} onValue={setNext} autoComplete="new-password" required />
-        <div>
-          <Button type="submit" busy={password.busy}>
-            Change password
-          </Button>
-        </div>
-      </form>
-      <form class="card form narrow" onSubmit={everywhere.onSubmit}>
-        <h2 class="card__title">Signed in somewhere you shouldn't be?</h2>
-        <p class="muted small">This signs you out on every computer and phone, including this one.</p>
-        {everywhere.error && <Notice tone="error">{everywhere.error}</Notice>}
-        <div>
-          <Button type="submit" variant="danger" busy={everywhere.busy}>
-            Sign out everywhere
-          </Button>
-        </div>
-      </form>
-    </>
+      </div>
+      <div class="row-actions row-actions--left"><Button type="submit" variant="primary" busy={busy}>Change password</Button></div>
+    </form>
   );
 }

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from email.utils import parseaddr
 from typing import Any
 
 from pydantic import ValidationError
@@ -113,7 +114,7 @@ def used_by(conn: sqlite3.Connection, account_id: str) -> dict[str, list[str]]:
 
 
 def role_apps(conn: sqlite3.Connection, account_id: str) -> list[dict[str, Any]]:
-    """The hub's roles, then each app's, with their default names, for Business > Role names."""
+    """The hub's roles, then each app's, with their default names, for People > Role names."""
     listed: list[dict[str, Any]] = [{"slug": "_hub", "name": "StudioHub", "roles": HUB_ROLES}]
     for app in apps.account_apps(conn, account_id):
         manifest = apps.manifest_of(app)
@@ -190,6 +191,25 @@ def save(conn: sqlite3.Connection, account_id: str, name: str, given: dict[str, 
     )
     changed(conn, account_id, [name])
     return value
+
+
+def use_mail_server(
+    conn: sqlite3.Connection,
+    account_id: str,
+    smtp: dict[str, Any],
+    mail_from: str,
+    reply_to: str | None,
+    by: str | None,
+) -> None:
+    """Self-hosted: the server's mail is the only mail there is (decided 6 Dec). The apps, Campaign's
+    bulk sending included, get the same server, and none keeps its own. Call inside a transaction."""
+    value = section(conn, account_id, "sending").model_dump(mode="json")
+    name, address = parseaddr(mail_from)
+    value |= {"method": "smtp", "smtp": smtp, "from_name": name, "from_email": address}
+    if reply_to is not None:
+        value["reply_to"] = reply_to or None
+    conn.execute("UPDATE account_apps SET own_sending = 0 WHERE account_id = ?", (account_id,))
+    save(conn, account_id, "sending", value, by)
 
 
 def set_admin_areas(conn: sqlite3.Connection, account_id: str, chosen: dict[str, bool]) -> dict[str, bool]:
@@ -313,6 +333,8 @@ def _differences(conn: sqlite3.Connection, account_id: str, offered: dict[str, A
     have = stored(conn, account_id)
     found = []
     for name, value in offered.items():
+        if name == "sending":
+            continue  # email is set up in one place: Settings > Email
         secrets = set(SECRET_FIELDS.get(name, ()))
         theirs = _flat(value)
         if name not in have:

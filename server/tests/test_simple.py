@@ -1,0 +1,107 @@
+"""0.9: one mail server for everything, and people's names and emails set by the owner."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi.testclient import TestClient
+
+from studiohub import business
+from studiohub.config import Settings
+from studiohub.db import connect
+
+from .conftest import CaptureMailer, accept_invite
+
+MAIL = {
+    "host": "smtp.example.com",
+    "username": "acme",
+    "password": "pw",
+    "mail_from": "Acme <hello@example.com>",
+    "reply_to": "replies@example.com",
+    "send_test_to": "ada@example.com",
+}
+
+
+class Works:
+    def __init__(self, settings: Settings) -> None: ...
+
+    def send(self, email: Any) -> None: ...
+
+
+def test_one_mail_server_for_everything(
+    client: TestClient, with_apps: dict[str, str], settings: Settings
+) -> None:
+    client.app.state.smtp_factory = Works  # type: ignore[attr-defined]
+    conn = connect(settings.database_path)
+    account = conn.execute("SELECT id FROM accounts").fetchone()["id"]
+    other = {"method": "smtp", "from_email": "old@example.com", "smtp": {"host": "old.example.com"}}
+    client.put("/_hub/account/settings/sending", json=other, headers=with_apps)
+    conn.execute("UPDATE account_apps SET own_sending = 1")
+    conn.commit()
+    mail = client.get("/_hub/server/settings", headers=with_apps).json()["mail"]
+    assert mail["apps_use"] == "old.example.com"
+    assert mail["host"] == "old.example.com"  # none set for the server: start from the apps'
+    assert "password" not in mail
+
+    assert client.put("/_hub/server/settings/mail", json=MAIL, headers=with_apps).status_code == 200
+    sending = business.section(conn, account, "sending")
+    assert (sending.method, sending.smtp.host, sending.smtp.password) == ("smtp", "smtp.example.com", "pw")
+    assert (sending.from_name, str(sending.from_email)) == ("Acme", "hello@example.com")
+    assert str(sending.reply_to) == "replies@example.com"
+    assert not conn.execute("SELECT 1 FROM account_apps WHERE own_sending = 1").fetchone()
+    assert "STUDIOHUB_SMTP_HOST=smtp.example.com" in settings.settings_file.read_text()
+
+
+def test_a_bad_from_address_saves_nothing(
+    client: TestClient, owner: dict[str, str], settings: Settings
+) -> None:
+    client.app.state.smtp_factory = Works  # type: ignore[attr-defined]
+    bad = client.put(
+        "/_hub/server/settings/mail", json={**MAIL, "mail_from": "Acme <nonsense>"}, headers=owner
+    )
+    assert bad.status_code == 422
+    assert not settings.settings_file.exists()
+
+
+def _add(client: TestClient, headers: dict[str, str], email: str, role: str = "user") -> str:
+    body = {"email": email, "name": "Sam", "role": role}
+    return str(client.post("/_hub/users", json=body, headers=headers).json()["id"])
+
+
+def test_the_owner_changes_a_persons_email(
+    client: TestClient, owner: dict[str, str], mailer: CaptureMailer
+) -> None:
+    sam = _add(client, owner, "wrong@example.com")
+    old_link = mailer.sent[-1].text
+    mailer.sent.clear()
+    changed = client.patch(f"/_hub/users/{sam}", json={"email": "Sam@Example.com"}, headers=owner)
+    assert changed.json()["email"] == "sam@example.com"
+    assert [m.to for m in mailer.sent] == ["wrong@example.com", "sam@example.com"]  # told, and invited again
+    assert mailer.sent[1].text != old_link
+    _add(client, owner, "jo@example.com")
+    taken = client.patch(f"/_hub/users/{sam}", json={"email": "jo@example.com"}, headers=owner)
+    assert taken.status_code == 409
+
+
+def test_an_owner_needs_their_password_to_change_their_own(client: TestClient, owner: dict[str, str]) -> None:
+    me = client.get("/_hub/session").json()["user"]
+    body = {"name": me["name"], "email": "new@example.com"}
+    assert client.patch("/_hub/me", json=body, headers=owner).status_code == 422
+    wrong = {**body, "current_password": "not my password"}
+    assert client.patch("/_hub/me", json=wrong, headers=owner).status_code == 422
+    assert client.patch("/_hub/me", json={"name": "Ada L"}, headers=owner).json()["email"] == me["email"]
+
+
+def test_an_owner_changes_their_own_email(client: TestClient, owner: dict[str, str]) -> None:
+    body = {"name": "Ada", "email": "new@example.com", "current_password": "correct horse battery"}
+    assert client.patch("/_hub/me", json=body, headers=owner).json()["email"] == "new@example.com"
+
+
+def test_only_owners_change_emails(client: TestClient, owner: dict[str, str], mailer: CaptureMailer) -> None:
+    sam = _add(client, owner, "sam@example.com")
+    _add(client, owner, "cy@example.com", "admin")
+    admin = accept_invite(client, mailer, "cy@example.com", "cy's new password")
+    theirs = client.patch(f"/_hub/users/{sam}", json={"email": "x@example.com"}, headers=admin)
+    own = {"name": "Cy", "email": "x@example.com", "current_password": "cy's new password"}
+    assert theirs.status_code == 403
+    assert client.patch("/_hub/me", json=own, headers=admin).status_code == 403

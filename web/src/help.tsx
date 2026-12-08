@@ -28,16 +28,16 @@ const HELP: Array<[pattern: string, help: Help]> = [
     body: (
       <>
         <p>Everyone who can sign in, and the apps each person can open.</p>
-        <p>To add someone, press <strong>Invite someone</strong>. They get an email with a link to choose a password.</p>
+        <p>To add someone, press <strong>Add someone</strong>. They get an email with a link to choose a password.</p>
         <p>Open a person to choose their apps, or to suspend or remove them.</p>
       </>
     ),
   }],
   ['/people/new', {
-    title: 'Inviting someone',
+    title: 'Adding someone',
     body: (
       <>
-        <p>Enter their email and choose the apps they'll use. You can change this later.</p>
+        <p>Enter their name and email, and choose the apps they'll use. You can change this later.</p>
         <p><strong>Admins</strong> can manage people and apps. <strong>Users</strong> just use the apps they're given.</p>
       </>
     ),
@@ -77,7 +77,7 @@ const HELP: Array<[pattern: string, help: Help]> = [
     title: 'One person',
     body: (
       <>
-        <p>Tick an app to let them open it, and pick their role in it. Changes reach the app within seconds.</p>
+        <p>On Apps, choose which apps they can open and their role in each. Changes reach the app within seconds.</p>
         <p>Suspending stops them signing in but keeps everything. Removing deletes them from every app.</p>
       </>
     ),
@@ -87,11 +87,11 @@ const HELP: Array<[pattern: string, help: Help]> = [
     body: (
       <>
         <p>The apps installed here. Add one from the list and it's ready for your team in a minute or two.</p>
-        <p>Updates show here when they're ready. You can choose to have StudioHub update itself.</p>
+        <p>Updates show under <strong>Add or update</strong>. Settings has a tab for updating automatically.</p>
       </>
     ),
   }],
-  ['/backups', {
+  ['/settings/backups', {
     title: 'Backups',
     body: (
       <>
@@ -100,25 +100,7 @@ const HELP: Array<[pattern: string, help: Help]> = [
       </>
     ),
   }],
-  ['/server/email', {
-    title: 'Email',
-    body: (
-      <>
-        <p>The mail server StudioHub uses to send invites and password resets.</p>
-        <p>Your email provider gives you these details. They're often under "SMTP" in its settings.</p>
-      </>
-    ),
-  }],
-  ['/server', {
-    title: 'Server',
-    body: (
-      <>
-        <p>This server's settings in one place: its address, email, backups, updates and support access.</p>
-        <p>Open any of them to change it. Only owners can.</p>
-      </>
-    ),
-  }],
-  ['/server/updates', {
+  ['/settings/updates', {
     title: 'Updates',
     body: (
       <>
@@ -128,7 +110,7 @@ const HELP: Array<[pattern: string, help: Help]> = [
       </>
     ),
   }],
-  ['/server/domain', {
+  ['/settings/domain', {
     title: 'Domain',
     body: (
       <>
@@ -143,22 +125,11 @@ const HELP: Array<[pattern: string, help: Help]> = [
     body: (
       <>
         <p>Your business's details, entered once here. Every app that uses them shows them, and they can't be changed in the apps.</p>
-        <p>Choose your country and press <strong>Fill in the usual</strong> to start with the right currency, dates and tax.</p>
-        <p>The previews show how an invoice and an email will look.</p>
+        <p>On <strong>Country and money</strong>, choose your country and press <strong>Fill in the usual</strong> to start with the right currency, dates and tax.</p>
       </>
     ),
   }],
-  ['/business/sending', {
-    title: 'Sending email',
-    body: (
-      <>
-        <p>Invoices, booking reminders and form replies go out this way. Set it up once and every app uses it.</p>
-        <p>Your email provider gives you these details, often under "SMTP". Press <strong>Send a test</strong> to check them.</p>
-        <p>The list shows every email your apps sent. One that didn't send can be sent again.</p>
-      </>
-    ),
-  }],
-  ['/business/roles', {
+  ['/people/roles', {
     title: 'Role names',
     body: (
       <>
@@ -176,22 +147,13 @@ const HELP: Array<[pattern: string, help: Help]> = [
       </>
     ),
   }],
-  ['/history', {
+  ['/settings/history', {
     title: 'History',
     body: (
       <>
         <p>Every change made here: who made it, when, and from which device.</p>
         <p>Use <strong>Who</strong> and <strong>What</strong> to narrow it down, or download it as a spreadsheet.</p>
         <p>Entries are kept for a year.</p>
-      </>
-    ),
-  }],
-  ['/me/devices', {
-    title: 'Signed-in devices',
-    body: (
-      <>
-        <p>Every computer, phone and tablet you're signed in on.</p>
-        <p>Don't recognise one? Sign it out, then change your password from Your details.</p>
       </>
     ),
   }],
@@ -206,12 +168,77 @@ const HELP: Array<[pattern: string, help: Help]> = [
     ),
   }],
   ['/me', {
-    title: 'Your details',
-    body: <p>Your name and password. If you think someone else is signed in as you, sign out everywhere.</p>,
+    title: 'Your account',
+    body: (
+      <>
+        <p>Your name and email, your password, where you're signed in, and how everything looks for you.</p>
+      </>
+    ),
+  }],
+  ['/me/devices', {
+    title: 'Your devices',
+    body: (
+      <>
+        <p>Everywhere you're signed in. Don't recognise one? Sign it out, then change your password.</p>
+      </>
+    ),
+  }],
+  ['/settings/email', {
+    title: 'Email',
+    body: (
+      <>
+        <p>One mail server for everything: invites, password resets and all your apps.</p>
+        <p>Your email provider gives you these details, often under "SMTP".</p>
+        <p><strong>Send a test and save</strong> checks they work first. Nothing changes if the test fails.</p>
+      </>
+    ),
+  }],
+  ['/settings/sent', {
+    title: 'Sent email',
+    body: (
+      <>
+        <p>Every email your apps sent. One that didn't go can be sent again.</p>
+      </>
+    ),
+  }],
+  ['/settings/backup-settings', {
+    title: 'Backup schedule',
+    body: (
+      <>
+        <p>How often everything is backed up, and how many backups to keep.</p>
+      </>
+    ),
+  }],
+  ['/settings/offsite', {
+    title: 'Off-site copy',
+    body: (
+      <>
+        <p>Copies each backup somewhere else, so losing this server doesn't mean losing your data.</p>
+      </>
+    ),
+  }],
+  ['/settings/account', {
+    title: 'Account',
+    body: (
+      <>
+        <p>Let support in, or close this account.</p>
+      </>
+    ),
+  }],
+  ['/people/admins', {
+    title: 'What admins can change',
+    body: (
+      <>
+        <p>You can always change everything. Tick what admins may change too.</p>
+      </>
+    ),
   }],
 ];
 
 export function helpFor(path: string): Help {
-  for (const [pattern, help] of HELP) if (pattern === path || match(pattern, path)) return help;
+  for (const [pattern, help] of HELP) if (pattern === path) return help;
+  for (const [pattern, help] of HELP) if (match(pattern, path)) return help;
+  const top = `/${path.split('/')[1]}`;
+  for (const [pattern, help] of HELP) if (pattern === top) return help;
   return { title: 'Help', body: <p>Use the toolbar at the top to move between sections.</p> };
 }

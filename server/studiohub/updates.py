@@ -1,4 +1,4 @@
-"""How StudioHub and each app take new versions (design §9, Server > Updates). Self-hosted only.
+"""How StudioHub and each app take new versions (design §9, Settings > Updates). Self-hosted only.
 
 Each of them either updates automatically or says when there's a new version (the default), and
 can always be updated by hand on the Apps screen. Automatic updates happen inside an update window,

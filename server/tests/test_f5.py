@@ -152,7 +152,9 @@ def test_one_search_finds_the_customer_everywhere(client: TestClient, searching:
         "link": "/ledger/",
         "app": "ledger",
     } in screens
-    assert client.get("/_hub/me/search", params={"q": "backups"}).json()["hub"][0]["link"] == "/backups"
+    assert (
+        client.get("/_hub/me/search", params={"q": "backups"}).json()["hub"][0]["link"] == "/settings/backups"
+    )
     assert client.get("/_hub/me/search", params={"q": ""}).status_code == 422
 
 
@@ -163,7 +165,7 @@ def test_no_access_means_no_results(client: TestClient, searching: Apps) -> None
     assert {slug for slug, _ in searching.asked} == {"forms"}  # they weren't even asked
     assert not any(r["type"] == "person" for r in body["hub"])  # people are for admins
     assert not any(
-        r["link"] in ("/backups", "/people")
+        r["link"] in ("/settings/backups", "/people")
         for r in client.get("/_hub/me/search", params={"q": "people backups"}).json()["hub"]
     )
     assert client.get("/_hub/me/search", params={"q": "open forms"}).json()["hub"][0]["link"] == "/forms/"

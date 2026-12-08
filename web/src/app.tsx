@@ -1,18 +1,12 @@
-import { SettingsGate, Workspace } from '@studioapps/ui';
+import { Workspace } from '@studioapps/ui';
 import { useEffect, useState } from 'preact/hooks';
 import { api, onSessionEnded, setCsrfToken, type AppTile, type Attention, type Session, type SessionInfo } from './api';
 import { AppBar } from './nav';
 import { AboutThisScreen, countsBySection, NeedsAttention } from './panels';
 import { Apps } from './pages/Apps';
-import { Backups, DeletionBanner } from './pages/Backups';
-import { Business, Joining, RoleNames, Sending } from './pages/Business';
+import { DeletionBanner } from './pages/Backups';
+import { Business } from './pages/Business';
 import { Dashboard } from './pages/Dashboard';
-import { Devices } from './pages/Devices';
-import { DomainSettings } from './pages/Domain';
-import { EmailSettings } from './pages/EmailSettings';
-import { ServerOverview, UpdateSettings } from './pages/Server';
-import { History } from './pages/History';
-import { Appearance } from './pages/Appearance';
 import { Automations } from './pages/Automations';
 import { AutomationEditor } from './pages/AutomationEditor';
 import { InviteUser } from './pages/InviteUser';
@@ -21,10 +15,11 @@ import { Me } from './pages/Me';
 import { NoAccess } from './pages/NoAccess';
 import { NotFound } from './pages/NotFound';
 import { ChoosePassword, Forgot } from './pages/Public';
+import { Settings } from './pages/Settings';
 import { Setup } from './pages/Setup';
 import { NoSuchAccount, Signup } from './pages/Signup';
 import { UserDetail } from './pages/UserDetail';
-import { Users } from './pages/Users';
+import { People } from './pages/Users';
 import { match, navigate, usePath } from './router';
 import { look } from './look';
 import { SessionContext, useSession } from './session';
@@ -115,7 +110,7 @@ export function App() {
         await check();
       };
       return (
-        <SessionContext.Provider value={{ session: state.session, signOut }}>
+        <SessionContext.Provider value={{ session: state.session, signOut, refresh: check }}>
           <Shell />
         </SessionContext.Provider>
       );
@@ -123,14 +118,21 @@ export function App() {
   }
 }
 
-/** Addresses from before the toolbar (hub 0.1): bookmarks and old emails still work. */
+/** Where screens used to be: bookmarks and old emails still work. */
 const MOVED: Array<[from: string, to: (params: Record<string, string>) => string]> = [
   ['/account', () => '/people'],
   ['/account/users/new', () => '/people/new'],
   ['/account/users/:id', (p) => `/people/${p.id}`],
   ['/account/apps', () => '/apps'],
-  ['/account/backups', () => '/backups'],
-  ['/account/email', () => '/server/email'],
+  ['/account/backups', () => '/settings/backups'],
+  ['/account/email', () => '/settings/email'],
+  // Before 0.9
+  ['/backups', () => '/settings/backups'],
+  ['/history', () => '/settings/history'],
+  ['/business/sending', () => '/settings/email'],
+  ['/business/roles', () => '/people/roles'],
+  ['/server', () => '/settings'],
+  ['/server/:tab', (p) => `/settings/${p.tab}`],
 ];
 
 export function movedTo(path: string): string | null {
@@ -149,7 +151,6 @@ function Shell() {
   const { session } = useSession();
   const role = session.user.role;
   const admin = role === 'owner' || role === 'admin';
-  const selfHosted = session.mode !== 'hosted';
   const [attention, reloadAttention] = useLoad(() => api<Attention>('/me/attention'));
   const [apps] = useLoad(() => api<{ data: AppTile[] }>('/me/apps'));
 
@@ -167,51 +168,22 @@ function Shell() {
   if (moved) return null;
 
   let page;
+  const top = `/${path.split('/')[1]}`;
   const person = match('/people/:id', path);
   const automation = match('/automations/:id', path);
   if (path === '/') page = <Dashboard />;
-  else if (path === '/me') page = <Me />;
-  else if (path === '/me/devices') page = <Devices />;
-  else if (path === '/me/appearance') page = <Appearance />;
+  else if (top === '/me') page = <Me />;
   else if (path === '/no-access') page = <NoAccess />;
-  else if (admin && path === '/people') page = <Users />;
   else if (admin && path === '/people/new') page = <InviteUser />;
+  else if (admin && ['/people', '/people/roles', '/people/admins'].includes(path)) page = <People />;
   else if (admin && person) page = <UserDetail id={person.id!} />;
-  else if (admin && path === '/apps') page = <Apps />;
-  else if (admin && path === '/backups') page = <Backups />;
-  else if (admin && path === '/history') page = <History />;
+  else if (admin && top === '/apps') page = <Apps />;
   // Run history (/automations/runs) is the next release; until then its links land on the list.
   else if (admin && (path === '/automations' || path === '/automations/runs')) page = <Automations />;
   else if (admin && path === '/automations/new') page = <AutomationEditor key="new" />;
   else if (admin && automation?.id?.startsWith('aut_')) page = <AutomationEditor key={automation.id} id={automation.id} />;
-  else if (admin && path === '/business') page = <Business />;
-  else if (admin && path === '/business/sending') page = <Sending />;
-  else if (admin && path === '/business/roles') page = <RoleNames />;
-  else if (admin && path === '/business/joining') page = <Joining />;
-  else if (admin && selfHosted && path === '/server/email')
-    page = (
-      <SettingsGate allowed={role === 'owner'} owner={session.owner_name}>
-        <EmailSettings />
-      </SettingsGate>
-    );
-  else if (admin && selfHosted && path === '/server')
-    page = (
-      <SettingsGate allowed={role === 'owner'} owner={session.owner_name}>
-        <ServerOverview />
-      </SettingsGate>
-    );
-  else if (admin && selfHosted && path === '/server/updates')
-    page = (
-      <SettingsGate allowed={role === 'owner'} owner={session.owner_name}>
-        <UpdateSettings />
-      </SettingsGate>
-    );
-  else if (admin && selfHosted && path === '/server/domain')
-    page = (
-      <SettingsGate allowed={role === 'owner'} owner={session.owner_name}>
-        <DomainSettings />
-      </SettingsGate>
-    );
+  else if (admin && top === '/business') page = <Business />;
+  else if (admin && top === '/settings') page = <Settings />;
   else page = <NotFound />;
 
   const items = attention.state === 'ready' ? attention.data.items.length : 0;
@@ -221,9 +193,9 @@ function Shell() {
       <DeletionBanner />
       <Workspace
         left={{ title: 'Needs attention', count: items, body: <NeedsAttention attention={attention} apps={apps} onChanged={reloadAttention} /> }}
-        right={{ title: 'About this screen', body: <AboutThisScreen path={path} /> }}
+        right={{ title: 'Help', body: <AboutThisScreen path={path} /> }}
       >
-        <main class="content" id="main">{page}</main>
+        <main class="content" id="main" key={person || automation ? path : top}><div class="content__page">{page}</div></main>
       </Workspace>
     </div>
   );

@@ -121,7 +121,7 @@ def attention_items(
                     "no-backup",
                     "warning",
                     f"No backup for {BACKUP_STALE_DAYS} days",
-                    "/backups",
+                    "/settings/backups",
                     "Back up now, then check why the daily backup isn't running.",
                 )
             )
@@ -185,7 +185,7 @@ def attention_items(
                 "mail-failed",
                 "danger",
                 f"{bounced} {_plural(bounced, "email wasn't", "emails weren't")} sent",
-                "/business/sending",
+                "/settings/sent",
                 "See why in the sent email list, then send them again.",
             )
         )
@@ -223,23 +223,14 @@ def setup_checklist(settings: Settings, conn: sqlite3.Connection, account_id: st
             "done": bool(profile.business_name),
         },
         {
-            "key": "sending",
-            "label": "Choose how email is sent",
-            "href": "/business/sending",
-            # Self-hosted, the server's mail also sends the apps' email until the account has its own.
+            "key": "email",
+            "label": "Set up email",
+            "href": "/settings/email",
             "done": bool(business.section(conn, account_id, "sending").ready)
-            or (not settings.hosted and bool(settings.smtp_host)),
+            if settings.hosted
+            else bool(settings.smtp_host),
         },
     ]
-    if not settings.hosted:
-        steps.append(
-            {
-                "key": "email",
-                "label": "Set up email for invites",
-                "href": "/server/email",
-                "done": bool(settings.smtp_host),
-            }
-        )
     steps.append(
         {
             "key": "first-app",
@@ -260,7 +251,7 @@ def setup_checklist(settings: Settings, conn: sqlite3.Connection, account_id: st
         {
             "key": "backups",
             "label": "Make your first backup",
-            "href": "/backups",
+            "href": "/settings/backups",
             "done": _value(conn, "SELECT 1 FROM backups WHERE account_id = ? LIMIT 1", account_id) == 1,
         }
     )

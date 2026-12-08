@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { api } from '../api';
-import { Button, ConfirmDangerous, describe, Field, formatDate, Loading, Notice, PageHeader, useLoad, useSubmit } from '../ui';
+import { Button, ConfirmDangerous, describe, Field, formatDate, Loading, Notice, useLoad, useSubmit } from '../ui';
 
 interface DomainView {
   domain: string;
@@ -28,14 +28,11 @@ interface Moved {
   restarting: boolean;
 }
 
-/** Server > Domain: move StudioHub and its apps to a new address, or back within 30 days. */
+/** Settings > Domain: move StudioHub and its apps to a new address, or back within 30 days. */
 export function DomainSettings() {
   const [loaded] = useLoad(() => api<DomainView>('/server/domain'));
   return (
-    <>
-      <PageHeader title="Domain" intro="The address your team uses for StudioHub and every app in it." />
-      <Loading result={loaded}>{() => loaded.state === 'ready' && <DomainForm current={loaded.data} />}</Loading>
-    </>
+    <Loading result={loaded}>{() => loaded.state === 'ready' && <DomainForm current={loaded.data} />}</Loading>
   );
 }
 
@@ -127,7 +124,7 @@ function DomainForm({ current }: { current: DomainView }) {
         )}
       </div>
 
-      <form class="card form narrow" onSubmit={check?.ok ? (e) => { e.preventDefault(); setError(null); setConfirming('change'); } : dns.onSubmit}>
+      <form class="card form" onSubmit={check?.ok ? (e) => { e.preventDefault(); setError(null); setConfirming('change'); } : dns.onSubmit}>
         <h2>Move to a new domain</h2>
         <p class="muted">
           Your apps move with StudioHub. The old address sends people to the new one for 30 days, and you can go back
