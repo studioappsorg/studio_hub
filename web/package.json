@@ -1,6 +1,6 @@
 {
   "name": "studiohub-web",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -8,7 +8,8 @@
   "scripts": {
     "dev": "node scripts/build.mjs --watch",
     "build": "node scripts/build.mjs",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "@studioapps/ui": "https://github.com/studioappsorg/studioapps-common/releases/download/v0.1.0/studioapps-ui-0.1.0.tgz",

@@ -51,4 +51,4 @@
 .shb-glass { width: 11px; height: 11px; border: 1.6px solid currentColor; border-radius: 50%; position: relative; flex: none; }
 .shb-glass::after { content: ""; position: absolute; width: 5px; height: 1.6px; background: currentColor; right: -4px; bottom: -2px; transform: rotate(45deg); }
 .shb-kbd { font: 500 11px/1 inherit; padding: 2px 5px; border: 1px solid var(--shb-border); border-radius: 4px; color: var(--shb-muted); }
-@media (max-width: 640px) { .shb-search { min-width: 0; } .shb-search-label, .shb-kbd { display: none; } }
+@media (max-width: 640px) { .shb-look { display: none; } .shb-search { min-width: 0; } .shb-search-label, .shb-kbd { display: none; } }

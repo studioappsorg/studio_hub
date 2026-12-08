@@ -11,7 +11,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Request, Response
 from pydantic import EmailStr, Field
 
-from .. import accounts, apps, audit, imports, install, jobs, links, messages, usernames
+from .. import accounts, apps, audit, imports, install, jobs, links, looks, messages, usernames
 from ..config import Settings
 from ..db import transaction
 from ..deps import Db, Person, SessionCookie, client_ip, signed_in
@@ -68,6 +68,7 @@ def _session_body(conn: Db, session: accounts.Session) -> dict[str, Any]:
         "user": accounts.public_user(user),
         "account": accounts.public_account(account),
         "csrf_token": session.csrf_token,
+        "look": looks.get(conn, session.user_id),
         # Who to ask about things only the owner can change ("Ask Sam Lee").
         "owner_name": (owner["name"] or owner["email"]) if owner else None,
     }

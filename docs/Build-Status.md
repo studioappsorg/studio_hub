@@ -16,6 +16,22 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 | F6 | Automations engine (hub 0.8.0, all five apps) | Release 1 of 4 built: the hub's engine |
 | F7–F10 | | Not started |
 
+### Appearance (hub 0.8.2)
+
+Everyone can choose their own look for StudioHub and every app, at **name menu → Appearance**
+(`/me/appearance`; also linked from the bar in every app):
+- light, dark or match my device; three light backgrounds and three dark;
+- one accent colour: twelve, their own, or each app's own colour (the default);
+- buttons under forms and sections on the left or right.
+
+Choices are kept per person (`looks` table, `/_hub/me/look`). `static/look.js` works the colours out
+in the browser and sets the `--ui-*` tokens; apps get it inside `/_hub/bar.js`, so they need no
+release. Anyone who hasn't chosen sees no change.
+
+Tested: pytest; `npm test` in `web/` (text contrast of 4.5:1 for 76 accents on all six backgrounds);
+the hub's screens in Chrome; and the colours and button rows against all seven apps' stylesheets.
+Not yet tried in running apps behind the gateway.
+
 ### F0: shared UI kit and the two-panel shell (hub 0.2.0)
 
 **studioapps-common 0.1.0** ([studioappsorg/studioapps-common](https://github.com/studioappsorg/studioapps-common)):

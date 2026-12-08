@@ -3,6 +3,7 @@
 import {
   Brand, Menu, MenuAction, MenuLink, PanelButtons, settingsItem, Toolbar, useTheme, type ToolbarItem,
 } from '@studioapps/ui';
+import { look, saveLook, useLook } from './look';
 import { navigate } from './router';
 import { useSession } from './session';
 
@@ -66,7 +67,15 @@ function SearchButton() {
 
 export function AppBar({ path, counts }: { path: string; counts: Record<string, number> }) {
   const { session, signOut } = useSession();
-  const [theme, setTheme] = useTheme();
+  const [standardTheme, setTheme] = useTheme();
+  const mine = useLook();
+  const theme = mine ? (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light') : standardTheme;
+  const switchTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    if (!mine) return setTheme(next);
+    look()?.set({ ...mine, mode: next });
+    void saveLook({ ...mine, mode: next }).catch(() => undefined);
+  };
   const who = session.user.name || session.user.email;
   return (
     <Toolbar
@@ -80,9 +89,10 @@ export function AppBar({ path, counts }: { path: string; counts: Record<string, 
           <Menu label={<span class="app-bar__who">{who} · {session.account.display_name}</span>} align="right" path={path}>
             <MenuLink href="/me" label="Your details" hint="Name and password" />
             <MenuLink href="/me/devices" label="Signed-in devices" hint="Where you're signed in" />
+            <MenuLink href="/me/appearance" label="Appearance" hint="Colours, light or dark, and buttons" />
             <MenuAction
               label={theme === 'dark' ? 'Use the light theme' : 'Use the dark theme'}
-              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              onClick={switchTheme}
             />
             <MenuAction label="Sign out" onClick={() => void signOut().then(() => navigate('/', { replace: true }))} />
           </Menu>

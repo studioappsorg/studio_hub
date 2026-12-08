@@ -7,6 +7,8 @@
  * thrown as ApiError.
  */
 
+import type { Look } from './look';
+
 export interface FieldError {
   location: string;
   message: string;
@@ -122,6 +124,8 @@ export interface SessionInfo {
   csrf_token: string | null;
   /** The owner's name or email, for "Ask …" on things only they can change. Signed in only. */
   owner_name?: string | null;
+  /** How they like things to look; null for the standard look. Signed in only. */
+  look?: Look | null;
 }
 
 /** A signed-in session: everything present. */

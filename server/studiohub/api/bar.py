@@ -6,16 +6,24 @@ from __future__ import annotations
 from pathlib import Path
 
 from fastapi import APIRouter
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 
 router = APIRouter(include_in_schema=False)
 _STATIC = Path(__file__).resolve().parents[1] / "static"
 
 
 @router.get("/bar.js")
-def bar_js() -> FileResponse:
+def bar_js() -> Response:
+    """The person's look first (look.js), so an app is in their colours before the bar appears."""
+    script = "\n".join((_STATIC / name).read_text(encoding="utf-8") for name in ("look.js", "bar.js"))
+    return Response(script, media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
+@router.get("/look.js")
+def look_js() -> FileResponse:
+    """Each person's own look, for the hub's own pages. Apps get it inside bar.js."""
     return FileResponse(
-        _STATIC / "bar.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"}
+        _STATIC / "look.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"}
     )
 
 
