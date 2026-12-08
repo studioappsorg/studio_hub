@@ -3,8 +3,8 @@
     "slug": "mail",
     "name": "Campaign",
     "description": "Email campaigns and newsletters: lists, a section editor, and sending through your provider.",
-    "version": "0.14.1",
-    "image": "ghcr.io/studioappsorg/campaign@sha256:06c672c3512fe4863757e7c54ce3b72cd92349539712e25b6f1be3d95a2c7681",
+    "version": "0.14.2",
+    "image": "ghcr.io/studioappsorg/campaign@sha256:7c0a83c4556704b463169b3e7e56d216b2bae8df3d87021ca2cb740eed318715",
     "port": 8080,
     "env": {
       "CAMPAIGN_BASE_URL": "{public_url}/{slug}"
@@ -14,8 +14,8 @@
     "slug": "ledger",
     "name": "Ledger",
     "description": "Simple, free bookkeeping: quotes and invoices, bills, bank reconciliation, GST or sales tax, and clean books for your accountant.",
-    "version": "0.15.1",
-    "image": "ghcr.io/studioappsorg/ledger@sha256:7f21fb17f7e569547239c5014dac5c68104b28f3dca529213902df77b564e1fd",
+    "version": "0.15.2",
+    "image": "ghcr.io/studioappsorg/ledger@sha256:75eb83ac8b1fa7da4075417aa9c23d3fa17d66b92305a6d662e77ce24a7516b5",
     "port": 8080,
     "env": {
       "LEDGER_BASE_URL": "{public_url}/{slug}"
@@ -80,8 +80,8 @@
     "slug": "_hub",
     "kind": "hub",
     "name": "StudioHub",
-    "version": "0.9.1",
-    "image": "ghcr.io/studioappsorg/studiohub@sha256:877676dbc99314cb65ffbba1a8cf5973d48ceb29f61b7aedb558d2f05f07be32",
-    "notes": "App icons, pop-ups for adding people and automations, and pages for long lists."
+    "version": "0.9.3",
+    "image": "ghcr.io/studioappsorg/studiohub@sha256:ba41bdcbd72c8efa5b0047bcf8a8d8a2b8a87206ce9432f861a849fd39d1723f",
+    "notes": "Icons in the bar at the top of each app, and bulk email settings for Campaign."
   }
 ]
