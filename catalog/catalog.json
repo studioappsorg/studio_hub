@@ -58,8 +58,8 @@
     "slug": "contact",
     "name": "Contact",
     "description": "A simple CRM: everyone you deal with, their deals and tasks, emails and follow-up sequences, with what they did in your other apps on their timeline.",
-    "version": "0.4.1",
-    "image": "ghcr.io/studioappsorg/contact@sha256:6424f2709c6b222a942052981c598c0298b609e844ae54fbff4c2c7c2ba6be9d",
+    "version": "0.4.2",
+    "image": "ghcr.io/studioappsorg/contact@sha256:0ce40101516a3f7c4541322ac3dd0b60b4f924b58d61a7833c34be4b652fa743",
     "port": 8080,
     "env": {
       "CONTACT_BASE_URL": "{public_url}/{slug}"
@@ -69,8 +69,8 @@
     "slug": "members",
     "name": "Members",
     "description": "Memberships, courses and downloads: sell them through Stripe, and give customers one place for their content, live sessions and certificates.",
-    "version": "0.2.1",
-    "image": "ghcr.io/studioappsorg/members@sha256:6530531b9385d4daab1a280b3065ce3cd62753387c02de9ce37444db5e1d1a72",
+    "version": "0.3.0",
+    "image": "ghcr.io/studioappsorg/members@sha256:b9baa646b6da184d112a05547b589bc3d07bee1f28c805334635242443e35be2",
     "port": 8080,
     "env": {
       "MEMBERS_BASE_URL": "{public_url}/{slug}"
