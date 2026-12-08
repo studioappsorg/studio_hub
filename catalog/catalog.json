@@ -80,8 +80,8 @@
     "slug": "_hub",
     "kind": "hub",
     "name": "StudioHub",
-    "version": "0.9.0",
-    "image": "ghcr.io/studioappsorg/studiohub@sha256:9274c90cc2eb55194b236ac40dd1acc19ea5b2442ecb8ebc1cac8c60e0153a62",
-    "notes": "Simpler menus, tabs instead of scrolling, and one place to set up email. After updating, open Settings, Email and press Send a test and save."
+    "version": "0.9.1",
+    "image": "ghcr.io/studioappsorg/studiohub@sha256:877676dbc99314cb65ffbba1a8cf5973d48ceb29f61b7aedb558d2f05f07be32",
+    "notes": "App icons, pop-ups for adding people and automations, and pages for long lists."
   }
 ]
