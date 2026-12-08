@@ -1,14 +1,15 @@
 /**
- * Business: the details every app uses, entered once (design §5). One card per section, with
- * Sending email, Role names and Joining on their own screens. Owners change everything; admins
- * only what the owner allows. Apps that use a section get the change within seconds.
+ * Business: the details every app uses, entered once (design §5), a tab for each section. Owners
+ * change everything; admins only what the owner allows. Apps get a change within seconds.
  */
 
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { api, ApiError, upload as uploadFile } from '../api';
-import { Link } from '../router';
+import { useGlanceFor } from '../glance';
+import { usePath } from '../router';
 import { useSession } from '../session';
+import { Tabs, type Tab } from '../tabs';
 import {
   Badge, Button, Card, Checkbox, EmptyState, Field, formatDate, Loading, LockedField, Notice, PageHeader, Select,
   TextArea, describe, useLoad,
@@ -46,7 +47,7 @@ export interface BusinessView {
   offers: number;
 }
 
-const loadBusiness = () => api<BusinessView>('/account/settings');
+export const loadBusiness = () => api<BusinessView>('/account/settings');
 
 // ---------------------------------------------------------------------------
 // Nested values: "address.city"
@@ -70,29 +71,8 @@ function fieldErrors(error: unknown): Record<string, string> {
   return found;
 }
 
-// ---------------------------------------------------------------------------
-// The tabs
-
-function BusinessTabs({ view, here }: { view: BusinessView | null; here: string }) {
-  const tabs: Array<[string, string]> = [
-    ['/business', 'Details'],
-    ['/business/sending', 'Sending email'],
-    ['/business/roles', 'Role names'],
-  ];
-  if (view && view.offers > 0) tabs.push(['/business/joining', `From your apps (${view.offers})`]);
-  return (
-    <nav class="tabs" aria-label="Business">
-      {tabs.map(([href, label]) => (
-        <Link key={href} href={href} class={`tab${href === here ? ' is-active' : ''}`} aria-current={href === here ? 'page' : undefined}>
-          {label}
-        </Link>
-      ))}
-    </nav>
-  );
-}
-
 function UsedBy({ apps }: { apps: string[] }) {
-  return <p class="muted small">{apps.length ? `Used by ${apps.join(', ')}.` : 'No app uses this yet.'}</p>;
+  return <span class="muted small">{apps.length ? `Used by ${apps.join(', ')}.` : 'No app uses this yet.'}</span>;
 }
 
 // ---------------------------------------------------------------------------
@@ -122,7 +102,8 @@ function SectionCard({
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState(false);
-  useEffect(() => setValue(section.value), [view.version]);
+  // Only when this section itself changed, so half-typed changes here survive a save elsewhere.
+  useEffect(() => setValue(section.value), [JSON.stringify(section.value)]);
 
   const save = (event: Event) => {
     event.preventDefault();
@@ -198,9 +179,8 @@ function SectionCard({
             Save
           </Button>
         )}
-        {saved && <span class="muted" role="status">Saved. Your apps have it within seconds.</span>}
+        {saved ? <span class="muted" role="status">Saved. Your apps have it within seconds.</span> : <UsedBy apps={section.used_by} />}
       </div>
-      <UsedBy apps={section.used_by} />
     </form>
   );
 }
@@ -230,8 +210,7 @@ export function Business() {
 
   return (
     <>
-      <PageHeader title="Business" intro="Your business's details, entered once. Every app uses them: on invoices, emails, booking pages and forms." />
-      <BusinessTabs view={view} here="/business" />
+      <PageHeader title="Business" />
       <Loading result={loaded}>
         {() => view && <Details view={view} setView={setView} reload={reload} />}
       </Loading>
@@ -240,33 +219,29 @@ export function Business() {
 }
 
 function Details({ view, setView, reload }: { view: BusinessView; setView: (v: BusinessView) => void; reload: () => void }) {
-  const { session } = useSession();
-  const owner = session.user.role === 'owner';
-  return (
-    <div class="stack">
-      {view.offers > 0 && (
-        <Notice tone="info" action={<Link href="/business/joining" class="btn btn--primary">Choose</Link>}>
-          Your apps already had some of your details. Choose which to use for every app.
-        </Notice>
-      )}
+  const path = usePath();
+  const tabs: Tab[] = [
+    ['/business', 'Details', () => (
       <SectionCard
         name="profile" view={view} onSaved={setView} title="Business details"
-        intro="Shown on invoices, in email footers and on booking pages."
         fields={[
           { path: 'business_name', label: 'Business name', hint: 'Your legal name, as on your registration.' },
           { path: 'trading_name', label: 'Trading name', hint: 'What customers know you as, if different.' },
           { path: 'email', label: 'Email', kind: 'email' },
           { path: 'phone', label: 'Phone', kind: 'tel' },
           { path: 'website', label: 'Website', kind: 'url', placeholder: 'https://', wide: true },
-          { path: 'address.line1', label: 'Street address', wide: true },
-          { path: 'address.line2', label: 'Address line 2', wide: true },
+          { path: 'address.line1', label: 'Street address' },
+          { path: 'address.line2', label: 'Address line 2' },
           { path: 'address.city', label: 'Town or city' },
           { path: 'address.region', label: 'State or region' },
           { path: 'address.postcode', label: 'Postcode' },
           { path: 'address.country', label: 'Country', kind: 'select', options: COUNTRIES },
         ]}
       />
-      <Branding view={view} setView={setView} />
+    )],
+    ['/business/logo', 'Logo and colours', () => <Branding view={view} setView={setView} />],
+    ['/business/country', 'Country and money', () => (
+      <>
       <SectionCard
         name="regional" view={view} onSaved={setView} title="Country, time and money"
         intro="How dates, money and your financial year show in every app."
@@ -281,6 +256,9 @@ function Details({ view, setView, reload }: { view: BusinessView; setView: (v: B
         ]}
       />
       <datalist id="zones">{ZONES.map((z) => <option key={z} value={z} />)}</datalist>
+      </>
+    )],
+    ['/business/tax', 'Tax', () => (
       <SectionCard
         name="tax" view={view} onSaved={setView} title="Tax"
         intro="Used on invoices and receipts."
@@ -292,6 +270,8 @@ function Details({ view, setView, reload }: { view: BusinessView; setView: (v: B
           { path: 'registration_number', label: 'Number' },
         ]}
       />
+    )],
+    ['/business/website', 'Website', () => (
       <SectionCard
         name="website" view={view} onSaved={setView} title="Your website"
         intro="Lets forms and booking widgets on your own website talk to your apps."
@@ -304,9 +284,10 @@ function Details({ view, setView, reload }: { view: BusinessView; setView: (v: B
           />
         )}
       />
-      {owner && <AdminAreas view={view} setView={setView} />}
-    </div>
-  );
+    )],
+  ];
+  if (view.offers > 0 || path === '/business/joining') tabs.push(['/business/joining', `From your apps${view.offers ? ` (${view.offers})` : ''}`, () => <Joining onDone={reload} />]);
+  return <Tabs label="Business" tabs={tabs} />;
 }
 
 function CountryDefaults({ value, change, onTax }: { value: Value; change: (v: Value) => void; onTax: () => void }) {
@@ -374,9 +355,10 @@ function Branding({ view, setView }: { view: BusinessView; setView: (v: Business
       .finally(() => setBusy(null));
   };
 
+  const here = usePath() === '/business/logo';
+  useGlanceFor(here ? <Previews view={view} /> : null, [here, view]);
+
   return (
-    <div class="split">
-      <div class="stack">
         <SectionCard
           name="branding" view={view} onSaved={setView} title="Logo and colours"
           intro="How your emails, invoices and pages look."
@@ -412,9 +394,6 @@ function Branding({ view, setView }: { view: BusinessView; setView: (v: Business
             { path: 'email_footer', label: 'Email footer', kind: 'textarea', wide: true, hint: 'Shown at the bottom of every email, under your address.' },
           ]}
         />
-      </div>
-      <Previews view={view} />
-    </div>
   );
 }
 
@@ -472,7 +451,7 @@ function Previews({ view }: { view: BusinessView }) {
 // ---------------------------------------------------------------------------
 // Who can change what (owner only)
 
-function AdminAreas({ view, setView }: { view: BusinessView; setView: (v: BusinessView) => void }) {
+export function AdminAreas({ view, setView }: { view: BusinessView; setView: (v: BusinessView) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const toggle = (section: string, allowed: boolean) => {
@@ -487,7 +466,7 @@ function AdminAreas({ view, setView }: { view: BusinessView; setView: (v: Busine
       <p class="muted">You can always change everything. Tick what admins may change too.</p>
       {error && <Notice tone="error">{error}</Notice>}
       <div class="form-grid">
-        {Object.entries(view.admin_areas).map(([section, allowed]) => (
+        {Object.entries(view.admin_areas).filter(([section]) => view.hosted || section !== 'sending').map(([section, allowed]) => (
           <Checkbox key={section} label={view.sections[section]!.label} checked={allowed} disabled={busy}
                     onChecked={(v) => toggle(section, v)} />
         ))}
@@ -508,19 +487,14 @@ const VIA: Record<string, string> = {
   notifications: 'Campaign', account: 'Your sending', server: "The server's mail", '': '',
 };
 
-export function Sending() {
+/** Hosted accounts: how the account's apps send. Self-hosted, it's the server's mail (EmailSettings). */
+export function HostedEmail() {
   const [loaded] = useLoad(loadBusiness);
   const [view, setView] = useState<BusinessView | null>(null);
   useEffect(() => {
     if (loaded.state === 'ready') setView(loaded.data);
   }, [loaded]);
-  return (
-    <>
-      <PageHeader title="Business" intro="How email from your apps reaches people: invoices, booking reminders, form replies." />
-      <BusinessTabs view={view} here="/business/sending" />
-      <Loading result={loaded}>{() => view && <SendingBody view={view} setView={setView} />}</Loading>
-    </>
-  );
+  return <Loading result={loaded}>{() => view && <SendingBody view={view} setView={setView} />}</Loading>;
 }
 
 function SendingBody({ view, setView }: { view: BusinessView; setView: (v: BusinessView) => void }) {
@@ -573,8 +547,6 @@ function SendingBody({ view, setView }: { view: BusinessView; setView: (v: Busin
         ]}
       />
       {section.can_edit && <TestSend ready={view.sending_ready} />}
-      {view.apps_sending.length > 0 && <AppsSending view={view} setView={setView} canEdit={section.can_edit} />}
-      <MailLog />
     </div>
   );
 }
@@ -605,25 +577,7 @@ function TestSend({ ready }: { ready: boolean }) {
   );
 }
 
-function AppsSending({ view, setView, canEdit }: { view: BusinessView; setView: (v: BusinessView) => void; canEdit: boolean }) {
-  const [error, setError] = useState<string | null>(null);
-  const change = (slug: string, throughHub: boolean) =>
-    api<BusinessView>(`/account/sending/apps/${slug}`, 'PUT', { through_hub: throughHub })
-      .then(setView)
-      .catch((e: unknown) => setError(describe(e)));
-  return (
-    <Card title="Each app">
-      <p class="muted">Apps send through the setup above. Untick one to have it use its own sending settings instead.</p>
-      {error && <Notice tone="error">{error}</Notice>}
-      {view.apps_sending.map((a) => (
-        <Checkbox key={a.slug} label={`${a.name} sends through StudioHub`} checked={a.through_hub} disabled={!canEdit}
-                  onChecked={(v) => void change(a.slug, v)} />
-      ))}
-    </Card>
-  );
-}
-
-function MailLog() {
+export function MailLog() {
   const [only, setOnly] = useState('');
   const [log, reload] = useLoad(() => api<{ data: MailEntry[] }>(`/account/sending/log${only ? `?status=${only}` : ''}`), [only]);
   const retry = (id: string) => void api(`/account/sending/log/${id}/retry`, 'POST').then(reload);
@@ -671,30 +625,28 @@ function MailLog() {
 // ---------------------------------------------------------------------------
 // Role names
 
-export function RoleNames() {
-  const [loaded] = useLoad(loadBusiness);
-  const [view, setView] = useState<BusinessView | null>(null);
-  const [names, setNames] = useState<Record<string, Record<string, string>>>({});
+export function RoleNames({ view, setView }: { view: BusinessView; setView: (v: BusinessView) => void }) {
+  type Names = Record<string, Record<string, string>>;
+  const [names, setNames] = useState<Names>((view.sections.roles!.value.names as Names) ?? {});
+  const [slug, setSlug] = useState(view.role_apps[0]?.slug ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  useEffect(() => {
-    if (loaded.state !== 'ready') return;
-    setView(loaded.data);
-    setNames(((loaded.data.sections.roles!.value.names as Record<string, Record<string, string>>) ?? {}));
-  }, [loaded]);
+  const canEdit = view.sections.roles!.can_edit;
+  const app = view.role_apps.find((a) => a.slug === slug);
 
-  const save = () => {
+  const save = (event: Event) => {
+    event.preventDefault();
     setBusy(true);
     setError(null);
     setSaved(false);
-    const cleaned: Record<string, Record<string, string>> = {};
-    for (const [app, roles] of Object.entries(names))
-      for (const [role, name] of Object.entries(roles)) if (name.trim()) (cleaned[app] ??= {})[role] = name.trim();
+    const cleaned: Names = {};
+    for (const [key, roles] of Object.entries(names))
+      for (const [role, name] of Object.entries(roles)) if (name.trim()) (cleaned[key] ??= {})[role] = name.trim();
     api<BusinessView>('/account/settings/roles', 'PUT', { names: cleaned })
       .then((next) => {
         setView(next);
-        setNames((next.sections.roles!.value.names as Record<string, Record<string, string>>) ?? {});
+        setNames((next.sections.roles!.value.names as Names) ?? {});
         setSaved(true);
       })
       .catch((e: unknown) => setError(describe(e)))
@@ -702,50 +654,26 @@ export function RoleNames() {
   };
 
   return (
-    <>
-      <PageHeader title="Business" intro="Call each role what your business calls it. What people can do doesn't change, only the name they see." />
-      <BusinessTabs view={view} here="/business/roles" />
-      <Loading result={loaded}>
-        {() =>
-          view && (
-            <div class="stack">
-              <LockedField lock={view.sections.roles!.can_edit ? null : 'owner'}>
-                {view.role_apps.map((app) => (
-                  <Card key={app.slug} title={app.name}>
-                    <div class="form-grid">
-                      {app.roles.map((role) =>
-                        role.id === 'owner' ? (
-                          <Field key={role.id} label="Owner" value="Owner" onValue={() => undefined} disabled hint="Owner keeps its name everywhere." />
-                        ) : (
-                          <div key={role.id}>
-                            <Field
-                              label={`${role.name} (${role.id})`} value={names[app.slug]?.[role.id] ?? ''} placeholder={role.name}
-                              onValue={(v) => setNames({ ...names, [app.slug]: { ...(names[app.slug] ?? {}), [role.id]: v } })}
-                            />
-                            {names[app.slug]?.[role.id] && (
-                              <Button variant="link" onClick={() => setNames({ ...names, [app.slug]: { ...(names[app.slug] ?? {}), [role.id]: '' } })}>
-                                Reset to default
-                              </Button>
-                            )}
-                          </div>
-                        ),
-                      )}
-                    </div>
-                  </Card>
-                ))}
-              </LockedField>
-              {error && <Notice tone="error">{error}</Notice>}
-              {view.sections.roles!.can_edit && (
-                <div class="row-actions row-actions--left">
-                  <Button variant="primary" busy={busy} onClick={save}>Save role names</Button>
-                  {saved && <span class="muted" role="status">Saved. Your apps show the new names within seconds.</span>}
-                </div>
-              )}
-            </div>
-          )
-        }
-      </Loading>
-    </>
+    <form class="card form" onSubmit={save}>
+      <h2 class="card__title">Role names</h2>
+      <p class="muted">Call each role what your business calls it. Leave one blank for its usual name.</p>
+      {error && <Notice tone="error">{error}</Notice>}
+      <Select label="App" value={slug} onValue={setSlug} options={view.role_apps.map((a): [string, string] => [a.slug, a.name])} />
+      <LockedField lock={canEdit ? null : 'owner'}>
+        <div class="form-grid">
+          {app?.roles.filter((role) => role.id !== 'owner').map((role) => (
+            <Field key={`${slug}-${role.id}`} label={role.name} value={names[slug]?.[role.id] ?? ''} placeholder={role.name}
+                   onValue={(v) => { setSaved(false); setNames({ ...names, [slug]: { ...(names[slug] ?? {}), [role.id]: v } }); }} />
+          ))}
+        </div>
+      </LockedField>
+      {canEdit && (
+        <div class="row-actions row-actions--left">
+          <Button type="submit" variant="primary" busy={busy}>Save</Button>
+          {saved && <span class="muted" role="status">Saved.</span>}
+        </div>
+      )}
+    </form>
   );
 }
 
@@ -774,25 +702,22 @@ const LABELS: Record<string, string> = {
 
 const shown = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v));
 
-export function Joining() {
+function Joining({ onDone }: { onDone: () => void }) {
   const [loaded, reload] = useLoad(() => api<{ data: Offer[] }>('/account/settings/offers'));
-  const [view] = useLoad(loadBusiness);
+  const done = () => {
+    reload();
+    onDone();
+  };
   return (
-    <>
-      <PageHeader title="Business" intro="Some apps already had your details. Choose, field by field, which to use for every app. Nothing changes until you press Use these." />
-      <BusinessTabs view={view.state === 'ready' ? view.data : null} here="/business/joining" />
-      <Loading result={loaded}>
-        {() =>
-          loaded.state === 'ready' && loaded.data.data.length === 0 ? (
-            <EmptyState title="Nothing to choose" action={<Link href="/business" class="btn btn--primary">Back to Business</Link>}>
-              Your apps' details all match what's here.
-            </EmptyState>
-          ) : (
-            loaded.state === 'ready' && <div class="stack">{loaded.data.data.map((o) => <OfferCard key={o.id} offer={o} onDone={reload} />)}</div>
-          )
-        }
-      </Loading>
-    </>
+    <Loading result={loaded}>
+      {() =>
+        loaded.state === 'ready' && loaded.data.data.length === 0 ? (
+          <EmptyState title="Nothing to choose">Your apps' details all match what's here.</EmptyState>
+        ) : (
+          loaded.state === 'ready' && <div class="stack">{loaded.data.data.map((o) => <OfferCard key={o.id} offer={o} onDone={done} />)}</div>
+        )
+      }
+    </Loading>
   );
 }
 

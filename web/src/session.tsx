@@ -7,6 +7,8 @@ import type { Session } from './api';
 export interface SessionContextValue {
   session: Session;
   signOut: () => Promise<void>;
+  /** Ask the server again who's signed in, after a name or email changes. */
+  refresh: () => Promise<void>;
 }
 
 export const SessionContext = createContext<SessionContextValue | null>(null);

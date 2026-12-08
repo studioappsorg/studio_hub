@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { api, type HistoryEntry, type ManagedUser } from '../api';
-import { Button, EmptyState, Loading, Notice, PageHeader, Select, useLoad } from '../ui';
+import { Button, EmptyState, Loading, Notice, Select, useLoad } from '../ui';
 
 /** The kinds of change, in the words the filter shows. */
 export const KINDS: Array<[string, string]> = [
@@ -59,15 +59,6 @@ export function History() {
 
   return (
     <>
-      <PageHeader
-        title="History"
-        intro="Every change made here, who made it and when. Kept for a year."
-        actions={
-          <a class="btn" href={`/_hub/history.csv${filters ? `?${filters}` : ''}`} download>
-            Download as a spreadsheet
-          </a>
-        }
-      />
       <div class="toolbar history-filters">
         <Select label="Who" value={actor} onValue={setActor} options={peopleOptions} />
         <Select label="What" value={kind} onValue={setKind} options={KINDS} />
@@ -79,6 +70,7 @@ export function History() {
           <span>To</span>
           <input id="history-until" type="date" value={until} onInput={(e) => setUntil(e.currentTarget.value)} />
         </label>
+        <a class="btn" href={`/_hub/history.csv${filters ? `?${filters}` : ''}`} download>Download</a>
       </div>
       <Loading result={first}>
         {() =>

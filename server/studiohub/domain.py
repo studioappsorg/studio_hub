@@ -1,4 +1,4 @@
-"""Changing the hub's domain after setup (design §9, Server > Domain). Self-hosted only.
+"""Changing the hub's domain after setup (design §9, Settings > Domain). Self-hosted only.
 
 1. **DNS:** the new domain has to point at this server (the wizard's check).
 2. **Certificate:** the hub's site in the shared Caddy answers on both domains for a moment, and

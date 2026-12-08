@@ -1,4 +1,4 @@
-"""Where backups are copied off the server (design §9, Server > Backups): an S3-compatible bucket,
+"""Where backups are copied off the server (design §9, Settings > Off-site copy): an S3-compatible bucket,
 Backblaze B2, or a server reached by SFTP, filled in as a form instead of a command.
 
 The hub's image carries rclone. A target is kept in `_hub/offsite.json` (readable by the hub

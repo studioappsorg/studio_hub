@@ -270,7 +270,7 @@ class TestSend(Strict):
     to: Annotated[str | None, Field(max_length=320)] = None
 
 
-@router.post("/account/sending/test", summary="Send a test email with Business > Sending")
+@router.post("/account/sending/test", summary="Send a test email with the account's sending")
 def send_test(body: TestSend, request: Request, conn: Db, admin: Admin) -> dict[str, Any]:
     """Sent straight away, to you unless you give another address, so you see the result now."""
     _may_edit(conn, admin, "sending")

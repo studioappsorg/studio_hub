@@ -42,6 +42,8 @@ class Invite(Strict):
 
 class UserPatch(Strict):
     name: Annotated[str | None, Field(max_length=200)] = None
+    email: EmailStr | None = None
+    """Owners only. It's what they sign in with."""
     role: AssignableRole | None = None
     status: Literal["active", "suspended"] | None = None
 
@@ -97,6 +99,28 @@ def send_invite(request: Request, conn: sqlite3.Connection, user: sqlite3.Row, i
 
 def _who(row: sqlite3.Row) -> str:
     return str(row["name"] or row["email"])
+
+
+def change_email(conn: sqlite3.Connection, user: sqlite3.Row, given: str) -> str:
+    """Change what someone signs in with. Links sent to the old address stop working.
+    Call inside a transaction."""
+    email = normalise_email(given)
+    if conn.execute(
+        "SELECT 1 FROM users WHERE account_id = ? AND email = ? AND id != ?",
+        (user["account_id"], email, user["id"]),
+    ).fetchone():
+        raise ProblemError(409, "email-taken", "Someone here already uses that email", None)
+    conn.execute("UPDATE users SET email = ? WHERE id = ?", (email, user["id"]))
+    conn.execute("DELETE FROM tokens WHERE user_id = ?", (user["id"],))
+    return email
+
+
+def tell_old_address(request: Request, conn: sqlite3.Connection, user: sqlite3.Row, old: str) -> None:
+    account = conn.execute("SELECT display_name FROM accounts WHERE id = ?", (user["account_id"],)).fetchone()
+    mailer: SafeMailer = request.app.state.mailer
+    mailer.deliver(
+        messages.email_changed(to=old, name=user["name"], account=account["display_name"], new=user["email"])
+    )
 
 
 ROLE_WORDS = {"owner": "Owner", "admin": "Admin", "user": "User"}
@@ -163,7 +187,9 @@ def get_user(user_id: str, conn: Db, admin: Admin) -> dict[str, Any]:
 
 @router.patch("/{user_id}", summary="Change a user's name, account role or status")
 def update_user(user_id: str, body: UserPatch, request: Request, conn: Db, admin: Admin) -> dict[str, Any]:
-    """Suspending someone ends their sessions at once."""
+    """Suspending someone ends their sessions at once. A new email address gets the invite again if
+    they haven't accepted it; the old address is told."""
+    moved: str | None = None
     with transaction(conn):
         row = _target(conn, admin, user_id)
         actor = audit.actor_for(request, admin)
@@ -185,6 +211,12 @@ def update_user(user_id: str, body: UserPatch, request: Request, conn: Db, admin
         if body.name is not None and body.name != row["name"]:
             conn.execute("UPDATE users SET name = ? WHERE id = ?", (body.name, user_id))
             note("user.renamed", f"Renamed {_who(row)} to {body.name or row['email']}", before=row["name"])
+        if body.email is not None and normalise_email(body.email) != row["email"]:
+            if admin.role != "owner":
+                raise ProblemError(403, "forbidden", "Only the owner can change email addresses", None)
+            moved = row["email"]
+            address = change_email(conn, row, body.email)
+            note("user.email_changed", f"Changed {_who(row)}'s email to {address}", before=moved)
         if body.role is not None and body.role != row["role"]:
             if body.role == "admin" and admin.role != "owner":
                 raise ProblemError(403, "forbidden", "Only the account owner can make admins", None)
@@ -199,10 +231,14 @@ def update_user(user_id: str, body: UserPatch, request: Request, conn: Db, admin
                 note("user.suspended", f"Suspended {_who(row)}")
             else:
                 note("user.restored", f"Let {_who(row)} sign in again")
-        if body.name is not None or body.status is not None:
+        if body.name is not None or body.status is not None or moved is not None:
             jobs.user_changed(conn, user_id, admin.account_id)
     updated = accounts.get_user(conn, user_id)
     assert updated is not None
+    if moved is not None:
+        tell_old_address(request, conn, updated, moved)
+        if updated["status"] == "invited":
+            send_invite(request, conn, updated, admin.name or admin.email)
     return _user_body(conn, updated)
 
 

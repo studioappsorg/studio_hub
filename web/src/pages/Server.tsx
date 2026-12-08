@@ -1,8 +1,6 @@
 import { useState } from 'preact/hooks';
 import { api } from '../api';
-import { Link } from '../router';
-import { Button, describe, formatDate, Loading, Notice, PageHeader, useLoad } from '../ui';
-import { SupportAccess } from './Users';
+import { Button, describe, Loading, Notice, useLoad } from '../ui';
 
 type Mode = 'notify' | 'auto';
 
@@ -12,96 +10,12 @@ interface UpdatesView {
   window: { any: true } | { any: false; start: number; end: number; zone: string };
 }
 
-interface SettingsView {
-  mail: { host: string; mail_from: string };
-  backups: { every_hours: number; keep: number; command: string };
-}
-
-interface DomainView {
-  domain: string;
-  address: string;
-  previous: string | null;
-  redirect_until: string | null;
-}
-
 const hour = (h: number) => `${String(h).padStart(2, '0')}:00`;
 
-function windowWords(w: UpdatesView['window']) {
-  return w.any ? 'at any time' : `between ${hour(w.start)} and ${hour(w.end)} (${w.zone.replace(/_/g, ' ')})`;
-}
-
-/** Server: the self-hosted server's settings in one place, each opening its own screen. */
-export function ServerOverview() {
-  const [loaded] = useLoad(() =>
-    Promise.all([
-      api<SettingsView>('/server/settings'),
-      api<DomainView>('/server/domain'),
-      api<UpdatesView>('/server/updates'),
-    ]),
-  );
-  return (
-    <>
-      <PageHeader title="Server" intro="How this server runs StudioHub and your apps. Only owners can change these." />
-      <Loading result={loaded}>
-        {() => {
-          if (loaded.state !== 'ready') return null;
-          const [settings, domain, updates] = loaded.data;
-          const auto = updates.apps.filter((a) => a.updates === 'auto').length;
-          const ready = updates.apps.filter((a) => a.update_available).length;
-          return (
-            <div class="server-overview">
-              <section class="card">
-                <h2 class="card__title"><Link href="/server/domain">Domain</Link></h2>
-                <p>{domain.domain || domain.address}</p>
-                {domain.previous && domain.redirect_until && (
-                  <p class="muted small">{domain.previous} sends people here until {formatDate(domain.redirect_until)}.</p>
-                )}
-              </section>
-              <section class="card">
-                <h2 class="card__title"><Link href="/server/email">Email</Link></h2>
-                <p>{settings.mail.host ? `Sent through ${settings.mail.host}` : 'Not set up: invites and resets are kept on the server instead of sent.'}</p>
-                {settings.mail.host && <p class="muted small">From {settings.mail.mail_from}</p>}
-              </section>
-              <section class="card">
-                <h2 class="card__title"><Link href="/backups">Backups</Link></h2>
-                <p>
-                  {settings.backups.every_hours ? `Every ${settings.backups.every_hours === 24 ? 'day' : `${settings.backups.every_hours} hours`}, keeping ${settings.backups.keep}` : 'Scheduled backups are off'}
-                </p>
-                <p class="muted small">{settings.backups.command ? 'Copied off the server too.' : 'Kept on this server only.'}</p>
-              </section>
-              <section class="card">
-                <h2 class="card__title"><Link href="/server/updates">Updates</Link></h2>
-                <p>
-                  StudioHub {updates.hub === 'auto' ? 'updates itself' : 'tells you when there’s an update'}; {auto === 0 ? 'no apps update' : auto === updates.apps.length ? 'every app updates' : `${auto} of ${updates.apps.length} apps update`} automatically.
-                </p>
-                <p class="muted small">
-                  {ready ? `${ready} app update${ready === 1 ? ' is' : 's are'} ready. ` : ''}Automatic updates happen {windowWords(updates.window)}.
-                </p>
-              </section>
-              <section class="card">
-                <h2 class="card__title">Support</h2>
-                <SupportAccess always />
-              </section>
-            </div>
-          );
-        }}
-      </Loading>
-    </>
-  );
-}
-
-/** Server > Updates: automatic or notify, for StudioHub and each app, and when. */
+/** Settings > Updates: automatic or notify, for StudioHub and each app, and when. */
 export function UpdateSettings() {
   const [loaded, reload] = useLoad(() => api<UpdatesView>('/server/updates'));
-  return (
-    <>
-      <PageHeader
-        title="Updates"
-        intro="Choose what updates itself. Anything can still be updated by hand on the Apps screen. If an update doesn't start properly, the version before it carries on."
-      />
-      <Loading result={loaded}>{() => loaded.state === 'ready' && <UpdatesForm current={loaded.data} onSaved={reload} />}</Loading>
-    </>
-  );
+  return <Loading result={loaded}>{() => loaded.state === 'ready' && <UpdatesForm current={loaded.data} onSaved={reload} />}</Loading>;
 }
 
 function UpdatesForm({ current, onSaved }: { current: UpdatesView; onSaved: () => void }) {
@@ -162,7 +76,7 @@ function UpdatesForm({ current, onSaved }: { current: UpdatesView; onSaved: () =
         {!current.apps.length && <p class="muted small">No apps are installed yet.</p>}
       </section>
 
-      <section class="card form narrow">
+      <section class="card form">
         <h2 class="card__title">When automatic updates happen</h2>
         <p class="muted small">Updates take a minute or so and apps keep working while they happen, but a quiet time is safest.</p>
         <label class="small">

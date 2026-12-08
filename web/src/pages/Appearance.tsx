@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import { look, saveLook, useLook, type Look, type Mode } from '../look';
-import { Button, describe, Notice, PageHeader } from '../ui';
+import { Button, describe, Notice } from '../ui';
 
 /** Your own look for StudioHub and every app. Each choice shows, and saves, straight away. */
 export function Appearance() {
@@ -38,7 +38,6 @@ export function Appearance() {
 
   return (
     <div class="look">
-      <PageHeader title="Appearance" intro="How StudioHub and all your apps look, just for you." />
       {error && <Notice tone="error">{error}</Notice>}
       <div class="card look__rows">
         <Row label="Light or dark">

@@ -52,6 +52,21 @@ export function usePath(): string {
   return path;
 }
 
+/** The path with its query, so a tab can be ?tab=… */
+export function useAddress(): string {
+  const read = () => location.pathname + location.search;
+  const [address, setAddress] = useState(read);
+  useEffect(() => {
+    const update = () => setAddress(read());
+    update();
+    listeners.add(update);
+    return () => {
+      listeners.delete(update);
+    };
+  }, []);
+  return address;
+}
+
 /** `match('/campaigns/:id', '/campaigns/cmp_1')` → `{ id: 'cmp_1' }`; null when it doesn't match. */
 export function match(pattern: string, path: string): Record<string, string> | null {
   const want = pattern.split('/').filter(Boolean);

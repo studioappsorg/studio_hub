@@ -341,6 +341,9 @@ def my_apps(conn: Db, person: Person) -> dict[str, Any]:
 
 class Profile(Strict):
     name: Annotated[str, Field(max_length=200)]
+    email: EmailStr | None = None
+    """Owners only, with their password. Owners change everyone else's on People."""
+    current_password: Password | None = None
 
 
 class PasswordChange(Strict):
@@ -348,9 +351,33 @@ class PasswordChange(Strict):
     new_password: Password
 
 
-@router.patch("/me", summary="Change your name")
+@router.patch("/me", summary="Change your name, and an owner's email")
 def update_me(body: Profile, request: Request, conn: Db, person: Person) -> dict[str, Any]:
+    from .users import change_email, tell_old_address
+
+    before = accounts.get_user(conn, person.user_id)
+    assert before is not None
+    moving = body.email is not None and normalise_email(body.email) != before["email"]
+    if moving:
+        if person.role != "owner":
+            raise ProblemError(403, "forbidden", "Ask the owner to change your email", None)
+        if not accounts.check_password(body.current_password or "", before["password_hash"]):
+            raise ProblemError(422, "bad-password", "Enter your password to change your email", None)
     with transaction(conn):
+        if moving:
+            address = change_email(conn, before, str(body.email))
+            audit.record(
+                conn,
+                account_id=person.account_id,
+                actor=audit.actor_for(request, person),
+                kind="security",
+                action="user.email_changed",
+                summary=f"Changed their email to {address}",
+                target_type="user",
+                target_id=person.user_id,
+                details={"before": before["email"]},
+                request=request,
+            )
         conn.execute("UPDATE users SET name = ? WHERE id = ?", (body.name, person.user_id))
         if body.name != person.name:
             audit.record(
@@ -368,6 +395,8 @@ def update_me(body: Profile, request: Request, conn: Db, person: Person) -> dict
         jobs.user_changed(conn, person.user_id, person.account_id)
     user = accounts.get_user(conn, person.user_id)
     assert user is not None
+    if moving:
+        tell_old_address(request, conn, user, before["email"])
     return accounts.public_user(user)
 
 

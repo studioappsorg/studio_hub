@@ -22,7 +22,7 @@ HUB_PATHS = frozenset(
         "_hub", "_studio", "account", "invite", "reset", "forgot", "recover", "me", "well-known",
         # The hub's sections from 0.2 on (design §3.3)
         "people", "apps", "backups", "server", "history", "business", "automations", "teams", "help",
-        "no-access", "signup",
+        "no-access", "signup", "settings",
     }
 )  # fmt: skip
 _SLUG = re.compile(r"^[a-z][a-z0-9-]{1,30}$")

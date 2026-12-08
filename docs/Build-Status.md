@@ -16,6 +16,21 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 | F6 | Automations engine (hub 0.8.0, all five apps) | Release 1 of 4 built: the hub's engine |
 | F7–F10 | | Not started |
 
+### StudioHub 0.9.0: simpler (8 Dec)
+
+- **No menus within menus.** The toolbar is Home, People, Apps, Automations, Business, Settings; each
+  section's parts are tabs. Settings replaces Server and takes in Backups and History. The name
+  menu is Your account and Sign out. Old addresses still work.
+- **An app, not a web site.** On a computer the window never scrolls: only long lists do, inside
+  their tab. Every panel in the middle is the same width.
+- **Email in one place:** Settings > Email. On a self-hosted hub saving it sets the server's mail and
+  every app's (Campaign's included), and clears any app's choice to send its own way. A hub with two
+  set up before keeps both until the owner saves there; the screen says so. Apps' own email
+  settings are no longer offered under Business > From your apps.
+- **People's names and emails** are set by the owner when adding someone, and on their page. The old
+  address is told; an invite not yet accepted goes again. Owners change their own email with their
+  password; everyone else asks the owner.
+
 ### Appearance (hub 0.8.2)
 
 Everyone can choose their own look for StudioHub and every app, at **name menu → Appearance**
@@ -325,14 +340,7 @@ actions that need more than any role.
 Timekeeper 0.14.1 and Pages 0.27.1 joined Ledger. Campaign is the exception: the hub hands mail
 to Campaign's Notifications.
 
-**Flagged, not fixed: email is set up in two places** (decided 6 Dec, to change later with other
-work). On a self-hosted hub the same SMTP2GO account is entered in Server > Email (invites,
-resets, the fallback) and again in Business > Sending (what the apps and Campaign send with). With
-Campaign installed, app mail goes to Campaign's Notifications, which uses Business > Sending, so
-the server's mail isn't reached. Gavin's direction: **the outbound mail server is set up once for
-the whole site, and everything is routed through it.** Until then, enter the same SMTP details in
-both. Also: Business > Sending says "Used by Campaign, Ledger" though Forms, Timekeeper and Pages
-send through it too.
+**Email in one place** (decided 6 Dec): done in 0.9.0, below.
 
 ### F5: search everywhere (released 6 Dec; checks on a real server to go)
 

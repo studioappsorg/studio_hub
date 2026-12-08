@@ -18,9 +18,10 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Request, Response
 from pydantic import EmailStr, Field
 
-from .. import audit, install
+from .. import audit, business, install
 from .. import domain as domains
 from ..config import Settings, save_settings
+from ..db import transaction
 from ..deps import Db, Owner
 from ..docker import EngineDocker
 from ..edge import EdgeRefused
@@ -144,6 +145,15 @@ def email_settings(body: EmailSettings, request: Request, conn: Db, owner: Owner
                           text="This test email shows StudioHub's mail settings work.\n"))  # fmt: skip
     except Exception as exc:
         raise ProblemError(422, "email-failed", "That didn't work", f"{type(exc).__name__}: {exc}") from exc
+    smtp = {"host": body.host, "port": body.port, "security": body.security,
+            "username": body.username, "password": body.password}  # fmt: skip
+    if not settings.hosted:
+        try:
+            with transaction(conn):
+                business.use_mail_server(conn, owner.account_id, smtp, body.mail_from, None, owner.user_id)
+        except business.SettingsError as exc:
+            detail = "; ".join(exc.fields.values()) or None
+            raise ProblemError(422, "validation", str(exc), detail) from exc
     save_settings(settings.settings_file, {
         "STUDIOHUB_SMTP_HOST": body.host, "STUDIOHUB_SMTP_PORT": str(body.port),
         "STUDIOHUB_SMTP_SECURITY": body.security, "STUDIOHUB_SMTP_USERNAME": body.username,

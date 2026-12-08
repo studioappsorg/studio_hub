@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { api, type App, type ManagedUser } from '../api';
-import { navigate } from '../router';
+import { Link, navigate } from '../router';
 import { useSession } from '../session';
 import { Button, Field, Loading, Notice, PageHeader, Select, useLoad, useSubmit } from '../ui';
 import { AppAccess } from './AppAccess';
@@ -24,11 +24,13 @@ export function InviteUser() {
 
   return (
     <>
-      <PageHeader title="Invite someone" intro="They'll get an email with a link to choose a password." />
-      <form class="card form narrow" onSubmit={onSubmit}>
+      <p class="small crumbs"><Link href="/people">← People</Link></p>
+      <PageHeader title="Add someone" />
+      <form class="card form" onSubmit={onSubmit}>
         {error && <Notice tone="error">{error}</Notice>}
-        <Field label="Email" type="email" value={email} onValue={setEmail} required />
-        <Field label="Name" value={name} onValue={setName} hint="Optional. They can change it later." />
+        <div class="form-grid">
+        <Field label="Name" value={name} onValue={setName} required />
+        <Field label="Email" type="email" value={email} onValue={setEmail} required hint="They sign in with this." />
         {session.user.role === 'owner' && (
           <Select
             label="Account role"
@@ -41,7 +43,8 @@ export function InviteUser() {
             ]}
           />
         )}
-        <h2 class="card__title">Apps</h2>
+        </div>
+        <h2 class="card__title">Apps they can open</h2>
         <Loading result={apps}>
           {() =>
             apps.state === 'ready' && (
@@ -60,9 +63,9 @@ export function InviteUser() {
             )
           }
         </Loading>
-        <div>
+        <div class="row-actions row-actions--left">
           <Button type="submit" variant="primary" busy={busy}>
-            Send invite
+            Add and send the invite
           </Button>
         </div>
       </form>

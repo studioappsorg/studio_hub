@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { api, type ActivityItem, type HomeTile, type HomeView } from '../api';
 import { Link } from '../router';
 import { useSession } from '../session';
+import { Tabs } from '../tabs';
 import { EmptyState, Loading, PageHeader, useLoad } from '../ui';
 
 const number = new Intl.NumberFormat();
@@ -25,7 +26,7 @@ export function Dashboard() {
 
   return (
     <>
-      <PageHeader title={`Hello, ${first}`} intro={`Your apps at ${session.account.display_name}.`} />
+      <PageHeader title={`Hello, ${first}`} />
       <Loading result={home}>
         {() => {
           if (home.state !== 'ready') return null;
@@ -48,16 +49,18 @@ export function Dashboard() {
               </EmptyState>
             );
           return (
-            <>
-              <ul class="app-grid">
-                {tiles.map((tile) => (
-                  <li key={tile.slug}>
-                    <Tile tile={tile} onChanged={reload} />
-                  </li>
-                ))}
-              </ul>
-              <Activity items={activity} />
-            </>
+            <Tabs label="Home" tabs={[
+              ['/', 'Your apps', () => (
+                <ul class="app-grid">
+                  {tiles.map((tile) => (
+                    <li key={tile.slug}>
+                      <Tile tile={tile} onChanged={reload} />
+                    </li>
+                  ))}
+                </ul>
+              )],
+              ['/?tab=activity', 'Recent activity', () => <Activity items={activity} />],
+            ]} />
           );
         }}
       </Loading>

@@ -5,8 +5,8 @@ The job runner then sends it, retrying with back-off, by the first of these that
 
 1. **Campaign's Notifications**, when the account uses a Campaign that offers the
    `notifications.send` action: Campaign sends it branded, with the account's settings.
-2. **The account's own sending setup** (Business > Sending): plain text.
-3. **The server's mail** (Server > Email), when the account hasn't set up sending yet.
+2. **The account's own sending setup** (Settings > Email): plain text.
+3. **The server's mail** when the account hasn't set up sending yet.
 
 Every message is in one log, `mail_log`, and failures show in Needs attention.
 """
@@ -45,7 +45,7 @@ def _iso(moment: datetime) -> str:
 
 
 def sender_for(sending: Sending, settings: Settings) -> Sender:
-    """The way out for an account's Business > Sending. Raises MailError when it can't be used."""
+    """The way out for an account's sending. Raises MailError when it can't be used."""
     if sending.method == "smtp":
         return smtp_sender(sending)
     if sending.method == "relay":
@@ -176,7 +176,7 @@ def send_one(
     except Exception as exc:
         raise MailError(f"The server's mail couldn't send it: {exc}") from exc
     if problem:
-        raise MailError("The server's mail couldn't send it. Check Server > Email.")
+        raise MailError("The server's mail couldn't send it. Check Settings > Email.")
     return "server"
 
 

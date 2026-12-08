@@ -8,18 +8,21 @@ from __future__ import annotations
 
 import dataclasses
 import shutil
+import sqlite3
 import subprocess
 import tempfile
+from email.utils import parseaddr
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Request
 from pydantic import EmailStr, Field
 
-from .. import audit, offsite
+from .. import audit, business, offsite
 from .. import domain as domains
 from ..backups import offsite_command
 from ..config import SET_ON_SERVER, Settings, save_settings
+from ..db import transaction
 from ..deps import Db, Owner
 from ..errors import ProblemError
 from ..mailer import Email, SmtpMailer
@@ -36,18 +39,51 @@ def _self_hosted(request: Request) -> Settings:
     return settings
 
 
-def _view(settings: Settings) -> dict[str, Any]:
+def _mail(settings: Settings, conn: sqlite3.Connection, account_id: str) -> dict[str, Any]:
+    """The one mail server. Before 0.9 the apps could be given a different one: `apps_use` names it
+    until the owner saves here, which puts everything on this one."""
+    sending = business.section(conn, account_id, "sending")
+    own = conn.execute(
+        "SELECT 1 FROM account_apps WHERE account_id = ? AND own_sending = 1", (account_id,)
+    ).fetchone()
+    theirs = sending.smtp.host if sending.method == "smtp" else sending.method
+    name, address = parseaddr(settings.mail_from)
+    view = {
+        "host": settings.smtp_host,
+        "port": settings.smtp_port,
+        "security": settings.smtp_security,
+        "username": settings.smtp_username,
+        "password_set": bool(settings.smtp_password),
+        "from_name": name,
+        "from_email": address,
+    }
+    if not settings.smtp_host and sending.method == "smtp" and sending.ready:
+        view |= {
+            "host": sending.smtp.host,
+            "port": sending.smtp.port,
+            "security": sending.smtp.security,
+            "username": sending.smtp.username,
+            "password_set": bool(sending.smtp.password),
+            "from_name": sending.from_name,
+            "from_email": str(sending.from_email or ""),
+        }
+    same = not sending.ready or (
+        theirs == settings.smtp_host
+        and sending.smtp.username == settings.smtp_username
+        and str(sending.from_email or "") == address
+    )
+    return {
+        **view,
+        "reply_to": str(sending.reply_to or ""),
+        "relay_host": settings.relay_host,
+        "apps_use": None if same and not own else theirs or "their own settings",
+    }
+
+
+def _view(settings: Settings, conn: sqlite3.Connection, account_id: str) -> dict[str, Any]:
     on_server = sorted(SET_ON_SERVER)
     return {
-        "mail": {
-            "host": settings.smtp_host,
-            "port": settings.smtp_port,
-            "security": settings.smtp_security,
-            "username": settings.smtp_username,
-            "password_set": bool(settings.smtp_password),
-            "mail_from": settings.mail_from,
-            "relay_host": settings.relay_host,
-        },
+        "mail": _mail(settings, conn, account_id),
         "backups": {
             "every_hours": settings.backup_every_hours,
             "keep": settings.backup_keep,
@@ -61,8 +97,8 @@ def _view(settings: Settings) -> dict[str, Any]:
 
 
 @router.get("/settings", summary="The server's mail and backup settings")
-def get_settings(request: Request, owner: Owner) -> dict[str, Any]:
-    return _view(_self_hosted(request))
+def get_settings(request: Request, conn: Db, owner: Owner) -> dict[str, Any]:
+    return _view(_self_hosted(request), conn, owner.account_id)
 
 
 def _refuse_server_set(keys: list[str]) -> None:
@@ -84,15 +120,31 @@ class MailSettings(Strict):
     password: Annotated[str | None, Field(max_length=500)] = None
     """Leave out to keep the saved one."""
     mail_from: Annotated[str, Field(min_length=3, max_length=200)]
+    reply_to: EmailStr | Literal[""] | None = None
+    """Where replies to the apps' email go. Leave out to keep it as it is."""
     send_test_to: EmailStr
 
 
-@router.put("/settings/mail", summary="Change the server's mail and send a test")
+@router.put("/settings/mail", summary="Set the mail server for everything, and send a test")
 def put_mail(body: MailSettings, request: Request, conn: Db, owner: Owner) -> dict[str, Any]:
-    """The test is sent first; nothing is saved unless it goes."""
+    """StudioHub's own email and every app's. The test is sent first; nothing is saved unless it
+    goes."""
     settings = _self_hosted(request)
-    _refuse_server_set(["STUDIOHUB_SMTP_HOST", "STUDIOHUB_SMTP_PASSWORD", "STUDIOHUB_MAIL_FROM"])
-    password = settings.smtp_password if body.password is None else body.password
+    _refuse_server_set(
+        [k for k, v in (("STUDIOHUB_SMTP_HOST", body.host != settings.smtp_host),
+                        ("STUDIOHUB_SMTP_PORT", body.port != settings.smtp_port),
+                        ("STUDIOHUB_SMTP_SECURITY", body.security != settings.smtp_security),
+                        ("STUDIOHUB_SMTP_USERNAME", body.username != settings.smtp_username),
+                        ("STUDIOHUB_SMTP_PASSWORD", body.password is not None),
+                        ("STUDIOHUB_MAIL_FROM", parseaddr(body.mail_from) != parseaddr(settings.mail_from)))
+         if v]
+    )  # fmt: skip
+    password = body.password
+    if password is None:
+        password = settings.smtp_password
+        sending = business.section(conn, owner.account_id, "sending")
+        if not settings.smtp_host and sending.smtp.host == body.host:
+            password = sending.smtp.password  # the form started from the apps' mail server
     trial = dataclasses.replace(
         settings, smtp_host=body.host, smtp_port=body.port, smtp_security=body.security,
         smtp_username=body.username, smtp_password=password, mail_from=body.mail_from,
@@ -105,12 +157,20 @@ def put_mail(body: MailSettings, request: Request, conn: Db, owner: Owner) -> di
         raise ProblemError(
             422, "email-failed", "The test didn't send", f"{type(exc).__name__}: {exc}"
         ) from exc
+    smtp = {"host": body.host, "port": body.port, "security": body.security,
+            "username": body.username, "password": password}  # fmt: skip
+    reply_to = None if body.reply_to is None else str(body.reply_to)
+    try:
+        with transaction(conn):
+            business.use_mail_server(conn, owner.account_id, smtp, body.mail_from, reply_to, owner.user_id)
+    except business.SettingsError as exc:
+        raise ProblemError(422, "validation", str(exc), "; ".join(exc.fields.values()) or None) from exc
     save_settings(settings.settings_file, {
         "STUDIOHUB_SMTP_HOST": body.host, "STUDIOHUB_SMTP_PORT": str(body.port),
         "STUDIOHUB_SMTP_SECURITY": body.security, "STUDIOHUB_SMTP_USERNAME": body.username,
         "STUDIOHUB_SMTP_PASSWORD": password, "STUDIOHUB_MAIL_FROM": body.mail_from,
     })  # fmt: skip
-    audit.note(conn, request, owner, "settings", "server.mail", f"Set the server's mail to {body.host}",
+    audit.note(conn, request, owner, "settings", "server.mail", f"Set the mail server to {body.host}",
                details={"host": body.host, "from": body.mail_from})  # fmt: skip
     return {"saved": True, "restarting": restart_soon(settings)}
 

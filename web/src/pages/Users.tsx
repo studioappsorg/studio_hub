@@ -1,8 +1,10 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { api, type App, type ManagedUser, type RecoveryRequest } from '../api';
 import { Link } from '../router';
 import { useSession } from '../session';
+import { Tabs, type Tab } from '../tabs';
 import { Button, CopyText, describe, formatDate, Loading, Notice, PageHeader, useLoad } from '../ui';
+import { AdminAreas, loadBusiness, RoleNames, type BusinessView } from './Business';
 
 export const ROLE_NAMES = { owner: 'Owner', admin: 'Admin', user: 'User' } as const;
 
@@ -11,8 +13,30 @@ export function StatusBadge({ status }: { status: ManagedUser['status'] }) {
   return <span class={`badge badge--${status}`}>{status === 'invited' ? 'Invited' : 'Suspended'}</span>;
 }
 
+/** People, and what their roles are called and may change. */
+export function People() {
+  const { session } = useSession();
+  const [loaded] = useLoad(loadBusiness);
+  const [view, setView] = useState<BusinessView | null>(null);
+  useEffect(() => {
+    if (loaded.state === 'ready') setView(loaded.data);
+  }, [loaded]);
+  const tabs: Tab[] = [
+    ['/people', 'People', () => <Users />],
+    ['/people/roles', 'Role names', () => <Loading result={loaded}>{() => view && <RoleNames view={view} setView={setView} />}</Loading>],
+  ];
+  if (session.user.role === 'owner')
+    tabs.push(['/people/admins', 'What admins can change', () => <Loading result={loaded}>{() => view && <AdminAreas view={view} setView={setView} />}</Loading>]);
+  return (
+    <>
+      <PageHeader title="People" actions={<Link href="/people/new" class="btn btn--primary">Add someone</Link>} />
+      <Tabs label="People" tabs={tabs} />
+    </>
+  );
+}
+
 /** Everyone in the account, the apps each can open, and anyone waiting for help getting back in. */
-export function Users() {
+function Users() {
   const { session } = useSession();
   const [data, reload] = useLoad(() =>
     Promise.all([
@@ -24,15 +48,6 @@ export function Users() {
 
   return (
     <>
-      <PageHeader
-        title="People"
-        intro="Everyone who can sign in here, and the apps each person can open."
-        actions={
-          <Link href="/people/new" class="btn btn--primary">
-            Invite someone
-          </Link>
-        }
-      />
       <Loading result={data}>
         {() => {
           if (data.state !== 'ready') return null;

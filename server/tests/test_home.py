@@ -28,7 +28,7 @@ def test_new_owner_sees_the_checklist_and_nothing_wrong(client: TestClient, owne
     assert body["items"] == []
     steps = {s["key"]: s["done"] for s in body["checklist"]}
     assert steps == {
-        "business": False, "sending": False, "email": False,
+        "business": False, "email": False,
         "first-app": False, "team": False, "backups": False,
     }  # fmt: skip
     assert all(str(s["href"]).startswith("/") for s in body["checklist"])
@@ -72,7 +72,7 @@ def test_items_for_owners_and_admins(
     assert "no-backup" not in [i["key"] for i in body["items"]]
     steps = {s["key"]: s["done"] for s in body["checklist"]}
     assert steps == {
-        "business": False, "sending": False, "email": False,
+        "business": False, "email": False,
         "first-app": True, "team": True, "backups": True,
     }  # fmt: skip
 

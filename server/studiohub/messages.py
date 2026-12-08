@@ -118,3 +118,17 @@ If it wasn't, change your password and sign out everywhere, from Your details:
 You can turn these emails off on the same page.
 """,
     )
+
+
+def email_changed(*, to: str, name: str, account: str, new: str) -> Email:
+    hello = f"Hi {name}," if name else "Hi,"
+    return Email(
+        to=to,
+        subject=f"Your sign-in email for {account} has changed",
+        text=f"""{hello}
+
+You now sign in to {account} with {new} instead of this address.
+
+If you weren't expecting this, tell the account's owner straight away.
+""",
+    )
