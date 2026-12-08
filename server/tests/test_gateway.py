@@ -176,6 +176,10 @@ def test_bar_script_and_styles(client: TestClient) -> None:
     js = client.get("/_hub/bar.js")
     assert js.status_code == 200 and js.headers["content-type"].startswith("text/javascript")
     assert "studiohub-bar" in js.text
+    # The right-hand end is icons, each with words for pointing at and for reading out.
+    for words in ("'Appearance'", "'Your account'", "'Sign out'"):
+        assert words in js.text
+    assert "setAttribute('aria-label', words)" in js.text
     css = client.get("/_hub/bar.css")
     assert css.headers["content-type"].startswith("text/css")
     # Apps take the bar's height off their full-height layouts with this variable.

@@ -1,6 +1,7 @@
 /*
  * The StudioHub bar: a slim strip at the top of every Studio app, with the app switcher,
- * search everywhere (/_hub/search.js: Ctrl/Cmd + K or "/"), who's signed in, and Sign out. An app includes it with
+ * search everywhere (/_hub/search.js: Ctrl/Cmd + K or "/"), and icons for
+ * Appearance, your account and Sign out. An app includes it with
  *     <script src="/_hub/bar.js" defer></script>
  * It needs nothing from the app: it brings its own styles (/_hub/bar.css) and follows
  * the page's data-theme="light|dark".
@@ -51,9 +52,39 @@
     el('kbd', { class: 'shb-kbd', text: MAC ? '⌘K' : 'Ctrl K' }),
   ]);
   finder.addEventListener('click', function () { if (window.StudioHubSearch) window.StudioHubSearch.open(); });
-  var who = el('a', { class: 'shb-link', href: '/me' });
-  var look = el('a', { class: 'shb-link shb-look', href: '/me/appearance', text: 'Appearance' });
-  var out = el('button', { type: 'button', class: 'shb-link', text: 'Sign out' });
+  /** A line drawing in the colour of the text around it. */
+  function drawing(paths) {
+    var NS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    paths.forEach(function (d) {
+      var path = document.createElementNS(NS, 'path');
+      path.setAttribute('d', d);
+      svg.appendChild(path);
+    });
+    return svg;
+  }
+  /** What an icon is for: read out, and shown when it's pointed at or tabbed to. */
+  function says(node, words) {
+    node.setAttribute('aria-label', words);
+    node.setAttribute('data-tip', words);
+  }
+  function icon(tag, attrs, words, paths) {
+    var node = el(tag, Object.assign({ class: 'shb-icon' }, attrs), [drawing(paths)]);
+    says(node, words);
+    return node;
+  }
+  var look = icon('a', { href: '/me/appearance' }, 'Appearance', [
+    'M12 3a9 9 0 0 0 0 18c1.5 0 2.2-1 2.2-2 0-1.4-1-1.7-1-2.9 0-.9.7-1.6 1.7-1.6H17a4 4 0 0 0 4-4C21 6.2 17 3 12 3z',
+    'M7.5 12.5h.01', 'M9 8h.01', 'M14 7h.01', 'M17.5 10h.01',
+  ]);
+  var who = icon('a', { href: '/me' }, 'Your account', [
+    'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M4.5 20.5a7.5 7.5 0 0 1 15 0',
+  ]);
+  var out = icon('button', { type: 'button' }, 'Sign out', [
+    'M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4', 'M15 16l4-4-4-4', 'M19 12H9.5',
+  ]);
   var bar = el('div', { id: 'studiohub-bar', class: 'shb', role: 'navigation', 'aria-label': 'Studio Apps' }, [
     el('div', { class: 'shb-left' }, [switcher, menu, finder]),
     el('div', { class: 'shb-right' }, [look, who, out]),
@@ -94,7 +125,7 @@
           headers: { 'X-CSRF-Token': csrf, 'Content-Type': 'application/json', Accept: 'application/json' },
         }).catch(function () {});
       };
-      who.textContent = (s.user.name || s.user.email) + ' · ' + s.account.display_name;
+      says(who, 'Your account: ' + (s.user.name || s.user.email) + ' · ' + s.account.display_name);
       // Search everywhere: the same box as on the hub's own screens.
       var script = el('script', { src: '/_hub/search.js', defer: '' });
       script.addEventListener('load', function () { finder.removeAttribute('hidden'); });
