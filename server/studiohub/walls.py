@@ -88,6 +88,11 @@ def _shared(folder: Path) -> None:
         folder.chmod(0o755)
 
 
+def _shut(folder: Path) -> None:
+    os.chown(folder, 0, 0)
+    folder.chmod(0o700)
+
+
 def _give(folder: Path, user: int) -> None:
     """The folder, and everything in it, to `user` alone. Never follows a link out of it."""
     folder.mkdir(parents=True, exist_ok=True)
@@ -164,9 +169,7 @@ def mend(settings: Settings, conn: sqlite3.Connection) -> None:
     walls gives whole accounts to the one user, so going back to one for a while leaves some."""
     if not on():
         return
-    hub = settings.data_dir / "_hub"
-    os.chown(hub, 0, 0)
-    hub.chmod(0o700)  # as bootstrap.sh makes it: hub.db, the keys and the backups
+    _shut(settings.data_dir / "_hub")  # as bootstrap.sh makes it: hub.db, the keys and the backups
     for row in conn.execute("SELECT slug FROM apps WHERE status = 'installed'").fetchall():
         slug = row["slug"]
         if not walled(conn, slug):

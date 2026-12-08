@@ -26,6 +26,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+CATALOG = json.loads((ROOT / "catalog/catalog.json").read_text())
 DATA = Path("/tmp/studiohub-walls/data")
 WHO = "acme-bakery"
 HUB = "http://127.0.0.1:8090"
@@ -177,11 +178,10 @@ def check_walls() -> None:
             bad(f"{slug} shouldn't be able to make folders in the account's: {answer}")
     ok("each can use all its own files, and none of another's, the hub's or the backups'")
     for slug, name in containers().items():
-        wait(
-            f"{slug} healthy",
-            lambda name=name: docker("inspect", "-f", "{{.State.Health.Status}}", name) == "healthy",
-            120,
-        )
+        # As the hub asks it. (Docker's own check isn't used: Campaign's is refused, with or without walls.)
+        port = next(e.get("port", 8080) for e in CATALOG if e["slug"] == slug)
+        code = f"import urllib.request; print(urllib.request.urlopen('http://{name}:{port}/_studio/health').status)"
+        wait(f"{slug} healthy", lambda code=code: docker("exec", "hub", "python", "-c", code, check=False) == "200", 60)
         said = docker("logs", name, check=False)
         for trouble in ("PermissionError", "readonly database", "unable to open database"):
             if trouble in said:
@@ -191,7 +191,7 @@ def check_walls() -> None:
 
 def main() -> None:
     global csrf, SLUGS
-    catalog = json.loads((ROOT / "catalog/catalog.json").read_text())
+    catalog = CATALOG
     parser = argparse.ArgumentParser()
     parser.add_argument("--hub-image", required=True)
     parser.add_argument("--from-hub", default=next(e["image"] for e in catalog if e["slug"] == "_hub"))

@@ -41,6 +41,7 @@ def files(monkeypatch: pytest.MonkeyPatch, server: Settings) -> Files:
     monkeypatch.setattr(walls, "on", lambda: True)
     monkeypatch.setattr(walls, "_give", give)
     monkeypatch.setattr(walls, "_shared", lambda folder: folder.mkdir(parents=True, exist_ok=True))
+    monkeypatch.setattr(walls, "_shut", lambda folder: None)
     return found
 
 
