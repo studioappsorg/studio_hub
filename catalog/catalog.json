@@ -14,8 +14,8 @@
     "slug": "ledger",
     "name": "Ledger",
     "description": "Simple, free bookkeeping: quotes and invoices, bills, bank reconciliation, GST or sales tax, and clean books for your accountant.",
-    "version": "0.15.2",
-    "image": "ghcr.io/studioappsorg/ledger@sha256:75eb83ac8b1fa7da4075417aa9c23d3fa17d66b92305a6d662e77ce24a7516b5",
+    "version": "0.15.3",
+    "image": "ghcr.io/studioappsorg/ledger@sha256:982d41d692eb716977b3b4500668981b35a89a8434f8b49708c5551d2eb0c8d3",
     "port": 8080,
     "env": {
       "LEDGER_BASE_URL": "{public_url}/{slug}"
@@ -69,8 +69,8 @@
     "slug": "members",
     "name": "Members",
     "description": "Memberships, courses and downloads: sell them through Stripe, and give customers one place for their content, live sessions and certificates.",
-    "version": "0.2.0",
-    "image": "ghcr.io/studioappsorg/members@sha256:4cc854d594b13f91a2e9a21e7d976d57c8cef179e309b4f17687a7414ddf8a23",
+    "version": "0.2.1",
+    "image": "ghcr.io/studioappsorg/members@sha256:6530531b9385d4daab1a280b3065ce3cd62753387c02de9ce37444db5e1d1a72",
     "port": 8080,
     "env": {
       "MEMBERS_BASE_URL": "{public_url}/{slug}"
@@ -80,8 +80,8 @@
     "slug": "_hub",
     "kind": "hub",
     "name": "StudioHub",
-    "version": "0.9.3",
-    "image": "ghcr.io/studioappsorg/studiohub@sha256:ba41bdcbd72c8efa5b0047bcf8a8d8a2b8a87206ce9432f861a849fd39d1723f",
-    "notes": "Icons in the bar at the top of each app, and bulk email settings for Campaign."
+    "version": "0.9.4",
+    "image": "ghcr.io/studioappsorg/studiohub@sha256:99987d36436b9c145e02099752eecf5283f653a676912ee6d98bc8f76b9e68d4",
+    "notes": "How To: numbered steps for each screen, in the right panel."
   }
 ]
