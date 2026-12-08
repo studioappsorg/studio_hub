@@ -16,6 +16,19 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 | F6 | Automations engine (hub 0.8.0, all five apps) | Release 1 of 4 built: the hub's engine |
 | F7–F10 | | Not started |
 
+### StudioHub 0.9.5: walls between apps (8 Dec)
+
+Every app's container mounts the whole data folder, and until now they all ran as one user, so a
+fault in any of them opened the data of all. Each now has a user of its own (`walls.py`).
+
+- **Servers already running** change over by themselves, an app at a time, two minutes after the
+  hub is updated: stopped, its files given to its new user, started again. One that doesn't come
+  back healthy is put back as it was, and tried again with its next update.
+- **Going back to an older StudioHub** leaves running apps alone, but it starts new ones as the
+  old user, which can't open the files. Don't update apps from one; come back to 0.9.5 first.
+- **Tested** on real Docker with every app in the catalog, updated from 0.9.4: `install/walls-test.py`,
+  on every pull request.
+
 ### StudioHub 0.9.4: How to (8 Dec)
 
 - The right panel is How to: up to three numbered steps for the screen that's open
@@ -605,7 +618,7 @@ as a patch (`mail_studio-0.9.1-studiohub.patch`) on top of its 0.9 accounts work
   StudioHub now has CI and a release workflow that pushes `ghcr.io/studioappsorg/studiohub`;
   MailStudio's release writes its digest in the run's summary, ready for the catalog.
 - **Installing gives each account's owner the app's owner role**, and tells the app about them.
-- **Account folders belong to the apps' user** (10001, `STUDIOHUB_APP_UID`): the hub makes
+- **Account folders belong to the apps' user** (until 0.9.5, which gives each app its own; 10001, `STUDIOHUB_APP_UID`): the hub makes
   `/data/<account>/` theirs before provisioning, and again after a restore or an import. Before,
   an app running as 10001 couldn't have made its folder in it.
 

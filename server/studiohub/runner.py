@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from . import apps, jobs
+from . import apps, jobs, walls
 from .config import Settings
 from .db import connect, now, transaction
 from .docker import Docker
@@ -281,6 +281,14 @@ def _set_state(conn: sqlite3.Connection, key: str, value: str) -> None:
     )
 
 
+def _clear_state(conn: sqlite3.Connection, key: str) -> None:
+    conn.execute("DELETE FROM server_state WHERE key = ?", (key,))
+
+
+MOVING = "app_moving:"
+"""server_state, while an app is being given its own user: which containers, to undo it if we stop."""
+
+
 def routes_config(settings: Settings, conn: sqlite3.Connection) -> str:
     """The hub's site file for the shared Caddy, from the hub's list of apps."""
     rows = conn.execute("SELECT * FROM apps WHERE status = 'installed' ORDER BY slug").fetchall()
@@ -334,6 +342,7 @@ class Runner:
         exit_process: Callable[[], None] | None = None,
         health_timeout: float = 60.0,
         poll: float = 1.0,
+        walls_after: float = 120.0,
     ) -> None:
         self.settings = settings
         self.docker = docker
@@ -343,6 +352,7 @@ class Runner:
         self.exit_process = exit_process or self._stop_self
         self.health_timeout = health_timeout
         self.poll = poll
+        self.walls_after = walls_after
         self._log: list[str] = []
 
     def _stop_self(self) -> None:
@@ -413,31 +423,41 @@ class Runner:
                 return entry
         return {"slug": slug, "port": 8080}
 
-    def _app_folder(self, slug: str) -> None:
-        """/data/_apps/<slug>/: the app's own, for what isn't any one account's (MailStudio keeps
-        its people and API keys there). Account data stays in /data/<account>/<slug>/."""
-        from .backups import give_to_apps
-
-        give_to_apps(self.settings, self.settings.data_dir / "_apps" / slug)
-
-    def install_app(self, conn: sqlite3.Connection, slug: str, image: str) -> None:
-        check_image(self.settings, image)
-        self.say(f"Image accepted: {image}")
-        entry = self._entry(slug)
-        port = int(entry.get("port", 8080))
-        container = self._container_name(slug, image)
-        credential = "shc_" + secrets.token_urlsafe(32)
-        self.docker.pull(image)
-        self.say("Image downloaded")
-        self._app_folder(slug)
+    def _create_app(
+        self, conn: sqlite3.Connection, slug: str, container: str, image: str, credential: str, user: int
+    ) -> None:
         host_data = self.settings.host_data_dir or str(self.settings.data_dir)
         self.docker.create(
             container,
             image,
-            self._app_env(slug, credential, entry),
+            self._app_env(slug, credential, self._entry(slug)),
             [f"{host_data}:/data"],
             self.settings.docker_network,
+            # Not walled (or not on a server): whichever user the image says.
+            user=f"{user}:{user}" if user else "",
         )
+
+    def install_app(self, conn: sqlite3.Connection, slug: str, image: str) -> None:
+        check_image(self.settings, image)
+        self.say(f"Image accepted: {image}")
+        running = conn.execute(
+            "SELECT container FROM apps WHERE slug = ? AND status = 'installed'", (slug,)
+        ).fetchone()
+        if running and running["container"] and self.docker.exists(running["container"]):
+            raise RuntimeError(f"{slug} is already installed here")
+        port = int(self._entry(slug).get("port", 8080))
+        container = self._container_name(slug, image)
+        credential = "shc_" + secrets.token_urlsafe(32)
+        self.docker.pull(image)
+        self.say("Image downloaded")
+        user = 0
+        if walls.on():
+            with transaction(conn):
+                user = walls.own_user(self.settings, conn, slug)
+            walls.hand_over(self.settings, conn, slug, user)  # anything kept from last time
+        else:
+            walls.app_folder(self.settings, conn, slug)
+        self._create_app(conn, slug, container, image, credential, user)
         self.docker.start(container)
         upstream = self.upstream_for(container, port)
         self.say(f"Started {container}; waiting for it to be healthy")
@@ -454,6 +474,8 @@ class Runner:
         with transaction(conn):
             app_id = apps.register(conn, manifest, upstream)
             apps.new_credential(conn, app_id, credential)
+            if user:
+                walls.set_walled(conn, slug)
             conn.execute(
                 "UPDATE apps SET image = ?, container = ?, status = 'installed' WHERE id = ?",
                 (image, container, app_id),
@@ -480,47 +502,137 @@ class Runner:
         app = conn.execute("SELECT * FROM apps WHERE slug = ?", (slug,)).fetchone()
         if app is None or not app["container"]:
             raise RuntimeError(f"{slug} isn't installed by the runner, so it can't be updated here")
-        if app["image"] == image and not recreate:
+        moving = walls.on() and not walls.walled(conn, slug)
+        same = app["image"] == image
+        if same and not recreate and not moving:
             self.say("Already running that version")
             return
         check_image(self.settings, image)
         self.say(f"Image accepted: {image}")
-        entry = self._entry(slug)
-        port = int(entry.get("port", 8080))
+        port = int(self._entry(slug).get("port", 8080))
         new = self._container_name(slug, image)
         old = app["container"]
-        if new == old:  # the same image again: the new container needs a name of its own
+        if new == old or same:  # the same image again: the new container needs a name of its own
             new = f"{new}-{secrets.token_hex(2)}"
         credential = "shc_" + secrets.token_urlsafe(32)
         self.docker.pull(image)
         self.say("Image downloaded")
         if self.docker.exists(new):
             self.docker.remove(new)
-        host_data = self.settings.host_data_dir or str(self.settings.data_dir)
-        self._app_folder(slug)
-        self.docker.create(new, image, self._app_env(slug, credential, entry), [f"{host_data}:/data"],
-                           self.settings.docker_network)  # fmt: skip
-        self.docker.start(new)
-        upstream = self.upstream_for(new, port)
-        self.say(f"Started {new} beside {old}; checking it's healthy")
-        if not self._healthy(upstream):
-            self.docker.stop(new)
-            self.docker.remove(new)
-            self.say(f"{new} wasn't healthy: removed it; {old} carries on as before")
-            raise RuntimeError("The new version didn't start properly, so the old one was kept")
-        status, body = self.get(upstream + "/_studio/manifest")
-        manifest = apps.Manifest.model_validate_json(body) if status == 200 else apps.manifest_of(app)
-        with transaction(conn):
-            apps.register(conn, manifest, upstream)
-            apps.new_credential(conn, app["id"], credential)
-            conn.execute(
-                "UPDATE apps SET image = ?, previous_image = ?, container = ? WHERE id = ?",
-                (image, app["previous_image"] if recreate else app["image"], new, app["id"]),
-            )
-        self.reload_routes(conn)
+        user = 0
+        if walls.on():
+            with transaction(conn):
+                user = walls.own_user(self.settings, conn, slug)
+                if moving:
+                    _set_state(conn, f"{MOVING}{slug}", json.dumps({"old": old, "new": new}))
+        try:
+            if moving:
+                # The two can't share the files, as they do below, so there's a short gap.
+                self.say(f"Giving {app['name']} a user of its own, so no other app can read its data")
+                self.docker.stop(old)
+                walls.hand_over(self.settings, conn, slug, user)
+            else:
+                walls.app_folder(self.settings, conn, slug)
+            self._create_app(conn, slug, new, image, credential, user)
+            self.docker.start(new)
+            upstream = self.upstream_for(new, port)
+            self.say(f"Started {new}{'' if moving else f' beside {old}'}; checking it's healthy")
+            if not self._healthy(upstream):
+                self.say(f"{new} wasn't healthy: removed it; {old} carries on as before")
+                raise RuntimeError("The new version didn't start properly, so the old one was kept")
+            status, body = self.get(upstream + "/_studio/manifest")
+            manifest = apps.Manifest.model_validate_json(body) if status == 200 else apps.manifest_of(app)
+            with transaction(conn):
+                apps.register(conn, manifest, upstream)
+                apps.new_credential(conn, app["id"], credential)
+                conn.execute(
+                    "UPDATE apps SET image = ?, previous_image = ?, container = ? WHERE id = ?",
+                    (image, app["previous_image"] if same else app["image"], new, app["id"]),
+                )
+                if moving:
+                    walls.set_walled(conn, slug)
+                    _clear_state(conn, f"{MOVING}{slug}")
+        except Exception:
+            if moving:
+                self._move_back(conn, slug, old, new)
+            else:
+                self.docker.stop(new)
+                self.docker.remove(new)
+            raise
+        self._switch_routes(conn, patient=moving)
         self.docker.stop(old)
         self.docker.remove(old)
         self.say(f"Switched to {manifest.name} {manifest.version}; removed {old}")
+
+    def _switch_routes(self, conn: sqlite3.Connection, patient: bool) -> None:
+        """`patient`: the old container has already stopped, so try again rather than leave it there."""
+        for left in (2, 1, 0):
+            try:
+                return self.reload_routes(conn)
+            except Exception as exc:
+                if not patient or not left:
+                    raise
+                self.say(f"Couldn't switch the gateway yet ({exc}); trying again")
+                time.sleep(self.poll * 2)
+
+    def _move_back(self, conn: sqlite3.Connection, slug: str, old: str, new: str) -> None:
+        """Giving an app its own user didn't work out: everything as it was."""
+        self.docker.stop(new)
+        self.docker.remove(new)
+        walls.hand_over(self.settings, conn, slug, self.settings.app_uid)
+        self.docker.start(old)
+        with transaction(conn):
+            _clear_state(conn, f"{MOVING}{slug}")
+        self.say(f"Put {slug} back as it was")
+
+    def recover(self) -> None:
+        """When the hub starts: if it was stopped while moving an app, that app is off. Put it back."""
+        if not walls.on():
+            return
+        conn = connect(self.settings.database_path)
+        try:
+            for row in conn.execute(
+                "SELECT key, value FROM server_state WHERE key LIKE ?", (f"{MOVING}%",)
+            ).fetchall():
+                slug, names = row["key"].removeprefix(MOVING), json.loads(row["value"])
+                self._log = []
+                self._move_back(conn, slug, names["old"], names["new"])
+                with transaction(conn):
+                    conn.execute(
+                        "UPDATE installs SET status = 'failed', log = ?, finished_at = ?"
+                        " WHERE slug = ? AND status = 'running'",
+                        ("StudioHub was stopped part-way.\n" + "\n".join(self._log), now(), slug),
+                    )
+            walls.mend(self.settings, conn)
+        finally:
+            conn.close()
+
+    def queue_walls(self) -> list[str]:
+        """Move apps from before 0.9.5 to a user each (walls.py): the same version again, once each.
+        One that fails carries on as it was, and is moved with its next update instead."""
+        if not walls.on():
+            return []
+        conn = connect(self.settings.database_path)
+        queued = []
+        try:
+            with transaction(conn):
+                for app in conn.execute(
+                    "SELECT slug, image FROM apps WHERE status = 'installed' AND container != ''"
+                    " AND image != '' ORDER BY slug"
+                ).fetchall():
+                    tried = f"app_wall_tried:{app['slug']}"
+                    busy = conn.execute(
+                        "SELECT 1 FROM installs WHERE slug = ? AND status IN ('pending', 'running')",
+                        (app["slug"],),
+                    ).fetchone()
+                    if busy or walls.walled(conn, app["slug"]) or _state(conn, tried, ""):
+                        continue
+                    _set_state(conn, tried, app["image"])
+                    request(conn, "update_app", app["slug"], app["image"], None)
+                    queued.append(app["slug"])
+        finally:
+            conn.close()
+        return queued
 
     def reconfigure_app(self, conn: sqlite3.Connection, slug: str, base_url: str) -> None:
         """Recreate an app's container with the hub's new address (after a domain change)."""
@@ -628,9 +740,19 @@ class Runner:
             conn.close()
 
     def run(self, stop: threading.Event, idle_seconds: float = 2.0) -> None:
+        # Apps aren't moved until this hub has been up a while. A new hub starts beside the one
+        # it replaces, and may yet be found unhealthy and removed.
+        walls_at = time.monotonic() + self.walls_after
+        try:
+            self.recover()
+        except Exception:
+            log.exception("Couldn't put an app back as it was")
         while not stop.is_set():
             try:
                 busy = self.tick()
+                if not busy and time.monotonic() >= walls_at:
+                    walls_at = time.monotonic() + self.walls_after
+                    busy = bool(self.queue_walls())
             except Exception:
                 log.exception("Runner tick failed")
                 busy = False

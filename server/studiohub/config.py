@@ -77,8 +77,8 @@ class Settings:
     (STUDIOHUB_HOST_DATA_DIR). Empty: the same as data_dir."""
 
     app_uid: int = 10001
-    """The user every Studio app runs as in its container (STUDIOHUB_APP_UID). Account folders
-    belong to it, so apps can create their own folder inside: /data/<account>/<app>/."""
+    """Each app runs as a user of its own, numbered from the one after this (STUDIOHUB_APP_UID):
+    see walls.py. Before StudioHub 0.9.5 every app ran as this one."""
 
     edge_sites_dir: str = ""
     """The shared Caddy's `sites/` folder as the hub sees it, e.g. /edge/sites, where the hub

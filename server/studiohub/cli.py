@@ -158,7 +158,7 @@ def _adopt_data(args: argparse.Namespace) -> int:
     import shutil
     from pathlib import Path
 
-    from . import jobs, usernames
+    from . import jobs, usernames, walls
 
     settings = Settings.from_env()
     migrate(settings)
@@ -180,6 +180,7 @@ def _adopt_data(args: argparse.Namespace) -> int:
             print(f"No account {args.account!r}.", file=sys.stderr)
             return 1
         shutil.copytree(source, target, dirs_exist_ok=True)
+        walls.settle(settings, conn, args.account)
         app = conn.execute("SELECT id FROM apps WHERE slug = ?", (args.app,)).fetchone()
         enabled = (
             app

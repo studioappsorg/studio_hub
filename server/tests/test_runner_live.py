@@ -45,7 +45,7 @@ class ProcessDocker:
 
     def create(
         self, name: str, image: str, env: dict[str, str], binds: list[str], network: str,
-        aliases: list[str] | None = None,
+        aliases: list[str] | None = None, user: str = "",
     ) -> None:  # fmt: skip
         self.ports[name], self.images[name] = _free_port(), image
 

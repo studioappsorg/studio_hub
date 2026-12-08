@@ -215,10 +215,9 @@ class JobRunner:
         elif kind == "revoke_sessions":
             self._call(app, "POST", f"{base}/sessions/revoke", {"user_id": user_id})
         elif kind == "provision":
-            from .backups import give_to_apps
+            from . import walls
 
-            # The app makes its own folder in here, as its own user.
-            give_to_apps(self.settings, self.settings.data_dir / account["username"])
+            walls.account_folder(self.settings, conn, account["username"], app["slug"])
             self._call(app, "POST", f"{base}/provision", {"account_id": job["account_id"]})
         elif kind == "deprovision":
             self._call(app, "POST", f"{base}/deprovision", {})
