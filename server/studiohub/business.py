@@ -42,6 +42,9 @@ SENDING_SECRET_APPS = frozenset({"mail"})
 """Apps sent the sending section's passwords and keys: Campaign only, for its bulk sending
 (design §15). Every other app sends transactional mail through the hub and never needs them."""
 
+BULK = "bulk"
+"""Kept beside the sections but not one of them: only Campaign is sent it, beside its sections."""
+
 HUB_ROLES: list[dict[str, str]] = [
     {"id": "owner", "name": "Owner"},
     {"id": "admin", "name": "Admin"},
@@ -212,6 +215,27 @@ def use_mail_server(
     save(conn, account_id, "sending", value, by)
 
 
+def bulk(conn: sqlite3.Connection, account_id: str) -> dict[str, Any]:
+    """How Campaign's mail-outs leave, where that's different from other email: `from_email` empty
+    for the usual address, `smtp` None for the usual mail server. Secrets included."""
+    row = conn.execute(
+        "SELECT value FROM account_settings WHERE account_id = ? AND section = ?", (account_id, BULK)
+    ).fetchone()
+    empty: dict[str, Any] = {"from_name": "", "from_email": "", "smtp": None}
+    return empty | (json.loads(row["value"]) if row else {})
+
+
+def save_bulk(conn: sqlite3.Connection, account_id: str, value: dict[str, Any], by: str | None) -> None:
+    """Store it and tell Campaign. Call inside a transaction."""
+    conn.execute(
+        "INSERT INTO account_settings (account_id, section, value, updated_at, updated_by)"
+        " VALUES (?, ?, ?, ?, ?) ON CONFLICT (account_id, section) DO UPDATE SET value = excluded.value,"
+        " updated_at = excluded.updated_at, updated_by = excluded.updated_by",
+        (account_id, BULK, json.dumps(value), now(), by),
+    )
+    changed(conn, account_id, ["sending"])
+
+
 def set_admin_areas(conn: sqlite3.Connection, account_id: str, chosen: dict[str, bool]) -> dict[str, bool]:
     for name, allowed in chosen.items():
         if name not in SECTIONS:
@@ -245,7 +269,7 @@ def mail_through_hub(conn: sqlite3.Connection, account_id: str, app_id: str) -> 
 def document(conn: sqlite3.Connection, account_id: str, app: sqlite3.Row) -> dict[str, Any]:
     """What `PUT /_studio/accounts/{a}/settings` carries for this app: the sections it declared
     that the account has set, with the version. Role names only for this app; sending's
-    secrets only for Campaign."""
+    secrets, and how bulk email is sent, only for Campaign."""
     declared = set(apps.manifest_of(app).uses_settings)
     sent: dict[str, Any] = {}
     for name, value in values(conn, account_id).items():
@@ -256,7 +280,9 @@ def document(conn: sqlite3.Connection, account_id: str, app: sqlite3.Row) -> dic
         if name == "roles":
             value = {"names": {app["slug"]: value.get("names", {}).get(app["slug"], {})}}
         sent[name] = value
+    extra = {BULK: bulk(conn, account_id)} if app["slug"] in SENDING_SECRET_APPS else {}
     return {
+        **extra,
         "version": version(conn, account_id),
         "settings": sent,
         "mail_through_hub": mail_through_hub(conn, account_id, app["id"]),
