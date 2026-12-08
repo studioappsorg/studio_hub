@@ -23,13 +23,14 @@ class Container:
     network: str
     running: bool = False
     aliases: list[str] = field(default_factory=list)
+    user: str = ""
 
 
 class Docker(Protocol):
     def pull(self, image: str) -> None: ...
     def create(
         self, name: str, image: str, env: dict[str, str], binds: list[str], network: str,
-        aliases: list[str] | None = None,
+        aliases: list[str] | None = None, user: str = "",
     ) -> None: ...  # fmt: skip
     def start(self, name: str) -> None: ...
     def stop(self, name: str) -> None: ...
@@ -97,7 +98,7 @@ class EngineDocker:
 
     def create(
         self, name: str, image: str, env: dict[str, str], binds: list[str], network: str,
-        aliases: list[str] | None = None,
+        aliases: list[str] | None = None, user: str = "",
     ) -> None:  # fmt: skip
         body: dict[str, Any] = {
             "Image": image,
@@ -109,6 +110,8 @@ class EngineDocker:
                 "SecurityOpt": ["no-new-privileges:true"],
             },
         }
+        if user:
+            body["User"] = user
         if aliases:
             body["NetworkingConfig"] = {"EndpointsConfig": {network: {"Aliases": aliases}}}
         self._request("POST", f"/containers/create?name={urllib.parse.quote(name)}", body)
@@ -222,12 +225,14 @@ class FakeDocker:
 
     def create(
         self, name: str, image: str, env: dict[str, str], binds: list[str], network: str,
-        aliases: list[str] | None = None,
+        aliases: list[str] | None = None, user: str = "",
     ) -> None:  # fmt: skip
         self.calls.append(f"create {name}")
         if name in self.containers:
             raise DockerError(f"{name} already exists")
-        self.containers[name] = Container(name, image, env, binds, network, aliases=list(aliases or []))
+        self.containers[name] = Container(
+            name, image, env, binds, network, aliases=list(aliases or []), user=user
+        )
 
     def start(self, name: str) -> None:
         self.calls.append(f"start {name}")

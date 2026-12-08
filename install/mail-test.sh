@@ -121,7 +121,8 @@ listed="$(web GET /_hub/server/catalog)"
 [ "$(json '["data"][0]["installed"]' <<<"$listed")" = True ] || bad "MailStudio should be installed: $listed"
 ok "the runner installs MailStudio: started, healthy, registered and turned on"
 container="$(docker ps --filter "name=^mail-" --format '{{.Names}}' | head -n 1)"
-[ "$(docker inspect -f '{{.Config.User}}' "$container")" = 10001 ] || bad "MailStudio should run as 10001"
+user="$(docker inspect -f '{{.Config.User}}' "$container" | cut -d: -f1)"
+[ "${user:-0}" -gt 10001 ] || bad "MailStudio should run as a user of its own"
 docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$container" | grep -q studioapps ||
   bad "MailStudio should be on the studioapps network"
 grep -q "handle /mail/\*" /opt/studioapps/edge/sites/studiohub.caddy || bad "the hub's site should route /mail/"
@@ -135,8 +136,8 @@ done
 [ "$(sql /data/_hub/hub.db "SELECT COUNT(*) FROM jobs WHERE type = 'provision' AND status = 'done'")" = 1 ] ||
   bad "the hub's signed provision call should have worked: $(sql /data/_hub/hub.db "SELECT log FROM jobs WHERE type = 'provision'")"
 db="$HUB_DIR/data/acme-bakery/mail/mailstudio.db"
-[ -f "$db" ] && [ "$(stat -c %u "$HUB_DIR/data/acme-bakery")" = 10001 ] || bad "the account's folder should be MailStudio's"
-[ -f "$HUB_DIR/data/_apps/mail/mailstudio.db" ] && [ "$(stat -c %u "$HUB_DIR/data/_apps/mail")" = 10001 ] ||
+[ -f "$db" ] && [ "$(stat -c %u "$HUB_DIR/data/acme-bakery/mail")" = "$user" ] || bad "its folder in the account should be MailStudio's"
+[ -f "$HUB_DIR/data/_apps/mail/mailstudio.db" ] && [ "$(stat -c %u "$HUB_DIR/data/_apps/mail")" = "$user" ] ||
   bad "MailStudio's own folder, /data/_apps/mail/, should hold its main database"
 ok "the account's data is in /data/acme-bakery/mail/, MailStudio's own in /data/_apps/mail/, both MailStudio's"
 [ "$(sql /data/_hub/hub.db "SELECT COUNT(*) FROM jobs WHERE type = 'user' AND status = 'done'")" -ge 1 ] &&

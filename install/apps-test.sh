@@ -133,7 +133,8 @@ listed="$(web GET /_hub/server/catalog)"
   bad "both apps should be installed: $listed"
 ok "the runner installs both: started, healthy, registered and turned on"
 container="$(docker ps --filter "name=^ledger-" --format '{{.Names}}' | head -n 1)"
-[ "$(docker inspect -f '{{.Config.User}}' "$container")" = 10001 ] || bad "LedgerStudio should run as 10001"
+user="$(docker inspect -f '{{.Config.User}}' "$container" | cut -d: -f1)"
+[ "${user:-0}" -gt 10001 ] || bad "LedgerStudio should run as a user of its own"
 docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$container" | grep -q studioapps ||
   bad "LedgerStudio should be on the studioapps network"
 grep -q "handle /mail/\*" /opt/studioapps/edge/sites/studiohub.caddy && grep -q "handle /ledger/\*" /opt/studioapps/edge/sites/studiohub.caddy ||
@@ -146,9 +147,9 @@ for _ in $(seq 1 30); do
 done
 [ "$(sql /data/_hub/hub.db "SELECT COUNT(*) FROM jobs WHERE type = 'provision' AND status = 'done'")" = 2 ] ||
   bad "the hub's signed provision calls should have worked: $(sql /data/_hub/hub.db "SELECT group_concat(log, ' | ') FROM jobs WHERE type = 'provision'")"
-[ -d "$HUB_DIR/data/acme-bakery/ledger" ] && [ "$(stat -c %u "$HUB_DIR/data/acme-bakery/ledger")" = 10001 ] ||
+[ -d "$HUB_DIR/data/acme-bakery/ledger" ] && [ "$(stat -c %u "$HUB_DIR/data/acme-bakery/ledger")" = "$user" ] ||
   bad "the account's ledger folder should be LedgerStudio's"
-[ -f "$HUB_DIR/data/_apps/ledger/ledgerstudio.db" ] && [ "$(stat -c %u "$HUB_DIR/data/_apps/ledger")" = 10001 ] ||
+[ -f "$HUB_DIR/data/_apps/ledger/ledgerstudio.db" ] && [ "$(stat -c %u "$HUB_DIR/data/_apps/ledger")" = "$user" ] ||
   bad "LedgerStudio's own folder, /data/_apps/ledger/, should hold its main database"
 ok "the account's books go in /data/acme-bakery/ledger/, LedgerStudio's own data in /data/_apps/ledger/"
 [ "$(sql /data/_apps/ledger/ledgerstudio.db "SELECT m.role FROM users u JOIN account_members m ON m.user_id = u.id WHERE u.hub_user_id IS NOT NULL")" = owner ] ||

@@ -30,8 +30,8 @@ COPY --from=web /web/dist ./web
 
 # StudioHub runs as root in its container, on purpose. It manages the server's apps through
 # the Docker socket, which is root-equivalent anyway, and running as root lets it keep
-# /data/_hub (keys, hub.db) at 0700 while apps, which run as their own user (10001), share
-# /data: they can reach every account folder, never the hub's.
+# /data/_hub (keys, hub.db) at 0700, and give each app's folders to that app's own user, so
+# apps sharing /data can't read each other's (studiohub/walls.py).
 VOLUME ["/data"]
 EXPOSE 8090
 

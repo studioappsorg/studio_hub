@@ -200,7 +200,7 @@ From the command line: `studiohub install-app|update-app|remove-app --slug … [
 | `STUDIOHUB_CATALOG` | JSON file: `[{slug, name, description, version, image, port, env}]`; `env` values may use `{public_url}` and `{slug}` |
 | `STUDIOHUB_CATALOG_URL` | Where the catalog is published; fetched into `STUDIOHUB_CATALOG` (see "The app catalog") |
 | `STUDIOHUB_CATALOG_EVERY_HOURS` | How often it's fetched again (default `6`) |
-| `STUDIOHUB_APP_UID` | The user apps run as; account folders belong to it (default `10001`) |
+| `STUDIOHUB_APP_UID` | Apps get users of their own, numbered from the one after this (default `10001`) |
 | `STUDIOHUB_EDGE_SITES` | The shared Caddy's `sites/` folder inside the hub's container, e.g. `/edge/sites` |
 | `STUDIOHUB_HOST_EDGE_SITES` | The same folder on the server, e.g. `/opt/studioapps/edge/sites` (for `update-hub`) |
 | `STUDIOHUB_EDGE_CONTAINER` | The shared Caddy's container (default `studioapps-edge`) |
@@ -265,12 +265,14 @@ To publish a StudioHub version: release it (Actions → Release → Run workflow
 updated once from the command line (`studiohub update-hub --image …`); from 0.1.4 on, from the
 Apps screen.
 
-Installing starts the app on the `studioapps` network as user 10001, gives it the whole data
+Installing starts the app on the `studioapps` network as a user of its own, gives it the whole data
 folder (it uses `<account>/<app>/` for each account and `_apps/<app>/` for itself; `_hub` is
 the hub's alone), waits for its
 `/_studio/health`, registers it from its `/_studio/manifest`, turns it on for every account,
-gives each account's owner the app's owner role, and adds its route. The hub makes each
-account's folder, and the app's own `_apps/<app>/`, belong to user 10001 (`STUDIOHUB_APP_UID`).
+gives each account's owner the app's owner role, and adds its route. The hub makes
+`<account>/<app>/` and `_apps/<app>/` belong to that app's user alone, so no app can read
+another's data. Apps installed by a StudioHub before 0.9.5 all shared one user; each is moved to
+its own a couple of minutes after the hub is updated, and is away for a few seconds meanwhile.
 Account exports and backups hold `<account>/`; `_apps/<app>/` isn't in them.
 
 ## Installing on a server

@@ -14,7 +14,6 @@ from __future__ import annotations
 import io
 import json
 import logging
-import os
 import shlex
 import shutil
 import sqlite3
@@ -24,7 +23,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from . import accounts, apps, business, jobs, usernames
+from . import accounts, apps, business, jobs, usernames, walls
 from .config import Settings
 from .db import now, transaction
 from .ids import new_id
@@ -47,7 +46,9 @@ def _snapshot(source: Path, target: Path, skip: tuple[str, ...] = ()) -> int:
         relative = path.relative_to(source)
         if relative.parts and relative.parts[0] in skip:
             continue
-        if path.is_dir() or path.name.endswith(("-wal", "-shm", "-journal")):
+        # Links are left out: the hub is root, so an app's link to another app's file (or the hub's
+        # own keys) would otherwise be copied into a backup its account's owner can download.
+        if path.is_symlink() or not path.is_file() or path.name.endswith(("-wal", "-shm", "-journal")):
             continue
         destination = target / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -69,17 +70,14 @@ def account_dir(settings: Settings, account: sqlite3.Row) -> Path:
     return settings.data_dir / str(account["username"])
 
 
-def give_to_apps(settings: Settings, folder: Path) -> None:
-    """Make an account's folder, and everything in it, the apps' (they run as app_uid), so each
-    app can make and use its own folder inside. Only possible when the hub runs as root, as it
-    does on a server; on a developer's machine everything is one user anyway."""
-    folder.mkdir(parents=True, exist_ok=True)
-    if not hasattr(os, "geteuid") or os.geteuid() != 0:
-        return
-    for path in [folder, *folder.rglob("*")]:
-        if not path.is_symlink():
-            os.chown(path, settings.app_uid, settings.app_uid)
-    folder.chmod(0o750)
+def _unlink_links(folder: Path, path: Path) -> None:
+    """Before the hub, which is root, writes `path` inside an app's `folder`: an app could have put
+    a link there, to have the hub write somewhere else for it."""
+    for part in (path, *path.parents):
+        if part == folder:
+            return
+        if part.is_symlink():
+            part.unlink()
 
 
 def backup(settings: Settings, conn: sqlite3.Connection, account: sqlite3.Row, kind: str) -> dict[str, Any]:
@@ -219,6 +217,7 @@ def restore(settings: Settings, conn: sqlite3.Connection, account: sqlite3.Row, 
             if path.is_dir():
                 continue
             destination = target / path.relative_to(source)
+            _unlink_links(target, destination)
             destination.parent.mkdir(parents=True, exist_ok=True)
             if _is_sqlite(path) and destination.exists():
                 # Through the backup API, so apps holding the database open see the restored copy.
@@ -231,7 +230,7 @@ def restore(settings: Settings, conn: sqlite3.Connection, account: sqlite3.Row, 
                     src.close()
             else:
                 shutil.copy2(path, destination)
-        give_to_apps(settings, target)  # copied as the hub; the apps must still own them
+        walls.settle(settings, conn, str(account["username"]))  # copied as the hub; the apps must own them
     finally:
         with transaction(conn):
             conn.execute("UPDATE accounts SET status = 'active' WHERE id = ?", (account["id"],))
@@ -307,7 +306,7 @@ def import_account(
             destination.parent.mkdir(parents=True, exist_ok=True)
             destination.write_bytes(zipped.read(member))
     if target.exists():
-        give_to_apps(settings, target)
+        walls.settle(settings, conn, name)
     with transaction(conn):
         account_id = accounts.create_account(
             conn,
