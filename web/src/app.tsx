@@ -8,8 +8,6 @@ import { DeletionBanner } from './pages/Backups';
 import { Business } from './pages/Business';
 import { Dashboard } from './pages/Dashboard';
 import { Automations } from './pages/Automations';
-import { AutomationEditor } from './pages/AutomationEditor';
-import { InviteUser } from './pages/InviteUser';
 import { Login } from './pages/Login';
 import { Me } from './pages/Me';
 import { NoAccess } from './pages/NoAccess';
@@ -174,14 +172,12 @@ function Shell() {
   if (path === '/') page = <Dashboard />;
   else if (top === '/me') page = <Me />;
   else if (path === '/no-access') page = <NoAccess />;
-  else if (admin && path === '/people/new') page = <InviteUser />;
-  else if (admin && ['/people', '/people/roles', '/people/admins'].includes(path)) page = <People />;
+  else if (admin && ['/people', '/people/new', '/people/roles', '/people/admins'].includes(path)) page = <People />;
   else if (admin && person) page = <UserDetail id={person.id!} />;
   else if (admin && top === '/apps') page = <Apps />;
   // Run history (/automations/runs) is the next release; until then its links land on the list.
   else if (admin && (path === '/automations' || path === '/automations/runs')) page = <Automations />;
-  else if (admin && path === '/automations/new') page = <AutomationEditor key="new" />;
-  else if (admin && automation?.id?.startsWith('aut_')) page = <AutomationEditor key={automation.id} id={automation.id} />;
+  else if (admin && (path === '/automations/new' || automation?.id?.startsWith('aut_'))) page = <Automations open={automation!.id} />;
   else if (admin && top === '/business') page = <Business />;
   else if (admin && top === '/settings') page = <Settings />;
   else page = <NotFound />;
@@ -195,7 +191,7 @@ function Shell() {
         left={{ title: 'Needs attention', count: items, body: <NeedsAttention attention={attention} apps={apps} onChanged={reloadAttention} /> }}
         right={{ title: 'Help', body: <AboutThisScreen path={path} /> }}
       >
-        <main class="content" id="main" key={person || automation ? path : top}><div class="content__page">{page}</div></main>
+        <main class="content" id="main" key={person && path !== '/people/new' && path !== '/people/roles' && path !== '/people/admins' ? path : top}><div class="content__page">{page}</div></main>
       </Workspace>
     </div>
   );

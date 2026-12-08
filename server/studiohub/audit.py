@@ -113,9 +113,35 @@ def entries(
     until: str | None = None,
     before: str | None = None,
     limit: int = 50,
+    offset: int = 0,
 ) -> list[sqlite3.Row]:
-    """Newest first. `before` is the id of the last entry already shown (for "Show more")."""
-    sql = "SELECT * FROM audit WHERE account_id = ?"
+    """Newest first. `before` is the id of the last entry already shown."""
+    where, args = _matching(account_id, actor, kind, since, until)
+    sql = f"SELECT * FROM audit WHERE {where}"
+    if before:
+        sql += " AND (at, id) < (SELECT at, id FROM audit WHERE id = ?)"
+        args.append(before)
+    sql += " ORDER BY at DESC, id DESC LIMIT ? OFFSET ?"
+    return conn.execute(sql, [*args, limit, offset]).fetchall()
+
+
+def count(
+    conn: sqlite3.Connection,
+    account_id: str,
+    *,
+    actor: str | None = None,
+    kind: str | None = None,
+    since: str | None = None,
+    until: str | None = None,
+) -> int:
+    where, args = _matching(account_id, actor, kind, since, until)
+    return int(conn.execute(f"SELECT COUNT(*) FROM audit WHERE {where}", args).fetchone()[0])
+
+
+def _matching(
+    account_id: str, actor: str | None, kind: str | None, since: str | None, until: str | None
+) -> tuple[str, list[Any]]:
+    sql = "account_id = ?"
     args: list[Any] = [account_id]
     if actor:
         sql += " AND actor_id = ?"
@@ -129,12 +155,7 @@ def entries(
     if until:
         sql += " AND at < ?"
         args.append(until)
-    if before:
-        sql += " AND (at, id) < (SELECT at, id FROM audit WHERE id = ?)"
-        args.append(before)
-    sql += " ORDER BY at DESC, id DESC LIMIT ?"
-    args.append(limit)
-    return conn.execute(sql, args).fetchall()
+    return sql, args
 
 
 def public(row: sqlite3.Row) -> dict[str, Any]:

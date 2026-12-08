@@ -1,11 +1,13 @@
 import { useState } from 'preact/hooks';
 import { api, type App, type ManagedUser } from '../api';
-import { Link, navigate } from '../router';
 import { useSession } from '../session';
-import { Button, Field, Loading, Notice, PageHeader, Select, useLoad, useSubmit } from '../ui';
+import { Button, Field, Loading, Notice, Select, useLoad, useSubmit } from '../ui';
 import { AppAccess } from './AppAccess';
 
-export function InviteUser() {
+export type Added = ManagedUser & { email_problem: string | null };
+
+/** Their name, email and apps, inside the Add someone box. */
+export function InviteUser({ onDone }: { onDone: (user: Added) => void }) {
   const { session } = useSession();
   const [apps] = useLoad(() => api<{ data: App[] }>('/apps'));
   const [email, setEmail] = useState('');
@@ -13,20 +15,17 @@ export function InviteUser() {
   const [role, setRole] = useState('user');
   const [grants, setGrants] = useState<Record<string, string>>({});
   const { busy, error, onSubmit } = useSubmit(async () => {
-    const user = await api<ManagedUser & { email_problem: string | null }>('/users', 'POST', {
+    const user = await api<Added>('/users', 'POST', {
       email,
       name,
       role,
       grants: Object.entries(grants).map(([app, r]) => ({ app, role: r })),
     });
-    navigate(`/people/${user.id}?${user.email_problem ? 'email-failed=1' : 'invited=1'}`);
+    onDone(user);
   });
 
   return (
-    <>
-      <p class="small crumbs"><Link href="/people">← People</Link></p>
-      <PageHeader title="Add someone" />
-      <form class="card form" onSubmit={onSubmit}>
+      <form class="form modal__body" onSubmit={onSubmit}>
         {error && <Notice tone="error">{error}</Notice>}
         <div class="form-grid">
         <Field label="Name" value={name} onValue={setName} required />
@@ -69,6 +68,5 @@ export function InviteUser() {
           </Button>
         </div>
       </form>
-    </>
   );
 }

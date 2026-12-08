@@ -16,6 +16,16 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 | F6 | Automations engine (hub 0.8.0, all five apps) | Release 1 of 4 built: the hub's engine |
 | F7–F10 | | Not started |
 
+### StudioHub 0.9.1: polish (8 Dec)
+
+- App icons (`web/src/icons.tsx`), in the buttons' colour, on Home, in the left panel, Apps, People and
+  automations. Pointing at one in an automation says what happens there.
+- Adding someone, and making or changing an automation, happen in a box over the list. An
+  automation goes a part at a time: when, each step, finish.
+- Long lists come a window's worth at a time, with back, next and jump to a page
+  (`web/src/paging.tsx`). `/_hub/history` and `/_hub/account/sending/log` take `offset` and give `total`.
+- "Used by" sits at the other end from Save, whichever side the person has their buttons.
+
 ### StudioHub 0.9.0: simpler (8 Dec)
 
 - **No menus within menus.** The toolbar is Home, People, Apps, Automations, Business, Settings; each

@@ -4,6 +4,7 @@
  */
 
 import { Fragment } from 'preact';
+import { AppIcon } from './icons';
 import type { AutomationCatalog, AutomationDraft, CatalogApp, Condition, ConditionOp } from './api';
 
 export const HUB = 'hub';
@@ -87,32 +88,25 @@ export function sentence(catalog: AutomationCatalog | null, a: AutomationDraft):
   return `${when}${only}: ${steps.length ? steps.join(', then ') : 'nothing yet'}.`;
 }
 
-/** An app's icon, or its first letter on a tile when it has none. */
-export function AppMark({ catalog, slug, size = 'normal' }: { catalog: AutomationCatalog | null; slug: string; size?: 'normal' | 'small' }) {
-  const app = appOf(catalog, slug);
-  const name = app?.name ?? slug;
-  const icon = app?.icon;
-  return (
-    <span class={`app-mark app-mark--${size} app-mark--${slug === HUB ? 'hub' : 'app'}`} title={name}>
-      {icon ? <img src={icon} alt="" /> : <span aria-hidden="true">{slug === HUB ? 'H' : name.charAt(0).toUpperCase()}</span>}
-    </span>
-  );
-}
-
-/** The trigger's app, then each step's, joined by arrows. A wait shows as a clock. */
+/** The trigger's app, then each step's, joined by arrows. Pointing at one says what happens there. */
 export function Flow({ catalog, automation }: { catalog: AutomationCatalog | null; automation: AutomationDraft }) {
-  const marks = [automation.trigger.app, ...automation.steps.map((s) => (s.app === HUB && s.action === 'wait' ? 'wait' : s.app))]
-    .filter(Boolean);
+  const { app, event } = automation.trigger;
+  const marks: Array<[slug: string, tip: string]> = [];
+  if (app) marks.push([app, `${appName(catalog, app)}: ${event ? `when ${eventWords(event)}` : 'starts it'}`]);
+  for (const step of automation.steps) {
+    if (!step.app) continue;
+    const wait = step.app === HUB && step.action === 'wait';
+    const what = stepWords(catalog, step).replace(` in ${appName(catalog, step.app)}`, '');
+    marks.push([wait ? 'wait' : step.app, `${step.app === HUB ? 'StudioHub' : appName(catalog, step.app)}: ${what}`]);
+  }
   return (
-    <span class="flow" role="img" aria-label={sentence(catalog, automation)}>
-      {marks.map((slug, i) => (
+    <span class="flow">
+      {marks.map(([slug, tip], i) => (
         <Fragment key={i}>
           {i > 0 && <span class="flow__arrow" aria-hidden="true">→</span>}
-          {slug === 'wait' ? (
-            <span class="app-mark app-mark--wait" title="Wait" aria-hidden="true">◷</span>
-          ) : (
-            <AppMark catalog={catalog} slug={slug} />
-          )}
+          <span class="has-tip" tabIndex={0} role="img" aria-label={tip} data-tip={tip}>
+            <AppIcon slug={slug} name={appName(catalog, slug)} icon={appOf(catalog, slug)?.icon} />
+          </span>
         </Fragment>
       ))}
     </span>

@@ -9,6 +9,7 @@ import { Link } from '@studioapps/ui';
 import { api, type AppTile, type Attention, type AttentionItem } from './api';
 import { useGlance } from './glance';
 import { helpFor } from './help';
+import { AppIcon } from './icons';
 import type { Loaded } from './ui';
 
 export function NeedsAttention({ attention, apps, onChanged }: { attention: Loaded<Attention>; apps: Loaded<{ data: AppTile[] }>; onChanged?: () => void }) {
@@ -73,7 +74,7 @@ export function NeedsAttention({ attention, apps, onChanged }: { attention: Load
             {tiles.map((app) => (
               <li key={app.slug}>
                 <a href={app.path}>
-                  {app.icon ? <img src={app.icon} alt="" /> : <span class="panel-apps__dot" aria-hidden="true" />}
+                  <AppIcon slug={app.slug} name={app.name} icon={app.icon} size="small" />
                   {app.name}
                 </a>
               </li>

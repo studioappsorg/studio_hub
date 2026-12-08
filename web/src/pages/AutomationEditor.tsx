@@ -1,12 +1,12 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import {
   api, ApiError, type Automation, type AutomationCatalog, type AutomationDraft, type AutomationStep, type CatalogAction,
   type Condition, type ConditionOp, type ManagedUser, type SavedAutomation, type Schema, type TryResult,
 } from '../api';
-import { appOf, eventLabel, Flow, HUB, NO_VALUE, OP_WORDS, sentence, stepWords, valueWords } from '../automation';
-import { useGlanceFor } from '../glance';
-import { Link, navigate } from '../router';
-import { Button, ConfirmDangerous, CopyText, describe, Loading, Notice, PageHeader, StatusDot, useLoad } from '../ui';
+import { appOf, eventLabel, HUB, NO_VALUE, OP_WORDS, sentence, stepWords, valueWords } from '../automation';
+import { Modal } from '../modal';
+import { Link } from '../router';
+import { Button, ConfirmDangerous, CopyText, describe, Loading, Notice, useLoad } from '../ui';
 
 /** A step as the editor holds it: `uid` keeps each step's fields in place when steps move. */
 interface StepState extends AutomationStep {
@@ -25,11 +25,9 @@ interface Insert {
 }
 
 let nextUid = 1;
-/** Secrets of webhook steps in an automation just made, shown on its own screen this once. */
-let pendingSecrets: Record<string, string> | null = null;
-
-/** Make an automation (no id) or change one: a form for the trigger and one per step (design §6.1). */
-export function AutomationEditor({ id }: { id?: string }) {
+/** Make an automation (no id) or change one, in a box: what starts it, each step, then finishing
+ * off, one part at a time (design §6.1). `onClose` gets words to show when something was done. */
+export function AutomationEditor({ id, onClose }: { id?: string | undefined; onClose: (words?: string) => void }) {
   const [data] = useLoad(
     () =>
       Promise.all([
@@ -39,15 +37,9 @@ export function AutomationEditor({ id }: { id?: string }) {
       ]),
     [id],
   );
-  return (
-    <Loading result={data}>
-      {() =>
-        data.state === 'ready' && (
-          <Editor key={id ?? 'new'} id={id} catalog={data.data[0]} saved={data.data[1]} people={data.data[2].data} />
-        )
-      }
-    </Loading>
-  );
+  if (data.state !== 'ready')
+    return <Modal title={id ? 'Automation' : 'New automation'} onClose={() => onClose()}><div class="modal__body"><Loading result={data}>{() => null}</Loading></div></Modal>;
+  return <Editor id={id} catalog={data.data[0]} saved={data.data[1]} people={data.data[2].data} onClose={onClose} />;
 }
 
 function fromSaved(saved: Automation | null): Draft {
@@ -78,30 +70,22 @@ function toBody(draft: Draft): AutomationDraft {
   };
 }
 
-function Editor({ id, catalog, saved, people }: {
-  id?: string; catalog: AutomationCatalog; saved: Automation | null; people: ManagedUser[];
+function Editor({ id, catalog, saved, people, onClose }: {
+  id?: string | undefined; catalog: AutomationCatalog; saved: Automation | null; people: ManagedUser[]; onClose: (words?: string) => void;
 }) {
   const [draft, setDraft] = useState<Draft>(() => fromSaved(saved));
-  const [busy, setBusy] = useState<'save' | 'try' | 'status' | 'delete' | null>(null);
-  const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  const [start] = useState(() => JSON.stringify(toBody(draft)));
+  /** 0 is what starts it, then one for each step, then finishing off. */
+  const [part, setPart] = useState(0);
+  const [busy, setBusy] = useState<'save' | 'try' | 'delete' | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
-  const [secrets, setSecrets] = useState<Record<string, string>>(() => {
-    const shown = pendingSecrets ?? {};
-    pendingSecrets = null;
-    return shown;
-  });
+  const [secrets, setSecrets] = useState<Record<string, string> | null>(null);
   const [tried, setTried] = useState<TryResult | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-
-  useGlanceFor(
-    <section class="panel-section glance" aria-label="At a glance">
-      <h3>{draft.name || 'This automation'}</h3>
-      <Flow catalog={catalog} automation={toBody(draft)} />
-      <p class="small">{sentence(catalog, toBody(draft))}</p>
-    </section>,
-    [draft],
-  );
+  const body = useRef<HTMLDivElement>(null);
+  useEffect(() => body.current?.scrollTo(0, 0), [part]);
 
   const update = (change: Partial<Draft>) => setDraft((d) => ({ ...d, ...change }));
   const setTrigger = (change: Partial<Draft['trigger']>) => setDraft((d) => ({ ...d, trigger: { ...d.trigger, ...change } }));
@@ -112,27 +96,42 @@ function Editor({ id, catalog, saved, people }: {
   const example = triggerApp?.events.find((e) => e.type === draft.trigger.event)?.example ?? {};
   const eventFields = [...paths(example), 'occurred_at'];
 
+  const last = draft.steps.length + 1;
+  const finishing = part === last;
+
+  const close = () => {
+    if (secrets) return onClose('Saved.');
+    if (JSON.stringify(toBody(draft)) === start || confirm("Close without saving? What you've changed here will be lost.")) onClose();
+  };
   const fail = (e: unknown) => {
     if (e instanceof ApiError && e.problems.length) setProblems(e.problems);
-    else setMessage({ tone: 'error', text: describe(e) });
+    else setError(describe(e));
   };
 
-  const save = (event: Event) => {
+  const addStep = (at: number) => {
+    setDraft((d) => ({ ...d, steps: [...d.steps, { uid: nextUid++, name: '', app: '', action: '', input: {} }] }));
+    setPart(at);
+  };
+  const next = () => {
+    if (part === 0 && !draft.steps.length) addStep(1);
+    else setPart(part + 1);
+  };
+  const ready = part === 0 ? Boolean(draft.trigger.event) : finishing || Boolean(draft.steps[part - 1]?.action);
+
+  const submit = (event: Event) => {
     event.preventDefault();
+    if (!finishing) {
+      if (ready) next();
+      return;
+    }
     setBusy('save');
-    setMessage(null);
+    setError(null);
     setProblems([]);
-    const body = toBody(draft);
-    (id ? api<SavedAutomation>(`/automations/${id}`, 'PUT', body) : api<SavedAutomation>('/automations', 'POST', body))
+    const sent = toBody(draft);
+    (id ? api<SavedAutomation>(`/automations/${id}`, 'PUT', sent) : api<SavedAutomation>('/automations', 'POST', sent))
       .then((result) => {
-        if (!id) {
-          pendingSecrets = result.secrets;
-          navigate(`/automations/${result.id}`, { replace: true });
-          return;
-        }
-        setSecrets((shown) => ({ ...shown, ...result.secrets }));
-        update({ status: result.status });
-        setMessage({ tone: 'success', text: 'Saved. From now on it runs with your app roles.' });
+        if (Object.keys(result.secrets).length) setSecrets(result.secrets);
+        else onClose(id ? `${sent.name} is saved. From now on it runs with your app roles.` : `${sent.name} is saved.`);
       })
       .catch(fail)
       .finally(() => setBusy(null));
@@ -140,21 +139,10 @@ function Editor({ id, catalog, saved, people }: {
 
   const tryIt = () => {
     setBusy('try');
-    setMessage(null);
-    api<TryResult>('/automations/try', 'POST', toBody(draft))
+    setError(null);
+    setProblems([]);
+    api<TryResult>('/automations/try', 'POST', { ...toBody(draft), name: draft.name.trim() || 'New automation' })
       .then(setTried)
-      .catch(fail)
-      .finally(() => setBusy(null));
-  };
-
-  const switchTo = (status: 'on' | 'paused') => {
-    setBusy('status');
-    setMessage(null);
-    api<Automation>(`/automations/${id}/${status === 'on' ? 'resume' : 'pause'}`, 'POST')
-      .then((result) => {
-        update({ status: result.status });
-        setMessage({ tone: 'success', text: result.status === 'on' ? 'Switched on.' : 'Paused. Runs already going wait at their next step.' });
-      })
       .catch(fail)
       .finally(() => setBusy(null));
   };
@@ -163,70 +151,67 @@ function Editor({ id, catalog, saved, people }: {
     setBusy('delete');
     setDeleteError(null);
     api(`/automations/${id}`, 'DELETE')
-      .then(() => navigate('/automations', { replace: true }))
+      .then(() => onClose('Deleted.'))
       .catch((e: unknown) => {
         setDeleteError(describe(e));
         setBusy(null);
       });
   };
 
-  const addStep = () =>
-    setDraft((d) => ({ ...d, steps: [...d.steps, { uid: nextUid++, name: '', app: '', action: '', input: {} }] }));
-  const moveStep = (uid: number, by: -1 | 1) =>
-    setDraft((d) => {
-      const steps = [...d.steps];
-      const at = steps.findIndex((s) => s.uid === uid);
-      const to = at + by;
-      if (at < 0 || to < 0 || to >= steps.length) return d;
-      [steps[at], steps[to]] = [steps[to]!, steps[at]!];
-      return { ...d, steps };
-    });
-  const removeStep = (uid: number) => setDraft((d) => ({ ...d, steps: d.steps.filter((s) => s.uid !== uid) }));
+  const moveStep = (uid: number, by: -1 | 1) => {
+    const at = draft.steps.findIndex((s) => s.uid === uid);
+    const to = at + by;
+    if (at < 0 || to < 0 || to >= draft.steps.length) return;
+    const steps = [...draft.steps];
+    [steps[at], steps[to]] = [steps[to]!, steps[at]!];
+    update({ steps });
+    setPart(to + 1);
+  };
+  const removeStep = (uid: number) => {
+    update({ steps: draft.steps.filter((s) => s.uid !== uid) });
+    setPart(Math.max(0, part - 1));
+  };
 
   const eventInserts: Insert[] = eventFields.map((f) => ({ group: 'From the event', path: `event.${f}`, label: f.replace(/[._]/g, ' ') }));
 
+  const step = draft.steps[part - 1];
+  const i = part - 1;
+
+  if (secrets)
+    return (
+      <Modal title="Saved" onClose={close}>
+        <div class="modal__body">
+          {Object.entries(secrets).map(([name, secret]) => (
+            <Notice key={name} tone="success">
+              <p>
+                <strong>The signing secret for step “{name}”.</strong> Give it to whoever receives the posts, so they can
+                check each one came from here. It's shown this once: copy it now.
+              </p>
+              <CopyText text={secret} />
+            </Notice>
+          ))}
+        </div>
+        <footer class="modal__foot"><span /><Button variant="primary" onClick={close}>Done</Button></footer>
+      </Modal>
+    );
+
   return (
-    <>
-      <p class="small">
-        <Link href="/automations">← Automations</Link>
-      </p>
-      <PageHeader
-        title={id ? saved?.name ?? 'Automation' : 'New automation'}
-        intro={sentence(catalog, toBody(draft))}
-        actions={
-          id && (
-            <>
-              <StatusDot status={draft.status === 'on' ? 'ok' : 'off'} label={draft.status === 'on' ? 'On' : 'Paused'} />
-              <Button busy={busy === 'status'} onClick={() => switchTo(draft.status === 'on' ? 'paused' : 'on')}>
-                {draft.status === 'on' ? 'Pause' : 'Switch on'}
-              </Button>
-            </>
-          )
-        }
-      />
-      {Object.entries(secrets).map(([step, secret]) => (
-        <Notice key={step} tone="success">
-          <p>
-            <strong>The signing secret for step “{step}”.</strong> Give it to whoever receives the posts, so they can
-            check each one came from here. It's shown this once: copy it now.
-          </p>
-          <CopyText text={secret} />
-        </Notice>
-      ))}
-      {message && <Notice tone={message.tone}>{message.text}</Notice>}
-      {problems.length > 0 && <Problems problems={problems} />}
-
-      <form class="automation-editor" onSubmit={save}>
-        <section class="card">
-          <label class="field" for="automation-name">
-            <span>Name</span>
-            <input id="automation-name" value={draft.name} required maxLength={100} placeholder="Form answer to Campaign"
-                   onInput={(e) => update({ name: e.currentTarget.value })} />
-          </label>
-        </section>
-
-        <section class="card">
-          <h2 class="card__title">When this happens</h2>
+    <Modal title={id ? saved?.name ?? 'Automation' : 'New automation'} intro={sentence(catalog, toBody(draft))} onClose={close}>
+      <form class="modal__form automation-editor" onSubmit={submit}>
+        <nav class="parts" aria-label="Parts of this automation">
+          {['When', ...draft.steps.map((_, n) => `Step ${n + 1}`), 'Finish'].map((label, n) => (
+            <button key={n} type="button" class={`parts__part${n === part ? ' is-active' : ''}`} aria-current={n === part ? 'step' : undefined}
+                    disabled={n > 0 && !draft.trigger.event} onClick={() => setPart(n)}>
+              <span class="parts__number" aria-hidden="true">{n + 1}</span> {label}
+            </button>
+          ))}
+        </nav>
+        <div class="modal__body" ref={body}>
+          {error && <Notice tone="error">{error}</Notice>}
+          {problems.length > 0 && <Problems problems={problems} />}
+          {part === 0 && (
+            <section>
+              <h3 class="card__title">When this happens</h3>
           <ChoiceSelect
             id="automation-trigger"
             label="Event"
@@ -258,9 +243,9 @@ function Editor({ id, catalog, saved, people }: {
               onChange={(conditions) => setTrigger({ conditions })}
             />
           )}
-        </section>
-
-        {draft.steps.map((step, i) => (
+            </section>
+          )}
+          {step && (
           <StepCard
             key={step.uid}
             step={step}
@@ -282,37 +267,42 @@ function Editor({ id, catalog, saved, people }: {
             onMove={(by) => moveStep(step.uid, by)}
             onRemove={() => removeStep(step.uid)}
           />
-        ))}
-        {draft.steps.length < catalog.limits.steps && (
-          <div class="automation-editor__add">
-            <Button onClick={addStep}>{draft.steps.length ? 'Add another step' : 'Add the first step'}</Button>
-          </div>
-        )}
-
-        <div class="row-actions row-actions--left automation-editor__actions">
-          <Button type="submit" variant="primary" busy={busy === 'save'}>{id ? 'Save changes' : 'Save'}</Button>
-          <Button busy={busy === 'try'} disabled={!draft.trigger.event || !draft.steps.length} onClick={tryIt}
-                  title="See what it would do with a sample of the event. Nothing is sent or changed.">
-            Test with a sample
-          </Button>
-          {!id && (
-            <label class="check automation-editor__on">
-              <input type="checkbox" checked={draft.status === 'on'} onChange={(e) => update({ status: e.currentTarget.checked ? 'on' : 'paused' })} />
-              <span>Switch it on when saved</span>
-            </label>
+          )}
+          {finishing && (
+            <section class="form">
+              <h3 class="card__title">Name it and save</h3>
+              <label class="field" for="automation-name">
+                <span>Name</span>
+                <input id="automation-name" value={draft.name} required maxLength={100} placeholder="Form answer to Campaign"
+                       onInput={(e) => update({ name: e.currentTarget.value })} />
+              </label>
+              {!id && (
+                <label class="check">
+                  <input type="checkbox" checked={draft.status === 'on'} onChange={(e) => update({ status: e.currentTarget.checked ? 'on' : 'paused' })} />
+                  <span>Switch it on when saved</span>
+                </label>
+              )}
+              <div class="row-actions row-actions--left">
+                <Button busy={busy === 'try'} disabled={!draft.trigger.event || !draft.steps.length} onClick={tryIt}
+                        title="See what it would do with a sample of the event. Nothing is sent or changed.">
+                  Test with a sample
+                </Button>
+                {id && <Button variant="danger" onClick={() => setDeleting(true)}>Delete…</Button>}
+              </div>
+              {tried && <TryResultView result={tried} catalog={catalog} />}
+            </section>
           )}
         </div>
+        <footer class="modal__foot">
+          <span class="row-actions"><Button disabled={part === 0} onClick={() => setPart(part - 1)}>‹ Back</Button></span>
+          <span class="row-actions">
+            {step && part === draft.steps.length && draft.steps.length < catalog.limits.steps && (
+              <Button disabled={!step.action} onClick={() => addStep(part + 1)}>Add another step</Button>
+            )}
+            <Button type="submit" variant="primary" busy={busy === 'save'} disabled={!ready}>{finishing ? 'Save' : 'Next ›'}</Button>
+          </span>
+        </footer>
       </form>
-
-      {tried && <TryResultView result={tried} catalog={catalog} />}
-
-      {id && (
-        <section class="card danger-zone">
-          <h2 class="card__title">Delete this automation</h2>
-          <p class="muted small">Its run history goes too. Anything its runs already did in your apps stays.</p>
-          <Button variant="danger" onClick={() => setDeleting(true)}>Delete…</Button>
-        </section>
-      )}
       {deleting && saved && (
         <ConfirmDangerous
           title={`Delete ${saved.name}?`}
@@ -326,7 +316,7 @@ function Editor({ id, catalog, saved, people }: {
           <p>It stops straight away, and its run history is deleted. This can't be undone.</p>
         </ConfirmDangerous>
       )}
-    </>
+    </Modal>
   );
 }
 
@@ -428,7 +418,7 @@ function StepCard({ step, position, last, catalog, people, inserts, otherNames, 
   };
 
   return (
-    <section class="card step-card" aria-label={`Step ${position}`}>
+    <section class="step-card" aria-label={`Step ${position}`}>
       <div class="card__head">
         <h2 class="card__title">{position === 1 ? 'Then do this' : `Step ${position}`}</h2>
         <span class="row-actions">
@@ -659,7 +649,7 @@ function NotifyTo({ id, label, value, onValue, people }: {
 function TryResultView({ result, catalog }: { result: TryResult; catalog: AutomationCatalog }) {
   const app = appOf(catalog, result.event.app);
   return (
-    <section class="card try-result" aria-live="polite">
+    <section class="try-result" aria-live="polite">
       <h2 class="card__title">What it would do with a sample</h2>
       <p class="muted small">Nothing was sent, saved or changed. When it runs for real, it uses the real event.</p>
       {!result.example && (

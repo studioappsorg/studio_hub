@@ -1,11 +1,14 @@
 import { useState } from 'preact/hooks';
 import { api, type Automation, type AutomationCatalog } from '../api';
 import { Flow, RUN_WORDS, sentence } from '../automation';
-import { Link } from '../router';
+import { Pages } from '../paging';
+import { Link, navigate } from '../router';
+import { AutomationEditor } from './AutomationEditor';
 import { Button, describe, EmptyState, formatDate, Loading, Notice, PageHeader, StatusDot, useLoad } from '../ui';
 
 /** Every automation, drawn as its apps joined by arrows with a sentence beside it (design §6). */
-export function Automations() {
+export function Automations({ open }: { /** "new", or the one to change, in a box over the list. */ open?: string | undefined }) {
+  const [done, setDone] = useState<string | null>(null);
   const [data, reload] = useLoad(() =>
     Promise.all([
       api<{ data: Automation[] }>('/automations'),
@@ -32,7 +35,6 @@ export function Automations() {
     <>
       <PageHeader
         title="Automations"
-        intro="When something happens in one app, do things in others. Each one runs on its own, a step at a time."
         actions={
           <>
             {some && (
@@ -45,6 +47,18 @@ export function Automations() {
         }
       />
       {error && <Notice tone="error">{error}</Notice>}
+      {done && !open && <Notice tone="success">{done}</Notice>}
+      {open && (
+        <AutomationEditor
+          key={open}
+          id={open === 'new' ? undefined : open}
+          onClose={(words) => {
+            setDone(words ?? null);
+            reload();
+            navigate('/automations');
+          }}
+        />
+      )}
       <Loading result={data}>
         {() => {
           if (data.state !== 'ready') return null;
@@ -73,8 +87,9 @@ export function Automations() {
                   )}
                 </EmptyState>
               ) : (
+                <Pages items={list.data} row={110} head={4}>{(shown) => (
                 <ul class="automation-list">
-                  {list.data.map((a) => (
+                  {shown.map((a) => (
                     <li key={a.id} class={`automation-row${a.status === 'paused' || paused ? ' is-paused' : ''}`}>
                       <Flow catalog={catalog} automation={a} />
                       <div class="automation-row__words">
@@ -99,6 +114,7 @@ export function Automations() {
                     </li>
                   ))}
                 </ul>
+                )}</Pages>
               )}
             </>
           );
