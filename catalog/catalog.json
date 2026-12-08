@@ -14,8 +14,8 @@
     "slug": "ledger",
     "name": "Ledger",
     "description": "Simple, free bookkeeping: quotes and invoices, bills, bank reconciliation, GST or sales tax, and clean books for your accountant.",
-    "version": "0.15.3",
-    "image": "ghcr.io/studioappsorg/ledger@sha256:982d41d692eb716977b3b4500668981b35a89a8434f8b49708c5551d2eb0c8d3",
+    "version": "0.16.0",
+    "image": "ghcr.io/studioappsorg/ledger@sha256:9cba1ed2e87b9db0f4dcf822faf52a6a9691a4c395947b8de958d908cdc624fa",
     "port": 8080,
     "env": {
       "LEDGER_BASE_URL": "{public_url}/{slug}"
