@@ -3,8 +3,8 @@
     "slug": "mail",
     "name": "Campaign",
     "description": "Email campaigns and newsletters: lists, a section editor, and sending through your provider.",
-    "version": "0.14.2",
-    "image": "ghcr.io/studioappsorg/campaign@sha256:7c0a83c4556704b463169b3e7e56d216b2bae8df3d87021ca2cb740eed318715",
+    "version": "0.15.0",
+    "image": "ghcr.io/studioappsorg/campaign@sha256:4dc814719bf7cbf4f4a6cba8a6dd48e531506b411b40833239514aa1d1ded35c",
     "port": 8080,
     "env": {
       "CAMPAIGN_BASE_URL": "{public_url}/{slug}"
