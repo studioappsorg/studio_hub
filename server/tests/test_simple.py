@@ -52,6 +52,54 @@ def test_one_mail_server_for_everything(
     assert "STUDIOHUB_SMTP_HOST=smtp.example.com" in settings.settings_file.read_text()
 
 
+def test_bulk_email_has_its_own_server_and_address(
+    client: TestClient, with_apps: dict[str, str], settings: Settings
+) -> None:
+    tried: list[Settings] = []
+
+    class Tries(Works):
+        def __init__(self, settings: Settings) -> None:
+            tried.append(settings)
+
+    client.app.state.smtp_factory = Tries  # type: ignore[attr-defined]
+    server = {"host": "bulk.example.com", "username": "b", "password": "bulk-pw"}
+    body = {"from_name": "Acme News", "from_email": "news@example.com", "smtp": server,
+            "send_test_to": "ada@example.com"}  # fmt: skip
+    url = "/_hub/server/settings/bulk"
+    same = {"send_test_to": "ada@example.com", "from_email": "news@example.com"}
+    assert client.put(url, json=same, headers=with_apps).status_code == 409  # no mail server at all yet
+    assert client.put(url, json=body, headers=with_apps).status_code == 200
+    assert tried[-1].smtp_host == "bulk.example.com" and tried[-1].smtp_password == "bulk-pw"
+    assert tried[-1].mail_from == "Acme News <news@example.com>"
+
+    view = client.get("/_hub/server/settings", headers=with_apps)
+    assert view.json()["bulk"]["password_set"] and "bulk-pw" not in view.text
+    assert "bulk-pw" not in client.get("/_hub/account/settings", headers=with_apps).text
+
+    # Only Campaign is told, beside its settings; saving again keeps the password.
+    del server["password"]
+    assert client.put(url, json=body, headers=with_apps).status_code == 200
+    conn = connect(settings.database_path)
+    account = conn.execute("SELECT id FROM accounts").fetchone()["id"]
+    found = {a["slug"]: business.document(conn, account, a) for a in conn.execute("SELECT * FROM apps")}
+    assert found["mail"]["bulk"]["smtp"]["password"] == "bulk-pw"
+    assert found["mail"]["bulk"]["from_email"] == "news@example.com"
+    assert "bulk" not in found["ledger"]
+    assert "bulk-pw" not in str(found["mail"]["settings"])
+
+
+def test_bulk_email_that_does_not_send_is_not_saved(client: TestClient, owner: dict[str, str]) -> None:
+    class Fails(Works):
+        def send(self, email: Any) -> None:
+            raise OSError("refused")
+
+    client.app.state.smtp_factory = Fails  # type: ignore[attr-defined]
+    body = {"from_email": "news@example.com", "smtp": {"host": "x.example.com"},
+            "send_test_to": "ada@example.com"}  # fmt: skip
+    assert client.put("/_hub/server/settings/bulk", json=body, headers=owner).status_code == 422
+    assert client.get("/_hub/server/settings", headers=owner).json()["bulk"]["smtp"] is None
+
+
 def test_a_bad_from_address_saves_nothing(
     client: TestClient, owner: dict[str, str], settings: Settings
 ) -> None:

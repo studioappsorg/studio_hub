@@ -16,6 +16,12 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 | F6 | Automations engine (hub 0.8.0, all five apps) | Release 1 of 4 built: the hub's engine |
 | F7–F10 | | Not started |
 
+### StudioHub 0.9.3: bulk email (8 Dec)
+
+- Settings > Bulk email: Campaign's mail-outs can come from their own address, go through their own
+  mail server (Postmark's broadcast stream, say), or both. It's sent to Campaign as `bulk`, beside
+  `settings`, and to no other app. Campaign uses it from 0.14.2; earlier ones ignore it.
+
 ### StudioHub 0.9.2: icons in the bar (8 Dec)
 
 - In the bar at the top of each app, Appearance, the account and Sign out are icons. Pointing at

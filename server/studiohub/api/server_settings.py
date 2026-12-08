@@ -11,7 +11,7 @@ import shutil
 import sqlite3
 import subprocess
 import tempfile
-from email.utils import parseaddr
+from email.utils import formataddr, parseaddr
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -82,8 +82,15 @@ def _mail(settings: Settings, conn: sqlite3.Connection, account_id: str) -> dict
 
 def _view(settings: Settings, conn: sqlite3.Connection, account_id: str) -> dict[str, Any]:
     on_server = sorted(SET_ON_SERVER)
+    bulk = business.bulk(conn, account_id)
+    server = bulk["smtp"]
     return {
         "mail": _mail(settings, conn, account_id),
+        "bulk": {
+            **bulk,
+            "smtp": server and {k: v for k, v in server.items() if k != "password"},
+            "password_set": bool(server and server["password"]),
+        },
         "backups": {
             "every_hours": settings.backup_every_hours,
             "keep": settings.backup_keep,
@@ -173,6 +180,62 @@ def put_mail(body: MailSettings, request: Request, conn: Db, owner: Owner) -> di
     audit.note(conn, request, owner, "settings", "server.mail", f"Set the mail server to {body.host}",
                details={"host": body.host, "from": body.mail_from})  # fmt: skip
     return {"saved": True, "restarting": restart_soon(settings)}
+
+
+class BulkServer(Strict):
+    host: Annotated[str, Field(min_length=1, max_length=253)]
+    port: Annotated[int, Field(ge=1, le=65535)] = 587
+    security: Literal["starttls", "tls", "none"] = "starttls"
+    username: Annotated[str, Field(max_length=200)] = ""
+    password: Annotated[str | None, Field(max_length=500)] = None
+    """Leave out to keep the saved one."""
+
+
+class BulkSettings(Strict):
+    from_name: Annotated[str, Field(max_length=200)] = ""
+    from_email: EmailStr | Literal[""] = ""
+    """Empty: the same as other email."""
+    smtp: BulkServer | None = None
+    """None: the same mail server as other email."""
+    send_test_to: EmailStr
+
+
+@router.put("/settings/bulk", summary="Set how Campaign's mail-outs are sent, and send a test")
+def put_bulk(body: BulkSettings, request: Request, conn: Db, owner: Owner) -> dict[str, Any]:
+    """Their own from address, their own mail server, both, or neither. The test is sent first;
+    nothing is saved unless it goes."""
+    settings = _self_hosted(request)
+    smtp: dict[str, Any] | None = None
+    if body.smtp:
+        smtp = body.smtp.model_dump()
+        if smtp["password"] is None:
+            smtp["password"] = (business.bulk(conn, owner.account_id)["smtp"] or {}).get("password", "")
+    if not settings.smtp_host and not (smtp and body.from_email):
+        raise ProblemError(
+            409, "not-set-up", "Set up Email first", "Mail-outs use its mail server and address."
+        )
+    name, address = parseaddr(settings.mail_from)
+    sender_name = body.from_name.strip() or name
+    trial = dataclasses.replace(
+        settings, mail_from=formataddr((sender_name, str(body.from_email) or address))
+    )
+    if smtp:
+        trial = dataclasses.replace(trial, **{f"smtp_{k}": v for k, v in smtp.items()})
+    try:
+        getattr(request.app.state, "smtp_factory", SmtpMailer)(trial).send(
+            Email(to=str(body.send_test_to), subject="StudioHub can send bulk email",
+                  text="This test shows the settings for Campaign's mail-outs work.\n"))  # fmt: skip
+    except Exception as exc:
+        raise ProblemError(
+            422, "email-failed", "The test didn't send", f"{type(exc).__name__}: {exc}"
+        ) from exc
+    with transaction(conn):
+        value = {"from_name": body.from_name.strip(), "from_email": str(body.from_email), "smtp": smtp}
+        business.save_bulk(conn, owner.account_id, value, owner.user_id)
+        where = smtp["host"] if smtp else "the usual mail server"
+        audit.note(conn, request, owner, "settings", "server.bulk", f"Set bulk email to go through {where}",
+                   details={"from": str(body.from_email)}, in_transaction=True)  # fmt: skip
+    return {"saved": True}
 
 
 class BackupSettings(Strict):

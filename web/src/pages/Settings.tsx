@@ -6,6 +6,7 @@ import { Tabs, type Tab } from '../tabs';
 import { usePath } from '../router';
 import { BackupList, BackupSchedule, DeleteAccount, OffsiteSettings } from './Backups';
 import { HostedEmail, MailLog } from './Business';
+import { BulkEmail } from './BulkEmail';
 import { DomainSettings } from './Domain';
 import { EmailSettings } from './EmailSettings';
 import { History } from './History';
@@ -19,6 +20,7 @@ export function Settings() {
   const hosted = session.mode === 'hosted';
   const all: Array<[show: boolean, ...tab: Tab]> = [
     [owner || hosted, '/settings/email', 'Email', () => (hosted ? <HostedEmail /> : <EmailSettings />)],
+    [owner && !hosted, '/settings/bulk', 'Bulk email', () => <BulkEmail />],
     [true, '/settings/sent', 'Sent email', () => <MailLog />],
     [true, '/settings/backups', 'Backups', () => <BackupList />],
     [owner && !hosted, '/settings/backup-settings', 'Backup schedule', () => <BackupSchedule />],
