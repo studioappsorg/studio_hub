@@ -1,4 +1,4 @@
-/* The StudioHub bar. Its own colours (the Studio Apps palette), keyed to the page's data-theme. */
+/* The StudioHub bar, sent inside /_hub/bar.js. Its own colours (the Studio Apps palette), keyed to the page's data-theme. */
 /* Its height, for apps' full-height layouts (bar.js keeps it exact): calc(100dvh - var(--studiohub-bar, 0px)). */
 :root.studiohub { --studiohub-bar: 35px; }
 .shb {
@@ -64,3 +64,30 @@
 .shb-glass::after { content: ""; position: absolute; width: 5px; height: 1.6px; background: currentColor; right: -4px; bottom: -2px; transform: rotate(45deg); }
 .shb-kbd { font: 500 11px/1 inherit; padding: 2px 5px; border: 1px solid var(--shb-border); border-radius: 4px; color: var(--shb-muted); }
 @media (max-width: 640px) { .shb-search { min-width: 0; } .shb-search-label, .shb-kbd { display: none; } }
+
+/* Until an app has drawn itself (bar.js). */
+:root.studiohub-wait #app { opacity: 0; }
+
+/* Every popup, in every app: a thin edge and a soft shadow in the person's highlight colour. */
+:root dialog[open], :root [role="dialog"][aria-modal="true"], :root .gjs-mdl-dialog {
+  --studio-edge: var(--ui-accent, #4768da);
+  border: 1px solid var(--studio-edge);
+  box-shadow: 0 8px 32px -4px color-mix(in srgb, var(--studio-edge) 28%, transparent), 0 2px 8px color-mix(in srgb, var(--studio-edge) 14%, transparent);
+}
+
+/* Appearance and Your account, over the page. */
+.shb-box {
+  width: min(860px, 94vw); max-width: none; height: min(600px, 90dvh); max-height: none; margin: auto; padding: 0; border-radius: 14px; overflow: hidden;
+  background: var(--ui-bg, #f1ece2); color: var(--ui-text, #2f2a22);
+  font: 400 15px/1.4 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+}
+.shb-box--short { height: min(460px, 90dvh); }
+.shb-box[open] { display: flex; flex-direction: column; }
+.shb-box::backdrop { background: rgba(15, 23, 42, .45); }
+.shb-box-head { flex: none; display: flex; justify-content: space-between; align-items: center; padding: 12px 14px 8px 22px; }
+.shb-box-head strong { font-size: 19px; }
+.shb-box-close { width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--ui-muted, #6b6050); font-size: 22px; line-height: 1; cursor: pointer; }
+.shb-box-close:hover { background: var(--ui-surface-hover, #f2ede3); color: var(--ui-text, #2f2a22); }
+.shb-box-close:focus-visible { outline: 2px solid var(--ui-accent, #4768da); }
+.shb-box-frame { flex: 1; width: 100%; min-height: 0; border: 0; opacity: 0; }
+.shb-box.is-ready .shb-box-frame { opacity: 1; }

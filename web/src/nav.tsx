@@ -1,7 +1,6 @@
 /** The toolbar across the top of every signed-in screen (design §3.3). */
 
-import { Brand, Menu, MenuAction, MenuLink, PanelButtons, Toolbar, type ToolbarItem } from '@studioapps/ui';
-import { navigate } from './router';
+import { Brand, PanelButtons, Toolbar, type ToolbarItem } from '@studioapps/ui';
 import { useSession } from './session';
 
 export function HubBrand({ link = false }: { link?: boolean }) {
@@ -21,44 +20,15 @@ export function sections(role: string, counts: Record<string, number> = {}): Too
   return items;
 }
 
-declare global {
-  interface Window {
-    StudioHubSearch?: { open: (query?: string) => void; close: () => void; shortcut: string };
-  }
-}
-
-/** Search everywhere (/_hub/search.js, the same box the bar opens inside every app). */
-function SearchButton() {
-  const shortcut = typeof window !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘K' : 'Ctrl K';
-  return (
-    <button type="button" class="hub-search" title={`Search everything (${shortcut} or /)`}
-            aria-keyshortcuts={shortcut === '⌘K' ? 'Meta+K /' : 'Control+K /'}
-            onClick={() => window.StudioHubSearch?.open()}>
-      <span class="hub-search__glass" aria-hidden="true" />
-      <span class="hub-search__label">Search</span>
-      <kbd class="hub-search__kbd">{shortcut}</kbd>
-    </button>
-  );
-}
-
+/** Search, Appearance, your account and Sign out are in the bar above this, as they are in every app. */
 export function AppBar({ path, counts }: { path: string; counts: Record<string, number> }) {
-  const { session, signOut } = useSession();
-  const who = session.user.name || session.user.email;
+  const { session } = useSession();
   return (
     <Toolbar
       brand={<HubBrand link />}
       path={path}
       items={sections(session.user.role, counts)}
-      end={
-        <>
-          <SearchButton />
-          <PanelButtons />
-          <Menu label={<span class="app-bar__who">{who}</span>} align="right" path={path}>
-            <MenuLink href="/me" label="Your account" />
-            <MenuAction label="Sign out" onClick={() => void signOut().then(() => navigate('/', { replace: true }))} />
-          </Menu>
-        </>
-      }
+      end={<PanelButtons />}
     />
   );
 }

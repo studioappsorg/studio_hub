@@ -35,10 +35,15 @@ def web_app(path: str, request: Request) -> Response:
     candidate = (root / path).resolve()
     if path and candidate.is_file() and candidate.is_relative_to(root.resolve()) and candidate != index:
         return FileResponse(candidate, headers={"Cache-Control": "no-cache"})
+    # Your account and Appearance open in a box over whichever app someone's in.
+    boxed = path == "me" or path.startswith("me/")
     nonce = new_nonce()
-    policy = page_policy(nonce, setting_up=_setting_up(settings))
+    policy = page_policy(nonce, setting_up=_setting_up(settings), boxed=boxed)
     html = index.read_text(encoding="utf-8").replace("<script>", f'<script nonce="{nonce}">')
-    return HTMLResponse(html, headers={"Cache-Control": "no-cache", "Content-Security-Policy": policy})
+    headers = {"Cache-Control": "no-cache", "Content-Security-Policy": policy}
+    if boxed:
+        headers["X-Frame-Options"] = "SAMEORIGIN"
+    return HTMLResponse(html, headers=headers)
 
 
 def _setting_up(settings: Settings) -> bool:

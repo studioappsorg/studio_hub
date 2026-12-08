@@ -16,6 +16,16 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 | F6 | Automations engine (hub 0.8.0, all five apps) | Release 1 of 4 built: the hub's engine |
 | F7–F10 | | Not started |
 
+### StudioHub 0.9.6: the bar everywhere (9 Dec)
+
+- **The bar is on the hub's own screens too**, once someone's signed in. Search, the account and
+  Sign out moved into it from the hub's toolbar.
+- **Appearance and Your account open in a box** over whatever's on screen: the hub's own page in a
+  frame. Only `/me` and what's under it may be framed, and only by pages at the same address.
+- **Nothing flashes between apps.** The bar's styles come inside `bar.js`, and an app is shown when
+  it has finished drawing (1.2 seconds at most).
+- **Every popup in every app** has a thin edge and soft shadow in the person's highlight colour.
+
 ### StudioHub 0.9.5: walls between apps (8 Dec)
 
 Every app's container mounts the whole data folder, and until now they all ran as one user, so a
