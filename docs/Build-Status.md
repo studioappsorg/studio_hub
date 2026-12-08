@@ -16,6 +16,11 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 | F6 | Automations engine (hub 0.8.0, all five apps) | Release 1 of 4 built: the hub's engine |
 | F7–F10 | | Not started |
 
+### StudioHub 0.9.4: How to (8 Dec)
+
+- The right panel is How to: up to three numbered steps for the screen that's open
+  (`web/src/howto.tsx`), then what's good to know. The same in every app.
+
 ### StudioHub 0.9.3: bulk email (8 Dec)
 
 - Settings > Bulk email: Campaign's mail-outs can come from their own address, go through their own
