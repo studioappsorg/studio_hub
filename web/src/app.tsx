@@ -1,6 +1,7 @@
 import { Workspace } from '@studioapps/ui';
 import { useEffect, useState } from 'preact/hooks';
 import { api, onSessionEnded, setCsrfToken, type AppTile, type Attention, type Session, type SessionInfo } from './api';
+import { bar, BOXED, opener } from './bar';
 import { AppBar } from './nav';
 import { AboutThisScreen, countsBySection, NeedsAttention } from './panels';
 import { Apps } from './pages/Apps';
@@ -64,6 +65,14 @@ export function App() {
     void check();
   }, []);
 
+  // The bar is for people who are signed in. In its box, signing in again is for the whole page.
+  useEffect(() => {
+    if (state.kind === 'loading' || state.kind === 'error') return;
+    if (BOXED && state.kind !== 'signed-in') window.parent.location.reload();
+    else if (state.kind === 'signed-in') bar()?.show();
+    else bar()?.hide();
+  }, [state.kind]);
+
   const signedIn = (session: Session) => {
     setCsrfToken(session.csrf_token);
     // Back to the app page that sent them here to sign in, if any.
@@ -109,7 +118,7 @@ export function App() {
       };
       return (
         <SessionContext.Provider value={{ session: state.session, signOut, refresh: check }}>
-          <Shell />
+          {BOXED ? <Boxed /> : <Shell />}
         </SessionContext.Provider>
       );
     }
@@ -143,6 +152,20 @@ export function movedTo(path: string): string | null {
 
 /** How often the left panel checks again for things needing attention. */
 const ATTENTION_EVERY_MS = 60_000;
+
+/** Your account or Appearance, in the bar's box over an app. */
+function Boxed() {
+  useEffect(() => {
+    const escape = (e: KeyboardEvent) => e.key === 'Escape' && opener()?.close();
+    document.addEventListener('keydown', escape);
+    const drawn = requestAnimationFrame(() => opener()?.ready());
+    return () => {
+      document.removeEventListener('keydown', escape);
+      cancelAnimationFrame(drawn);
+    };
+  }, []);
+  return <main class="content boxed" id="main"><Me /></main>;
+}
 
 function Shell() {
   const path = usePath();

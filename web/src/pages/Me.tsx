@@ -1,21 +1,26 @@
 import { useState } from 'preact/hooks';
 import { api } from '../api';
+import { BOXED } from '../bar';
 import { useSession } from '../session';
-import { Tabs } from '../tabs';
+import { usePath } from '../router';
+import { Tabs, type Tab } from '../tabs';
 import { Button, Field, Notice, PageHeader, useSubmit } from '../ui';
 import { Appearance } from './Appearance';
 import { Devices } from './Devices';
 
 /** Everything about the person signed in: name, password, devices and how things look. */
 export function Me() {
+  const path = usePath();
+  if (BOXED && path === '/me/appearance') return <Appearance />;
   return (
     <>
-      <PageHeader title="Your account" />
+      {!BOXED && <PageHeader title="Your account" />}
       <Tabs label="Your account" tabs={[
         ['/me', 'Details', () => <Details />],
         ['/me/password', 'Password', () => <Password />],
         ['/me/devices', 'Devices', () => <Devices />],
-        ['/me/appearance', 'Appearance', () => <Appearance />],
+        // The bar's box has Appearance on its own.
+        ...(BOXED ? [] : [['/me/appearance', 'Appearance', () => <Appearance />] as Tab]),
       ]} />
     </>
   );

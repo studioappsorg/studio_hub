@@ -42,12 +42,14 @@ class SecurityHeaders:
         await self.app(scope, receive, add_headers)
 
 
-def page_policy(nonce: str, *, setting_up: bool = False) -> str:
+def page_policy(nonce: str, *, setting_up: bool = False, boxed: bool = False) -> str:
     """The Content Security Policy for the hub's own pages.
 
     `setting_up`: a self-hosted hub with no account yet. The wizard checks the new HTTPS
     address answers before moving there, so it may connect to any HTTPS address. There is
-    nothing to leak before the first account exists."""
+    nothing to leak before the first account exists.
+
+    `boxed`: a screen the bar shows in a box over an app, so pages at this address may frame it."""
     return "; ".join(
         (
             "default-src 'self'",
@@ -55,7 +57,7 @@ def page_policy(nonce: str, *, setting_up: bool = False) -> str:
             "style-src 'self' 'unsafe-inline'",  # Preact sets style attributes
             "img-src 'self' data:",
             "connect-src 'self' https:" if setting_up else "connect-src 'self'",
-            "frame-ancestors 'none'",
+            "frame-ancestors 'self'" if boxed else "frame-ancestors 'none'",
             "base-uri 'self'",
             "form-action 'self'",
             "object-src 'none'",

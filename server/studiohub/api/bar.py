@@ -3,6 +3,7 @@ and /_hub/search.css: the search box it opens (and the hub's own screens use).""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from fastapi import APIRouter
@@ -14,8 +15,10 @@ _STATIC = Path(__file__).resolve().parents[1] / "static"
 
 @router.get("/bar.js")
 def bar_js() -> Response:
-    """The person's look first (look.js), so an app is in their colours before the bar appears."""
-    script = "\n".join((_STATIC / name).read_text(encoding="utf-8") for name in ("look.js", "bar.js"))
+    """The person's look first (look.js), so an app is in their colours before the bar appears.
+    The bar's styles are in here too: fetched on their own, they'd arrive after the bar did."""
+    look, css, bar = (_STATIC.joinpath(n).read_text("utf-8") for n in ("look.js", "bar.css", "bar.js"))
+    script = f"{look}\nwindow.StudioBarStyles = {json.dumps(css)};\n{bar}"
     return Response(script, media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
 

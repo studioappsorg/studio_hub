@@ -3,8 +3,13 @@
  * search everywhere (/_hub/search.js: Ctrl/Cmd + K or "/"), and icons for
  * Appearance, your account and Sign out. An app includes it with
  *     <script src="/_hub/bar.js" defer></script>
- * It needs nothing from the app: it brings its own styles (/_hub/bar.css) and follows
- * the page's data-theme="light|dark".
+ * It needs nothing from the app: its styles (bar.css) come in the same file, so nothing is ever
+ * drawn without them, and it follows the page's data-theme="light|dark".
+ *
+ * Appearance and Your account open in a box over the page, so nobody loses their place. The box
+ * holds the hub's own screen, in a frame (window.StudioHubBar, which that screen talks back to).
+ *
+ * The hub's own pages (<html data-hub>) load this too, and show the bar once someone's signed in.
  *
  * The bar takes room at the top of the page, so an app laid out to fill the window (100vh)
  * would scroll by the bar's height. While the bar is there, <html> has the class "studiohub"
@@ -16,10 +21,36 @@
   'use strict';
   if (document.getElementById('studiohub-bar')) return;
 
-  var css = document.createElement('link');
-  css.rel = 'stylesheet';
-  css.href = '/_hub/bar.css';
-  document.head.appendChild(css);
+  var root = document.documentElement, onHub = root.hasAttribute('data-hub');
+  if (onHub && window.parent !== window) return;  // in a box already
+
+  var styles = new CSSStyleSheet();
+  styles.replaceSync(window.StudioBarStyles);
+  // Before the look's, so a person's own colours win.
+  document.adoptedStyleSheets = [styles].concat(Array.prototype.slice.call(document.adoptedStyleSheets));
+
+  // An app draws itself in pieces: show it when it's finished moving about, or soon anyway.
+  function settle() {
+    var app = document.getElementById('app');
+    if (!app) return;
+    var quiet = null, watch = null;
+    var show = function () {
+      clearTimeout(quiet);
+      clearTimeout(latest);
+      if (watch) watch.disconnect();
+      root.classList.remove('studiohub-wait');
+    };
+    var wait = function () {
+      if (!app.firstElementChild) return;
+      clearTimeout(quiet);
+      quiet = setTimeout(show, 120);
+    };
+    var latest = setTimeout(show, 1200);
+    root.classList.add('studiohub-wait');
+    watch = new MutationObserver(wait);
+    watch.observe(app, { childList: true, subtree: true });
+    wait();
+  }
 
   function el(tag, attrs, children) {
     var node = document.createElement(tag);
@@ -58,6 +89,10 @@
     var svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
     svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('width', '18');
+    svg.setAttribute('height', '18');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
     paths.forEach(function (d) {
       var path = document.createElementNS(NS, 'path');
       path.setAttribute('d', d);
@@ -90,6 +125,47 @@
     el('div', { class: 'shb-right' }, [look, who, out]),
   ]);
 
+  // ---- The box ------------------------------------------------------------------------------
+
+  var box = null, revealing = null;
+  function openBox(href, title) {
+    if (box) return;
+    var close = el('button', { type: 'button', class: 'shb-box-close', 'aria-label': 'Close', text: '×' });
+    var frame = el('iframe', { class: 'shb-box-frame', src: href, title: title });
+    box = el('dialog', { class: 'shb-box' + (href === '/me' ? ' shb-box--short' : ''), 'aria-label': title }, [
+      el('div', { class: 'shb-box-head' }, [el('strong', { text: title }), close]), frame,
+    ]);
+    close.addEventListener('click', closeBox);
+    box.addEventListener('cancel', function (e) { e.preventDefault(); closeBox(); });
+    document.body.appendChild(box);
+    box.showModal();
+    // Shown when the screen inside says it's drawn (ready), or soon anyway.
+    revealing = setTimeout(ready, 2500);
+  }
+  function ready() {
+    clearTimeout(revealing);
+    if (box) box.classList.add('is-ready');
+  }
+  function closeBox() {
+    clearTimeout(revealing);
+    if (!box) return;
+    box.close();
+    box.remove();
+    box = null;
+  }
+  function opens(link, title) {
+    link.setAttribute('aria-haspopup', 'dialog');
+    link.addEventListener('click', function (e) {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;  // a new tab, if they ask for one
+      e.preventDefault();
+      e.stopPropagation();
+      open(false);
+      openBox(link.getAttribute('href'), title);
+    });
+  }
+  opens(look, 'Appearance');
+  opens(who, 'Your account');
+
   function open(show) {
     if (show) menu.removeAttribute('hidden'); else menu.setAttribute('hidden', '');
     switcher.setAttribute('aria-expanded', show ? 'true' : 'false');
@@ -105,15 +181,26 @@
       .then(function () { location.assign('/'); });
   });
 
+  var sizes = null;
   function measure() {
+    if (!bar.isConnected) return;
     document.documentElement.style.setProperty('--studiohub-bar', bar.getBoundingClientRect().height + 'px');
   }
 
+  function hide() {
+    closeBox();
+    bar.remove();
+    menu.textContent = '';
+    root.classList.remove('studiohub');
+    root.style.removeProperty('--studiohub-bar');
+  }
+
   function start() {
+    if (bar.isConnected) return;
     document.body.insertBefore(bar, document.body.firstChild);
     document.documentElement.classList.add('studiohub');
     measure();
-    if (window.ResizeObserver) new ResizeObserver(measure).observe(bar);
+    if (!sizes && window.ResizeObserver) { sizes = new ResizeObserver(measure); sizes.observe(bar); }
     json('/_hub/session').then(function (s) {
       if (!s || !s.user) return;
       csrf = s.csrf_token;
@@ -127,12 +214,15 @@
       };
       says(who, 'Your account: ' + (s.user.name || s.user.email) + ' · ' + s.account.display_name);
       // Search everywhere: the same box as on the hub's own screens.
-      var script = el('script', { src: '/_hub/search.js', defer: '' });
-      script.addEventListener('load', function () { finder.removeAttribute('hidden'); });
-      document.head.appendChild(script);
+      if (window.StudioHubSearch) finder.removeAttribute('hidden');
+      else {
+        var script = el('script', { src: '/_hub/search.js', defer: '' });
+        script.addEventListener('load', function () { finder.removeAttribute('hidden'); });
+        document.head.appendChild(script);
+      }
       return json('/_hub/me/apps');
     }).then(function (apps) {
-      if (!apps) return;
+      if (!apps || menu.firstChild) return;
       menu.appendChild(el('a', { class: 'shb-item', role: 'menuitem', href: '/' }, [el('span', { text: 'All apps' })]));
       apps.data.forEach(function (app) {
         var current = app.slug === here;
@@ -146,5 +236,8 @@
       });
     }).catch(function () {});
   }
-  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+  window.StudioHubBar = { show: start, hide: hide, close: closeBox, ready: ready };
+  if (onHub) return;  // its own pages say when
+  var begin = function () { start(); settle(); };
+  if (document.body) begin(); else document.addEventListener('DOMContentLoaded', begin);
 })();

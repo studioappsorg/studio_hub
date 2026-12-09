@@ -3,7 +3,6 @@
 
 /* ---- StudioHub: dashboard ---------------------------------------------- */
 
-.app-bar__who { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-right: 8px; }
 .app-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
 .app-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); margin-bottom: 20px; }
 .app-tile { display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; color: inherit; height: 100%; margin: 0; }
@@ -138,18 +137,6 @@ details.advanced .btn { margin-top: 6px; }
 .health__log { max-height: 420px; overflow: auto; }
 
 /* Search everywhere: the button that opens /_hub/search.js (Ctrl/Cmd + K or "/"). */
-.hub-search {
-  display: inline-flex; align-items: center; gap: 8px; min-width: 200px; padding: 6px 8px 6px 10px; margin-right: 6px;
-  border: 1px solid var(--ui-border); border-radius: 8px; background: var(--ui-surface); color: var(--ui-muted);
-  font: inherit; font-size: 13px; cursor: pointer;
-}
-.hub-search:hover { color: var(--ui-text); border-color: var(--ui-input-border, var(--ui-border)); }
-.hub-search:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ui-focus); }
-.hub-search__label { flex: 1; text-align: left; }
-.hub-search__glass { width: 12px; height: 12px; border: 1.7px solid currentColor; border-radius: 50%; position: relative; flex: none; }
-.hub-search__glass::after { content: ""; position: absolute; width: 5px; height: 1.7px; background: currentColor; right: -4px; bottom: -2px; transform: rotate(45deg); }
-.hub-search__kbd { font: 500 11px/1 inherit; padding: 2px 5px; border: 1px solid var(--ui-border); border-radius: 4px; }
-@media (max-width: 900px) { .hub-search { min-width: 0; } .hub-search__label, .hub-search__kbd { display: none; } }
 
 /* ---- Automations (F6) ----------------------------------------------------- */
 .flow { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -358,3 +345,7 @@ details.advanced .btn { margin-top: 6px; }
 .howto__steps li::before { content: counter(step); flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ui-accent); color: var(--ui-on-accent, #fff); font-size: 13px; font-weight: 700; }
 .howto h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .6px; color: var(--ui-muted); }
 .howto__good { margin: 0; padding-left: 18px; display: grid; gap: 8px; color: var(--ui-label); }
+
+/* Your account and Appearance, in the bar's box. */
+.content.boxed { max-width: none; margin: 0; padding: 4px 22px 22px; }
+.boxed .card { width: 100%; max-width: none; }

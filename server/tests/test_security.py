@@ -33,6 +33,13 @@ def test_pages_have_a_strict_policy(client: TestClient, settings: Settings) -> N
     nonce = csp.split("'nonce-")[1].split("'")[0]
     assert f'<script nonce="{nonce}">' in page.text
     assert "frame-ancestors 'none'" in csp and "object-src 'none'" in csp
+    assert page.headers["x-frame-options"] == "DENY"
+    # The bar shows these two in a box over an app, so only pages at this address may frame them.
+    for path in ("/me", "/me/appearance"):
+        boxed = client.get(path).headers
+        assert "frame-ancestors 'self'" in boxed["content-security-policy"], path
+        assert boxed["x-frame-options"] == "SAMEORIGIN", path
+    assert client.get("/menu").headers["x-frame-options"] == "DENY"
     assert client.get("/account").headers["content-security-policy"] != csp  # a new nonce each time
 
 

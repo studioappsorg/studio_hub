@@ -180,6 +180,8 @@ def test_bar_script_and_styles(client: TestClient) -> None:
     for words in ("'Appearance'", "'Your account'", "'Sign out'"):
         assert words in js.text
     assert "setAttribute('aria-label', words)" in js.text
+    # Its styles come with it: without them, the icons flash up as big as the window.
+    assert 'window.StudioBarStyles = "' in js.text and "bar.css'" not in js.text
     css = client.get("/_hub/bar.css")
     assert css.headers["content-type"].startswith("text/css")
     # Apps take the bar's height off their full-height layouts with this variable.

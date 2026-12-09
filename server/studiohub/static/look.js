@@ -178,6 +178,7 @@
 
   if (channel) channel.addEventListener('message', function (e) {
     apply(valid(e.data) ? e.data : null);
+    if (!current) root.dataset.theme = dark.matches ? 'dark' : 'light';
     window.dispatchEvent(new CustomEvent('studiolook'));
   });
   dark.addEventListener('change', function () { if (current) applyTheme(); });
