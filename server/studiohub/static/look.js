@@ -91,7 +91,10 @@
     ' .inbox-item.is-new .inbox-item__who::before, .icon-picker__item[aria-pressed="true"], .chip[aria-pressed="true"],' +
     ' .library__type[aria-current="true"], .visual .gjs-four-color, .visual .gjs-four-color-h:hover, .visual .gjs-block:hover';
   // Rows of buttons under a form or a section. Buttons in page headings and table rows are already on the right.
-  var ROWS = '.actions, .row-actions--left, .inspector__actions, .bank-line__actions, .detail-actions, .sticky-actions, .save-bar';
+  var ROWS = '.actions, .row-actions--left, .inspector__actions, .bank-line__actions, .detail-actions, .sticky-actions, .save-bar,' +
+    ' .actions-bar, .box-record__actions';
+  // The buttons along the bottom of a popup: the main one first in the page, so at the far end on the right.
+  var FEET = '.ui-modal__foot, .modal__foot';
 
   function under(root, list) { return list.split(/,\s*/).map(function (s) { return root + ' ' + s.trim(); }).join(', '); }
   function vars(t) { return Object.keys(t).map(function (k) { return '--ui-' + k + ':' + t[k]; }).join(';'); }
@@ -107,7 +110,11 @@
         under(':root:root', ACCENT_TEXT) + '{color:var(--ui-link)}\n' +
         '.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--ui-accent-text)}\n';
     }
+    if (look.buttons === 'left') out += under(':root:root', FEET) + '{justify-content:flex-start}\n';
     if (look.buttons === 'right') {
+      out += under(':root:root', FEET) + '{flex-direction:row-reverse;justify-content:flex-start}\n' +
+        // A button on its own at the end of a card (Attach a file).
+        ':root:root .card > .btn:last-child:not(:first-child){display:flex;width:fit-content;margin-left:auto}\n';
       // No heavier than the apps' own rules, so a row an app lays out specially stays as it is.
       // What's beside the button goes to the other end, so the button stays at the edge.
       out += ':root .opposite{order:-1;margin-left:0;margin-right:auto;text-align:left}\n';
