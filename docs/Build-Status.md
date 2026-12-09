@@ -16,6 +16,12 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 | F6 | Automations engine (hub 0.8.0, all five apps) | Release 1 of 4 built: the hub's engine |
 | F7–F10 | | Not started |
 
+### StudioHub 0.9.7: buttons where you put them (10 Dec)
+
+- **Buttons on the right, or the left, in every popup and record**, as chosen in Appearance: the
+  main button at the far end, with Cancel beside it. Before, a popup's main button stayed on the
+  left and Cancel at the far right whatever was chosen.
+
 ### StudioHub 0.9.6: the bar everywhere (9 Dec)
 
 - **The bar is on the hub's own screens too**, once someone's signed in. Search, the account and

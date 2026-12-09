@@ -48,3 +48,8 @@ test('buttons move only when asked', () => {
   assert.ok(!css(STANDARD).includes('flex-end'));
   assert.ok(css({ ...STANDARD, buttons: 'right' }).includes('flex-end'));
 });
+
+test("a popup's buttons are at the side chosen, the main one at the edge", () => {
+  assert.match(css(STANDARD), /\.ui-modal__foot[^{]*\{justify-content:flex-start\}/);
+  assert.match(css({ ...STANDARD, buttons: 'right' }), /\.ui-modal__foot[^{]*\{flex-direction:row-reverse/);
+});
