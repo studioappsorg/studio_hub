@@ -215,6 +215,30 @@ def test_changes_reach_the_apps_that_use_them(client: TestClient, settings: Sett
     assert ledger_doc["settings"]["sending"]["smtp"]["password_set"] is True
 
 
+def test_a_change_made_while_one_is_being_sent_still_arrives(
+    client: TestClient, settings: Settings, fakes: Apps
+) -> None:
+    """The job being sent has already read what to send: a change made meanwhile gets its own."""
+    _setup(settings, ledger_on=False)
+    run(settings, fakes)
+    fakes.mail.take()
+    owner = {"X-CSRF-Token": client.get("/_hub/session").json()["csrf_token"]}
+    client.put("/_hub/account/settings/profile", json=PROFILE, headers=owner)
+
+    def meanwhile(method: str, url: str, headers: dict[str, str], body: bytes | None) -> tuple[int, bytes]:
+        if method == "PUT" and url.endswith("/settings") and not hasattr(meanwhile, "done"):
+            meanwhile.done = True  # type: ignore[attr-defined]
+            zone = {"time_zone": "Australia/Sydney", "date_format": "dmy"}
+            client.put("/_hub/account/settings/regional", json=zone, headers=owner).raise_for_status()
+        return fakes(method, url, headers, body)
+
+    jobs.JobRunner(settings, meanwhile).tick()
+    run(settings, fakes)
+    calls = _settings_calls(fakes.mail)
+    assert len(calls) == 2
+    assert calls[-1][2]["settings"]["regional"]["time_zone"] == "Australia/Sydney"
+
+
 def test_an_app_that_was_offline_catches_up(client: TestClient, settings: Settings, fakes: Apps) -> None:
     creds = _setup(settings)
     owner = {"X-CSRF-Token": client.get("/_hub/session").json()["csrf_token"]}
