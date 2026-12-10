@@ -16,6 +16,30 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 | F6 | Automations engine (hub 0.8.0, all five apps) | Release 1 of 4 built: the hub's engine |
 | F7–F10 | | Not started |
 
+### StudioHub 0.9.10: Inbox from the catalog (10 Dec)
+
+What Inbox (`studioappsorg/inbox`, docs/StudioHub-changes.md there) needs from the hub, so it
+can be installed like the other apps:
+
+- **Server ports from the catalog.** An entry's `publish` lists `[server port, container port]`
+  pairs, passed to Docker's port bindings. Only the mail ports (25, 465, 587, 993) may be
+  published, each to a container port above 1024, and only one app may hold each: a second app
+  wanting a port that's taken is refused before anything is downloaded.
+- **Updates of such an app stop the old container first** (the two can't hold the same ports),
+  then start the new one; if it isn't healthy the old one is started again. A few seconds
+  without mail; senders retry.
+- **Names of its own.** An entry's `hosts` (`mail`, `autoconfig`, `autodiscover`) adds a site
+  block for those names under the hub's mail domain (`studio.acme.com` → `mail.acme.com`, as
+  Inbox works it out), sent straight to the app for Let's Encrypt's checks and mail apps'
+  set-up paths only (anything else is a 404), with any X-Studio-* header dropped. Left out
+  while the hub has no name (an IP or a port). A hosted hub routes only `mail.<domain>`: one
+  mail server for every account.
+- **Inbox gets the sending password** (`SENDING_SECRET_APPS`), as its mail server relays through
+  the account's provider; the bulk figures still go to Campaign alone.
+- **`min_hub`** in a catalog entry: hubs older than it leave the entry out. (Hubs before 0.9.10
+  don't know it, so don't upload a catalog with Inbox until hubs are on 0.9.10.)
+- Inbox's icon: an in-tray.
+
 ### StudioHub 0.9.9: app icons in the bar (10 Dec)
 
 - **The bar's menu shows each app's icon**, the same as on StudioHub's screens, and starts with

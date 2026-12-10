@@ -38,6 +38,10 @@ HEADERS = (
 )
 """Every header the hub may send to an app. The Caddyfile copies exactly these."""
 
+HOST_PATHS = ("/.well-known/*", "/mail/config-v1.1.xml", "/autodiscover/*", "/Autodiscover/*")
+"""What an app's own host names (`hosts` in the catalog) pass on: certificate checks and mail
+apps' set-up. Anything else there is a 404."""
+
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
@@ -137,6 +141,7 @@ def caddyfile(
     snippet: str = "",
     redirect_from: str = "",
     moved_from: tuple[str, ...] = (),
+    hosts: list[tuple[str, str]] | None = None,
 ) -> str:
     """Caddy configuration routing each app through the hub's check: one site block.
 
@@ -147,7 +152,10 @@ def caddyfile(
     `site` may list more than one address ("new.example.com, old.example.com") while a domain
     change checks the new one; the first is the hub's own. `moved_from` lists the hub's earlier
     domains, which send visitors on with a temporary redirect, so undoing the change isn't
-    defeated by browsers remembering a permanent one.
+    defeated by browsers remembering a permanent one. `hosts` gives apps names of their own
+    ("mail.acme.com, autoconfig.acme.com", upstream): Inbox's, for Let's Encrypt and mail apps.
+    Those go to the app outside the hub's check, so only the paths for that, and never a
+    browser's X-Studio-* headers.
     """
     primary = site.split(",", 1)[0].strip()
     copy = " ".join(HEADERS)
@@ -183,6 +191,14 @@ def caddyfile(
         f"\n# StudioHub's earlier domain: visitors go on to the new one for 30 days.\n{old} {{\n"
         f"\tredir https://{primary}{{uri}} 302\n}}\n"
         for old in moved_from
+    )
+    moved += "".join(
+        f"\n# {names.split(',', 1)[0]}: an app's own names, for Let's Encrypt and mail apps.\n{names} {{\n"
+        f"{shared}\trequest_header -X-Studio-*\n"
+        f"\t@mail path {' '.join(HOST_PATHS)}\n"
+        f"\thandle @mail {{\n\t\treverse_proxy {upstream.removeprefix('http://')}\n\t}}\n"
+        f"\thandle {{\n\t\trespond 404\n\t}}\n}}\n"
+        for names, upstream in hosts or []
     )
     return f"""{header}{site} {{
 {shared}{inner}
