@@ -75,8 +75,8 @@ def enqueue(
     if kind in ("user", "sync", "settings", "settings_offer"):
         # The newest state is what gets sent, so one pending job per user (or account) is enough.
         pending = conn.execute(
-            "SELECT 1 FROM jobs WHERE status = 'pending' AND type = ? AND app_id = ? AND account_id = ?"
-            " AND user_id IS ?",
+            "SELECT 1 FROM jobs WHERE status = 'pending' AND started_at IS NULL AND type = ? AND app_id = ?"
+            " AND account_id = ? AND user_id IS ?",
             (kind, app_id, account_id, user_id),
         ).fetchone()
         if pending:
@@ -339,12 +339,16 @@ class JobRunner:
                 (_iso(at), self.batch),
             ).fetchall()
             for job in due:
+                # From here on, a change is a job of its own: this one has read what it sends.
+                with transaction(conn):
+                    conn.execute("UPDATE jobs SET started_at = ? WHERE id = ?", (_iso(at), job["id"]))
                 try:
                     self._run(conn, job)
                 except Later as exc:
                     with transaction(conn):
                         conn.execute(
-                            "UPDATE jobs SET next_attempt_at = ?, last_error = ? WHERE id = ?",
+                            "UPDATE jobs SET next_attempt_at = ?, last_error = ?, started_at = NULL"
+                            " WHERE id = ?",
                             (_iso(at + timedelta(seconds=5)), str(exc), job["id"]),
                         )
                 except Exception as exc:
@@ -429,7 +433,8 @@ class JobRunner:
             else:
                 retry = at + timedelta(seconds=BACKOFF[attempts - 1])
                 conn.execute(
-                    "UPDATE jobs SET attempts = ?, last_error = ?, next_attempt_at = ? WHERE id = ?",
+                    "UPDATE jobs SET attempts = ?, last_error = ?, next_attempt_at = ?, started_at = NULL"
+                    " WHERE id = ?",
                     (attempts, error[:500], _iso(retry), job["id"]),
                 )
 

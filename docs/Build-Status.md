@@ -16,6 +16,13 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 | F6 | Automations engine (hub 0.8.0, all five apps) | Release 1 of 4 built: the hub's engine |
 | F7–F10 | | Not started |
 
+### StudioHub 0.9.8: no lost settings (10 Dec)
+
+- **Two quick changes to Business settings both reach the apps.** A change made while the hub was
+  still sending the previous one to an app was folded into it and lost (seen as Members' live test
+  failing now and then: the time zone never arrived). A job being sent now takes no more changes;
+  a new one is queued.
+
 ### StudioHub 0.9.7: buttons where you put them (10 Dec)
 
 - **Buttons on the right, or the left, in every popup and record**, as chosen in Appearance: the
