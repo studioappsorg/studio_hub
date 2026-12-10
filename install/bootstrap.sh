@@ -19,7 +19,7 @@
 set -euo pipefail
 
 DIR=/opt/studioapps/studiohub
-IMAGE="${STUDIOHUB_IMAGE:-ghcr.io/studioappsorg/studiohub@sha256:bc99815b29545edac9b766b3cc145fc53dedd3e7d3b6e88b1dbeec78b15960d1}"
+IMAGE="${STUDIOHUB_IMAGE:-ghcr.io/studioappsorg/studiohub@sha256:be53f5bb9bb2562c6183e275417e6e5a15fa692e236cef390c100438ae107ee6}"
 REGISTRY="ghcr.io/studioappsorg/"
 CATALOG_URL="https://getstudioapps.com/catalog.json"
 EMAIL=""
