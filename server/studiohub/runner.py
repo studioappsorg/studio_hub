@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from . import apps, jobs, walls
+from . import __version__, apps, jobs, walls
 from .config import Settings
 from .db import connect, now, transaction
 from .docker import Docker
@@ -222,11 +222,93 @@ def catalog_entry_problem(settings: Settings, entry: Any) -> str | None:
         return f"{slug}: no image"
     if not isinstance(entry.get("port", 8080), int) or not isinstance(entry.get("env", {}), dict):
         return f"{slug}: bad port or env"
+    needs = entry.get("min_hub", "")
+    if not isinstance(needs, str):
+        return f"{slug}: bad min_hub"
+    if newer(needs, __version__):
+        return f"{slug}: needs StudioHub {needs} (this is {__version__})"
+    problem = _publish_problem(entry.get("publish", [])) or _hosts_problem(entry.get("hosts", []))
+    if problem:
+        return f"{slug}: {problem}"
     try:
         check_image(dataclasses.replace(settings, image_verify_command=""), image)
     except RefusedImage as exc:
         return f"{slug}: {exc}"
     return None
+
+
+PUBLISHABLE = frozenset({25, 465, 587, 993})
+"""Server ports an app may have published (from the catalog's `publish`): the mail ports, for
+Inbox. Nothing else, so a catalog can't take the web ports or SSH."""
+
+HOST_NAMES = ("mail", "autoconfig", "autodiscover")
+"""Names an app may have routed to it under the hub's mail domain (the catalog's `hosts`)."""
+
+
+def _publish_problem(publish: Any) -> str | None:
+    if not isinstance(publish, list):
+        return "publish isn't a list"
+    seen = set()
+    for pair in publish:
+        if (
+            not isinstance(pair, list)
+            or len(pair) != 2
+            or not all(isinstance(p, int) and not isinstance(p, bool) for p in pair)
+        ):
+            return "publish needs [server port, container port] pairs"
+        host, inside = pair
+        if host not in PUBLISHABLE:
+            return f"server port {host} can't be published (only {', '.join(map(str, sorted(PUBLISHABLE)))})"
+        if not 1024 < inside < 65536:
+            return f"container port {inside} must be above 1024"
+        if host in seen:
+            return f"server port {host} is listed twice"
+        seen.add(host)
+    return None
+
+
+def _hosts_problem(hosts: Any) -> str | None:
+    if not isinstance(hosts, list) or not all(h in HOST_NAMES for h in hosts):
+        return f"hosts may only be {', '.join(HOST_NAMES)}"
+    return None
+
+
+def published(entry: dict[str, Any]) -> list[tuple[int, int]]:
+    """The catalog entry's server ports, as (server, container) pairs."""
+    return [(int(h), int(c)) for h, c in entry.get("publish", [])]
+
+
+def mail_domain(settings: Settings) -> str:
+    """The domain an app's mail host names go under: as Inbox works it out, from the address
+    it's given. studio.acme.com → acme.com; hosted, {account}.getstudioapps.com →
+    getstudioapps.com. Empty when the hub has no name (an IP or a port), as no certificate
+    could be had for one."""
+    host = settings.domain
+    site = settings.caddy_site.split(",", 1)[0].strip()
+    if not host or "." not in host or host.replace(".", "").isdigit() or site.startswith((":", "http://")):
+        return ""
+    if settings.hosted:
+        return host
+    parts = host.split(".")
+    return ".".join(parts[1:]) if len(parts) > 2 else host
+
+
+def host_routes(settings: Settings, rows: list[sqlite3.Row]) -> list[tuple[str, str]]:
+    """(host names, upstream) for installed apps whose catalog entry has `hosts`. A hosted hub
+    serves one mail server for everyone, so only mail.<domain>: each customer's own autoconfig
+    names aren't the hub's to route."""
+    base = mail_domain(settings)
+    if not base:
+        return []
+    entries = {e.get("slug"): e for e in catalog(settings)}
+    routes = []
+    for row in rows:
+        hosts = entries.get(row["slug"], {}).get("hosts", [])
+        if settings.hosted:
+            hosts = [h for h in hosts if h == "mail"]
+        if hosts and row["upstream"]:
+            routes.append((", ".join(f"{h}.{base}" for h in hosts), row["upstream"]))
+    return routes
 
 
 def catalog_is_stale(settings: Settings) -> bool:
@@ -309,6 +391,7 @@ def routes_config(settings: Settings, conn: sqlite3.Connection) -> str:
         snippet="studiohub",
         redirect_from=f"http://{settings.public_ip}" if named else "",
         moved_from=() if settings.hosted else moved_from(conn, site),
+        hosts=host_routes(settings, rows),
     )
 
 
@@ -435,7 +518,21 @@ class Runner:
             self.settings.docker_network,
             # Not walled (or not on a server): whichever user the image says.
             user=f"{user}:{user}" if user else "",
+            ports=published(self._entry(slug)),
         )
+
+    def _check_ports_free(self, conn: sqlite3.Connection, slug: str) -> None:
+        """One app per server port: refuse before anything is downloaded or started."""
+        wanted = {h for h, _ in published(self._entry(slug))}
+        if not wanted:
+            return
+        for row in conn.execute(
+            "SELECT slug, name FROM apps WHERE status = 'installed' AND slug != ?", (slug,)
+        ).fetchall():
+            taken = wanted & {h for h, _ in published(self._entry(row["slug"]))}
+            if taken:
+                ports = ", ".join(map(str, sorted(taken)))
+                raise RuntimeError(f"{row['name']} already uses port {ports} on this server")
 
     def install_app(self, conn: sqlite3.Connection, slug: str, image: str) -> None:
         check_image(self.settings, image)
@@ -446,6 +543,7 @@ class Runner:
         if running and running["container"] and self.docker.exists(running["container"]):
             raise RuntimeError(f"{slug} is already installed here")
         port = int(self._entry(slug).get("port", 8080))
+        self._check_ports_free(conn, slug)
         container = self._container_name(slug, image)
         credential = "shc_" + secrets.token_urlsafe(32)
         self.docker.pull(image)
@@ -510,6 +608,7 @@ class Runner:
         check_image(self.settings, image)
         self.say(f"Image accepted: {image}")
         port = int(self._entry(slug).get("port", 8080))
+        ports = published(self._entry(slug))
         new = self._container_name(slug, image)
         old = app["container"]
         if new == old or same:  # the same image again: the new container needs a name of its own
@@ -533,10 +632,16 @@ class Runner:
                 walls.hand_over(self.settings, conn, slug, user)
             else:
                 walls.app_folder(self.settings, conn, slug)
+                if ports:
+                    # Two containers can't hold the same server ports: a few seconds without
+                    # them (mail servers sending to it try again).
+                    self.say(f"Stopping {old} first, as it holds server ports the new one needs")
+                    self.docker.stop(old)
             self._create_app(conn, slug, new, image, credential, user)
             self.docker.start(new)
             upstream = self.upstream_for(new, port)
-            self.say(f"Started {new}{'' if moving else f' beside {old}'}; checking it's healthy")
+            beside = "" if moving or ports else f" beside {old}"
+            self.say(f"Started {new}{beside}; checking it's healthy")
             if not self._healthy(upstream):
                 self.say(f"{new} wasn't healthy: removed it; {old} carries on as before")
                 raise RuntimeError("The new version didn't start properly, so the old one was kept")
@@ -558,6 +663,8 @@ class Runner:
             else:
                 self.docker.stop(new)
                 self.docker.remove(new)
+                if ports:
+                    self.docker.start(old)
             raise
         self._switch_routes(conn, patient=moving)
         self.docker.stop(old)

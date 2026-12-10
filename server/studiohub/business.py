@@ -38,9 +38,13 @@ SECTION_NAMES: dict[str, str] = {
 ADMINS_BY_DEFAULT: dict[str, bool] = {s: s not in ("sending", "tax") for s in SECTIONS}
 """Admins may change these unless the owner says otherwise (design §3.5)."""
 
-SENDING_SECRET_APPS = frozenset({"mail"})
-"""Apps sent the sending section's passwords and keys: Campaign only, for its bulk sending
-(design §15). Every other app sends transactional mail through the hub and never needs them."""
+SENDING_SECRET_APPS = frozenset({"mail", "inbox"})
+"""Apps sent the sending section's passwords and keys: Campaign, for its bulk sending (design
+§15), and Inbox, whose mail server relays everything through the account's provider. Every other
+app sends transactional mail through the hub and never needs them."""
+
+BULK_APPS = frozenset({"mail"})
+"""Apps also sent the bulk sending figures: Campaign only."""
 
 BULK = "bulk"
 """Kept beside the sections but not one of them: only Campaign is sent it, beside its sections."""
@@ -280,7 +284,7 @@ def document(conn: sqlite3.Connection, account_id: str, app: sqlite3.Row) -> dic
         if name == "roles":
             value = {"names": {app["slug"]: value.get("names", {}).get(app["slug"], {})}}
         sent[name] = value
-    extra = {BULK: bulk(conn, account_id)} if app["slug"] in SENDING_SECRET_APPS else {}
+    extra = {BULK: bulk(conn, account_id)} if app["slug"] in BULK_APPS else {}
     return {
         **extra,
         "version": version(conn, account_id),

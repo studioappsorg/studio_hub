@@ -24,13 +24,14 @@ class Container:
     running: bool = False
     aliases: list[str] = field(default_factory=list)
     user: str = ""
+    ports: list[tuple[int, int]] = field(default_factory=list)
 
 
 class Docker(Protocol):
     def pull(self, image: str) -> None: ...
     def create(
         self, name: str, image: str, env: dict[str, str], binds: list[str], network: str,
-        aliases: list[str] | None = None, user: str = "",
+        aliases: list[str] | None = None, user: str = "", ports: list[tuple[int, int]] | None = None,
     ) -> None: ...  # fmt: skip
     def start(self, name: str) -> None: ...
     def stop(self, name: str) -> None: ...
@@ -98,7 +99,7 @@ class EngineDocker:
 
     def create(
         self, name: str, image: str, env: dict[str, str], binds: list[str], network: str,
-        aliases: list[str] | None = None, user: str = "",
+        aliases: list[str] | None = None, user: str = "", ports: list[tuple[int, int]] | None = None,
     ) -> None:  # fmt: skip
         body: dict[str, Any] = {
             "Image": image,
@@ -112,6 +113,10 @@ class EngineDocker:
         }
         if user:
             body["User"] = user
+        if ports:
+            # (host, container) pairs, published on every address: mail clients reach these directly.
+            body["ExposedPorts"] = {f"{c}/tcp": {} for _, c in ports}
+            body["HostConfig"]["PortBindings"] = {f"{c}/tcp": [{"HostPort": str(h)}] for h, c in ports}
         if aliases:
             body["NetworkingConfig"] = {"EndpointsConfig": {network: {"Aliases": aliases}}}
         self._request("POST", f"/containers/create?name={urllib.parse.quote(name)}", body)
@@ -225,13 +230,13 @@ class FakeDocker:
 
     def create(
         self, name: str, image: str, env: dict[str, str], binds: list[str], network: str,
-        aliases: list[str] | None = None, user: str = "",
+        aliases: list[str] | None = None, user: str = "", ports: list[tuple[int, int]] | None = None,
     ) -> None:  # fmt: skip
         self.calls.append(f"create {name}")
         if name in self.containers:
             raise DockerError(f"{name} already exists")
         self.containers[name] = Container(
-            name, image, env, binds, network, aliases=list(aliases or []), user=user
+            name, image, env, binds, network, aliases=list(aliases or []), user=user, ports=list(ports or [])
         )
 
     def start(self, name: str) -> None:

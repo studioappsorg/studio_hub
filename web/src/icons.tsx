@@ -19,6 +19,8 @@ const ICONS: Record<string, ComponentChildren> = {
   members: <><path d="m12 5 9.5 4.5L12 14 2.5 9.500Z" /><path d="M6.500 11.500v4.200c1.500 1.500 3.400 2.300 5.500 2.300s4-.8 5.500-2.300v-4.200M21.500 9.500v5.500" /></>,
   // Groups: people together
   groups: <><circle cx="9" cy="8.500" r="3" /><path d="M3.500 18.500c.5-3.200 2.700-5 5.500-5s5 1.800 5.500 5" /><path d="M15.500 5.800a3 3 0 0 1 0 5.400M17 14c2 .6 3.200 2.200 3.500 4.500" /></>,
+  // Inbox: an in-tray
+  inbox: <><path d="M3.5 13.5 6 5.5h12l2.5 8V19a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1Z" /><path d="M3.5 13.5H8l1.5 2.5h5l1.5-2.5h4.5" /></>,
   // StudioHub: its apps
   hub: <><rect x="4" y="4" width="6.500" height="6.500" rx="1.500" /><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.500" /><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.500" /><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.500" /></>,
   // A wait: an hourglass
