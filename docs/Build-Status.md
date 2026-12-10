@@ -16,6 +16,13 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 | F6 | Automations engine (hub 0.8.0, all five apps) | Release 1 of 4 built: the hub's engine |
 | F7–F10 | | Not started |
 
+### StudioHub 0.9.9: app icons in the bar (10 Dec)
+
+- **The bar's menu shows each app's icon**, the same as on StudioHub's screens, and starts with
+  **StudioHub** under the Studio Apps mark (nine squares) instead of "All apps". The switcher shows
+  the mark too.
+- **Your apps is gone from the left panel:** they're on Home, and in the bar's menu everywhere.
+
 ### StudioHub 0.9.8: no lost settings (10 Dec)
 
 - **Two quick changes to Business settings both reach the apps.** A change made while the hub was

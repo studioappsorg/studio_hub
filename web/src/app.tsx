@@ -1,6 +1,6 @@
 import { Workspace } from '@studioapps/ui';
 import { useEffect, useState } from 'preact/hooks';
-import { api, onSessionEnded, setCsrfToken, type AppTile, type Attention, type Session, type SessionInfo } from './api';
+import { api, onSessionEnded, setCsrfToken, type Attention, type Session, type SessionInfo } from './api';
 import { bar, BOXED, opener } from './bar';
 import { AppBar } from './nav';
 import { AboutThisScreen, countsBySection, NeedsAttention } from './panels';
@@ -173,7 +173,6 @@ function Shell() {
   const role = session.user.role;
   const admin = role === 'owner' || role === 'admin';
   const [attention, reloadAttention] = useLoad(() => api<Attention>('/me/attention'));
-  const [apps] = useLoad(() => api<{ data: AppTile[] }>('/me/apps'));
 
   // Check again on every move between screens, and every minute.
   useEffect(() => reloadAttention(), [path]);
@@ -211,7 +210,7 @@ function Shell() {
       <AppBar path={path} counts={countsBySection(attention)} />
       <DeletionBanner />
       <Workspace
-        left={{ title: 'Needs attention', count: items, body: <NeedsAttention attention={attention} apps={apps} onChanged={reloadAttention} /> }}
+        left={{ title: 'Needs attention', count: items, body: <NeedsAttention attention={attention} onChanged={reloadAttention} /> }}
         right={{ title: 'How to', body: <AboutThisScreen path={path} /> }}
       >
         <main class="content" id="main" key={person && path !== '/people/new' && path !== '/people/roles' && path !== '/people/admins' ? path : top}><div class="content__page">{page}</div></main>

@@ -73,12 +73,6 @@ details.advanced .btn { margin-top: 6px; }
   display: inline-grid; place-items: center; font-size: 12px; font-weight: 800; line-height: 1;
 }
 .is-done .checklist__mark { border-color: var(--ui-success); background: var(--ui-success); color: var(--ui-surface); }
-.panel-apps { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.panel-apps a {
-  display: flex; align-items: center; gap: 10px; padding: 6px 8px; margin: 0 -8px; border-radius: 8px;
-  color: var(--ui-text); text-decoration: none; font-weight: 600;
-}
-.panel-apps a:hover, .panel-apps a:focus-visible { background: var(--ui-surface-hover); outline: none; }
 .help p + p { margin-top: 8px; }
 .glance .plain-list li { padding: 6px 0; }
 

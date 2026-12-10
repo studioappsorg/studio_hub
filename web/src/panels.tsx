@@ -1,22 +1,20 @@
 /**
  * What goes in StudioHub's two side panels (design §3.2).
- *   Left: what needs doing: the owner's setup checklist, then items needing attention, then the
- *         person's apps for quick access. The same on every screen.
+ *   Left: what needs doing: the owner's setup checklist, then items needing attention. The same
+ *         on every screen. (The person's apps are on Home, and in the bar's menu.)
  *   Right: about what's on screen: the selected thing at a glance, then help.
  */
 
 import { Link } from '@studioapps/ui';
-import { api, type AppTile, type Attention, type AttentionItem } from './api';
+import { api, type Attention, type AttentionItem } from './api';
 import { useGlance } from './glance';
 import { HowToPanel } from './howto';
-import { AppIcon } from './icons';
 import type { Loaded } from './ui';
 
-export function NeedsAttention({ attention, apps, onChanged }: { attention: Loaded<Attention>; apps: Loaded<{ data: AppTile[] }>; onChanged?: () => void }) {
+export function NeedsAttention({ attention, onChanged }: { attention: Loaded<Attention>; onChanged?: () => void }) {
   const data = attention.state === 'ready' ? attention.data : null;
   const checklist = data?.checklist ?? [];
   const items = data?.items ?? [];
-  const tiles = apps.state === 'ready' ? apps.data.data : [];
   return (
     <>
       {checklist.length > 0 && (
@@ -67,21 +65,6 @@ export function NeedsAttention({ attention, apps, onChanged }: { attention: Load
           data && <p class="needs__clear">Nothing needs you right now.</p>
         )}
       </section>
-      {tiles.length > 0 && (
-        <section class="panel-section" aria-label="Your apps">
-          <h3>Your apps</h3>
-          <ul class="panel-apps">
-            {tiles.map((app) => (
-              <li key={app.slug}>
-                <a href={app.path}>
-                  <AppIcon slug={app.slug} name={app.name} icon={app.icon} size="small" />
-                  {app.name}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
     </>
   );
 }
