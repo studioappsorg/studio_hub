@@ -35,7 +35,11 @@
 .shb-switch:hover, .shb-switch[aria-expanded="true"] { background: var(--shb-hover); color: var(--shb-text); }
 .shb-switch:focus-visible, .shb-icon:focus-visible, .shb-item:focus-visible { outline: 2px solid var(--shb-accent); outline-offset: 1px; }
 .shb-brand { color: var(--shb-text); }
-.shb-mark { display: inline-flex; width: 14px; height: 14px; flex: none; color: var(--shb-accent); }
+/* The Studio Apps mark keeps its own colours, whatever accent the person picks. */
+.shb-mark { display: inline-flex; width: 14px; height: 14px; flex: none; }
+.shb-mark svg rect, .shb-app--logo svg rect { fill: #4768da; }
+.shb-mark svg .shb-odd, .shb-app--logo svg .shb-odd { fill: #e8793a; }
+[data-theme="dark"] .shb-mark svg rect:not(.shb-odd), [data-theme="dark"] .shb-app--logo svg rect:not(.shb-odd) { fill: #5b86e6; }
 .shb-mark svg { width: 100%; height: 100%; }
 .shb-menu {
   position: absolute; top: 30px; left: 0; min-width: 220px; padding: 6px;
@@ -50,7 +54,7 @@
 /* An app's icon on its coloured square, as on StudioHub's own screens. */
 .shb-app { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; flex: none; background: var(--shb-accent); color: #fff; }
 .shb-app svg { width: 72%; height: 72%; }
-.shb-app--logo { background: none; color: var(--shb-accent); }
+.shb-app--logo { background: none; }
 .shb-app--logo svg { width: 100%; height: 100%; }
 .shb-dot { background: var(--shb-hover); }
 .shb-item--hub { border-bottom: 1px solid var(--shb-border); border-radius: 7px 7px 0 0; margin-bottom: 4px; }

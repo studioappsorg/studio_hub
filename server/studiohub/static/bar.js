@@ -81,7 +81,9 @@
     hub: '<rect x="4" y="4" width="6.500" height="6.500" rx="1.500" /><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.500" /><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.500" /><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.500" />',
   };
   /** The Studio Apps mark: nine squares. */
-  var LOGO = '<rect x="3" y="3" width="5" height="5" rx="1.2"/><rect x="9.5" y="3" width="5" height="5" rx="1.2"/><rect x="16" y="3" width="5" height="5" rx="1.2"/>'
+  /** The Studio Apps mark: nine squares in the brand blue, the top-right one orange (bar.css colours them). */
+  var LOGO = '<rect x="3" y="3" width="5" height="5" rx="1.2"/><rect x="9.5" y="3" width="5" height="5" rx="1.2"/>'
+    + '<rect class="shb-odd" x="16" y="3" width="5" height="5" rx="1.2"/>'
     + '<rect x="3" y="9.5" width="5" height="5" rx="1.2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.2"/><rect x="16" y="9.5" width="5" height="5" rx="1.2"/>'
     + '<rect x="3" y="16" width="5" height="5" rx="1.2"/><rect x="9.5" y="16" width="5" height="5" rx="1.2"/><rect x="16" y="16" width="5" height="5" rx="1.2"/>';
   /** An app's icon on its coloured square, as on StudioHub's screens. Our own drawings only. */
@@ -98,7 +100,7 @@
   ]);
   // The switcher shows the Studio Apps mark too.
   var mark = el('span', { class: 'shb-mark', 'aria-hidden': 'true' });
-  mark.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor">' + LOGO + '</svg>';
+  mark.innerHTML = '<svg viewBox="0 0 24 24">' + LOGO + '</svg>';
   switcher.insertBefore(mark, switcher.firstChild);
   var MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   var finder = el('button', {
