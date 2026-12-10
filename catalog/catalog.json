@@ -80,8 +80,8 @@
     "slug": "_hub",
     "kind": "hub",
     "name": "StudioHub",
-    "version": "0.9.8",
-    "image": "ghcr.io/studioappsorg/studiohub@sha256:bc99815b29545edac9b766b3cc145fc53dedd3e7d3b6e88b1dbeec78b15960d1",
-    "notes": "Walls between apps: no app can read another's data. Each app is away for a few seconds, about two minutes after the update."
+    "version": "0.9.10",
+    "image": "ghcr.io/studioappsorg/studiohub@sha256:c8c5a62ed46a446999bfda6d2048047572cb8254d08b37741abea6190afedb71",
+    "notes": "Ready for Inbox: apps can have the mail ports and mail host names. App icons in the bar."
   }
 ]
