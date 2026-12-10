@@ -3,8 +3,8 @@
     "slug": "mail",
     "name": "Campaign",
     "description": "Email campaigns and newsletters: lists, a section editor, and sending through your provider.",
-    "version": "0.16.1",
-    "image": "ghcr.io/studioappsorg/campaign@sha256:ad41ffe0ecf85655a4c30eac5ed9948b7a6961ea835b48d6e203626e32b1e72b",
+    "version": "0.16.2",
+    "image": "ghcr.io/studioappsorg/campaign@sha256:76e4980edeabbe3f22850632f2aba2fa8a92695bc6a34fb4651afbb6c966e50b",
     "port": 8080,
     "env": {
       "CAMPAIGN_BASE_URL": "{public_url}/{slug}"
@@ -14,8 +14,8 @@
     "slug": "ledger",
     "name": "Ledger",
     "description": "Simple, free bookkeeping: quotes and invoices, bills, bank reconciliation, GST or sales tax, and clean books for your accountant.",
-    "version": "0.19.0",
-    "image": "ghcr.io/studioappsorg/ledger@sha256:e889bdb418819a5e4847f9006de7309a602c6e03fa043fb4405f802499258369",
+    "version": "0.19.1",
+    "image": "ghcr.io/studioappsorg/ledger@sha256:4663d8a8c7d97108ee9e4dc9f5062ed063ce0a6d8ae873922266151e00b05bc9",
     "port": 8080,
     "env": {
       "LEDGER_BASE_URL": "{public_url}/{slug}"
@@ -36,8 +36,8 @@
     "slug": "timekeeper",
     "name": "Timekeeper",
     "description": "Appointment booking: booking pages customers use without an account, your team's hours and calendars, reminders, and no double bookings.",
-    "version": "0.16.1",
-    "image": "ghcr.io/studioappsorg/timekeeper@sha256:ed220cf29fe2f6c2e576d08da320c25c40ee7e51feead3a89fa4d67ae9a0747f",
+    "version": "0.16.2",
+    "image": "ghcr.io/studioappsorg/timekeeper@sha256:dc10da782ade901d3095681b3eef9fafe329eb8ad2df84806b11542a9799c018",
     "port": 8080,
     "env": {
       "TIMEKEEPER_BASE_URL": "{public_url}/{slug}"
@@ -47,8 +47,8 @@
     "slug": "forms",
     "name": "Forms",
     "description": "Forms for your website: quote requests, bookings and enquiries, with file uploads, an inbox of answers and emails to you and the sender.",
-    "version": "0.16.0",
-    "image": "ghcr.io/studioappsorg/forms@sha256:b9350afbf121cb3ebf805318f6eaa008e1b72cf21a12d5215574dbd36087a1b6",
+    "version": "0.16.1",
+    "image": "ghcr.io/studioappsorg/forms@sha256:9955e72c6c3930d5b58f9278f1201b9243c0519b1fde4cdec19f315ecd8bf2ca",
     "port": 8080,
     "env": {
       "FORMS_BASE_URL": "{public_url}/{slug}"
@@ -58,8 +58,8 @@
     "slug": "contact",
     "name": "Contact",
     "description": "A simple CRM: everyone you deal with, their deals and tasks, emails and follow-up sequences, with what they did in your other apps on their timeline.",
-    "version": "0.4.4",
-    "image": "ghcr.io/studioappsorg/contact@sha256:553dfdd5af527ef266a46d582a7fed0dfa6007671f1544b1d5ea57953079caf7",
+    "version": "0.4.5",
+    "image": "ghcr.io/studioappsorg/contact@sha256:2182364c61524893e078f30aab2ca0504ee04f86d39cf19755e2b373d5dccaaf",
     "port": 8080,
     "env": {
       "CONTACT_BASE_URL": "{public_url}/{slug}"
@@ -69,8 +69,8 @@
     "slug": "members",
     "name": "Members",
     "description": "Memberships, courses and downloads: sell them through Stripe, and give customers one place for their content, live sessions and certificates.",
-    "version": "0.4.1",
-    "image": "ghcr.io/studioappsorg/members@sha256:0a05a23cd5ef3e0029ad6c6b5a00e57354fecbf27306432d27f0e4b16cc16bbb",
+    "version": "0.4.2",
+    "image": "ghcr.io/studioappsorg/members@sha256:c490e2e4f1f78d69f88c3ed874d474d318bc9afffef17d5f691d284e260dc7b5",
     "port": 8080,
     "env": {
       "MEMBERS_BASE_URL": "{public_url}/{slug}"
@@ -80,8 +80,8 @@
     "slug": "_hub",
     "kind": "hub",
     "name": "StudioHub",
-    "version": "0.9.7",
-    "image": "ghcr.io/studioappsorg/studiohub@sha256:09d5d67adad8811acc69f47cce970b976a0cb9bfddc47ac3a993b4c8ebf8e1cd",
+    "version": "0.9.8",
+    "image": "ghcr.io/studioappsorg/studiohub@sha256:bc99815b29545edac9b766b3cc145fc53dedd3e7d3b6e88b1dbeec78b15960d1",
     "notes": "Walls between apps: no app can read another's data. Each app is away for a few seconds, about two minutes after the update."
   }
 ]
