@@ -3,8 +3,8 @@
     "slug": "mail",
     "name": "Campaign",
     "description": "Email campaigns and newsletters: lists, a section editor, and sending through your provider.",
-    "version": "0.16.2",
-    "image": "ghcr.io/studioappsorg/campaign@sha256:76e4980edeabbe3f22850632f2aba2fa8a92695bc6a34fb4651afbb6c966e50b",
+    "version": "0.16.3",
+    "image": "ghcr.io/studioappsorg/campaign@sha256:858ef39370981ebb8352b425ca228a761137493046eee5458f7ab3ca6f8a5284",
     "port": 8080,
     "env": {
       "CAMPAIGN_BASE_URL": "{public_url}/{slug}"
@@ -14,8 +14,8 @@
     "slug": "ledger",
     "name": "Ledger",
     "description": "Simple, free bookkeeping: quotes and invoices, bills, bank reconciliation, GST or sales tax, and clean books for your accountant.",
-    "version": "0.19.1",
-    "image": "ghcr.io/studioappsorg/ledger@sha256:4663d8a8c7d97108ee9e4dc9f5062ed063ce0a6d8ae873922266151e00b05bc9",
+    "version": "0.19.2",
+    "image": "ghcr.io/studioappsorg/ledger@sha256:70c0a2718f8e8463c31fadca31c180c1c72e2eda467d0e51c1749032d38d9f53",
     "port": 8080,
     "env": {
       "LEDGER_BASE_URL": "{public_url}/{slug}"
@@ -36,8 +36,8 @@
     "slug": "timekeeper",
     "name": "Timekeeper",
     "description": "Appointment booking: booking pages customers use without an account, your team's hours and calendars, reminders, and no double bookings.",
-    "version": "0.16.2",
-    "image": "ghcr.io/studioappsorg/timekeeper@sha256:dc10da782ade901d3095681b3eef9fafe329eb8ad2df84806b11542a9799c018",
+    "version": "0.16.3",
+    "image": "ghcr.io/studioappsorg/timekeeper@sha256:608e37c9b2b5fdd345174127d05528bf233d7fb0b4cf8269f081ec7af23f2310",
     "port": 8080,
     "env": {
       "TIMEKEEPER_BASE_URL": "{public_url}/{slug}"
@@ -58,8 +58,8 @@
     "slug": "contact",
     "name": "Contact",
     "description": "A simple CRM: everyone you deal with, their deals and tasks, emails and follow-up sequences, with what they did in your other apps on their timeline.",
-    "version": "0.4.5",
-    "image": "ghcr.io/studioappsorg/contact@sha256:2182364c61524893e078f30aab2ca0504ee04f86d39cf19755e2b373d5dccaaf",
+    "version": "0.4.6",
+    "image": "ghcr.io/studioappsorg/contact@sha256:7648a08c2c9a16853734bf7391d395cf94ed358a65db6f9f61a0ea04febfc865",
     "port": 8080,
     "env": {
       "CONTACT_BASE_URL": "{public_url}/{slug}"
@@ -69,8 +69,8 @@
     "slug": "members",
     "name": "Members",
     "description": "Memberships, courses and downloads: sell them through Stripe, and give customers one place for their content, live sessions and certificates.",
-    "version": "0.4.2",
-    "image": "ghcr.io/studioappsorg/members@sha256:c490e2e4f1f78d69f88c3ed874d474d318bc9afffef17d5f691d284e260dc7b5",
+    "version": "0.4.3",
+    "image": "ghcr.io/studioappsorg/members@sha256:a060ff9408ff787a3c2469d5545d609334efbfab7e5162456c1de66b4e346b7e",
     "port": 8080,
     "env": {
       "MEMBERS_BASE_URL": "{public_url}/{slug}"
