@@ -77,6 +77,41 @@
     }
   },
   {
+    "slug": "inbox",
+    "name": "Inbox",
+    "description": "Mailboxes for your team: a firstname@ address for each person, on their phone too, with sending through your provider.",
+    "version": "0.1.2",
+    "image": "ghcr.io/studioappsorg/inbox@sha256:5ceeec27475a05705bdb1e3492e10e2f1ff6e722e8575df6c5ad4fab116bdfc3",
+    "port": 8080,
+    "env": {
+      "INBOX_BASE_URL": "{public_url}/{slug}"
+    },
+    "publish": [
+      [
+        25,
+        2525
+      ],
+      [
+        465,
+        4465
+      ],
+      [
+        587,
+        5587
+      ],
+      [
+        993,
+        9993
+      ]
+    ],
+    "hosts": [
+      "mail",
+      "autoconfig",
+      "autodiscover"
+    ],
+    "min_hub": "0.9.10"
+  },
+  {
     "slug": "_hub",
     "kind": "hub",
     "name": "StudioHub",
