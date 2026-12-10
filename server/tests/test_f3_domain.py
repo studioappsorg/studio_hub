@@ -140,7 +140,7 @@ def test_domain_change_moves_hub_and_apps_and_can_be_undone(named: Settings, mai
         conn.execute("UPDATE server_state SET value = ? WHERE key = 'domain_changed_at'", (old_time,))
     assert domain.expire(conn) is True
     conn.close()
-    assert "302" not in _routes(_at(named, OLD))
+    assert "} 302" not in _routes(_at(named, OLD))  # no temporary redirect left (ids can contain 302)
     assert client2.post("/_hub/server/domain/undo", json={"confirm": NEW}, headers=owner2).status_code == 409
 
 
