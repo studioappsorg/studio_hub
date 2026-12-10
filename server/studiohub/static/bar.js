@@ -67,12 +67,38 @@
       .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.status === 204 ? null : r.json(); });
   }
 
+  /** Each app's icon: the same drawings as StudioHub's own screens (web/src/icons.tsx). */
+  var APP_ICONS = {
+    mail: '<path d="M4 10v4a1 1 0 0 0 1 1h3l9 4.5v-15L8 9H5a1 1 0 0 0-1 1Z" /><path d="M8 15l1.2 5h2.6l-1-3.7" /><path d="M20 10v4" />',
+    ledger: '<path d="M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 6 3Z" /><path d="M8.5 3v18" /><path d="M11.5 8H16M11.5 12H16M11.5 16h2.5" />',
+    forms: '<rect x="5" y="4.5" width="14" height="17" rx="1.5" /><path d="M9 3h6v3H9z" /><path d="m8 11 1.2 1.2L11.5 10M8 16.5l1.2 1.2 2.3-2.2M14 11.5h2.5M14 17h2.5" />',
+    timekeeper: '<path d="M20 10V6a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h5.5" /><path d="M4 9.5h16M8 3v3.5M16 3v3.5" /><circle cx="16.5" cy="16.5" r="4.5" /><path d="M16.5 14.3v2.4l1.6 1" />',
+    pages: '<rect x="3.5" y="4.5" width="17" height="15" rx="1.5" /><path d="M3.5 8.5h17M6 6.5h.01M8.3 6.5h.01" /><path d="M6.5 11.5h5v5h-5zM14 12h3.5M14 16h3.5" />',
+    contact: '<rect x="3.5" y="5" width="17" height="14" rx="1.5" /><circle cx="9" cy="10.5" r="2" /><path d="M5.8 16c.4-1.8 1.6-2.7 3.2-2.7s2.8.9 3.2 2.7M15 10h3M15 14h3" />',
+    members: '<path d="m12 5 9.5 4.5L12 14 2.5 9.500Z" /><path d="M6.500 11.500v4.200c1.500 1.500 3.400 2.300 5.500 2.300s4-.8 5.500-2.300v-4.200M21.500 9.500v5.500" />',
+    groups: '<circle cx="9" cy="8.500" r="3" /><path d="M3.500 18.500c.5-3.200 2.700-5 5.500-5s5 1.800 5.500 5" /><path d="M15.500 5.800a3 3 0 0 1 0 5.400M17 14c2 .6 3.200 2.200 3.500 4.500" />',
+    hub: '<rect x="4" y="4" width="6.500" height="6.500" rx="1.500" /><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.500" /><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.500" /><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.500" />',
+  };
+  /** The Studio Apps mark: nine squares. */
+  var LOGO = '<rect x="3" y="3" width="5" height="5" rx="1.2"/><rect x="9.5" y="3" width="5" height="5" rx="1.2"/><rect x="16" y="3" width="5" height="5" rx="1.2"/>'
+    + '<rect x="3" y="9.5" width="5" height="5" rx="1.2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.2"/><rect x="16" y="9.5" width="5" height="5" rx="1.2"/>'
+    + '<rect x="3" y="16" width="5" height="5" rx="1.2"/><rect x="9.5" y="16" width="5" height="5" rx="1.2"/><rect x="16" y="16" width="5" height="5" rx="1.2"/>';
+  /** An app's icon on its coloured square, as on StudioHub's screens. Our own drawings only. */
+  function appIcon(markup, fill) {
+    var box = el('span', { class: 'shb-app' + (fill ? ' shb-app--logo' : ''), 'aria-hidden': 'true' });
+    box.innerHTML = '<svg viewBox="0 0 24 24" fill="' + (fill ? 'currentColor' : 'none') + '" stroke="' + (fill ? 'none' : 'currentColor')
+      + '" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + markup + '</svg>';
+    return box;
+  }
   var here = location.pathname.split('/')[1] || '';
   var menu = el('div', { class: 'shb-menu', role: 'menu', hidden: '' });
   var switcher = el('button', { type: 'button', class: 'shb-switch', 'aria-haspopup': 'true', 'aria-expanded': 'false' }, [
-    el('span', { class: 'shb-grid', 'aria-hidden': 'true' }),
     el('span', { class: 'shb-brand', text: 'Studio Apps' }),
   ]);
+  // The switcher shows the Studio Apps mark too.
+  var mark = el('span', { class: 'shb-mark', 'aria-hidden': 'true' });
+  mark.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor">' + LOGO + '</svg>';
+  switcher.insertBefore(mark, switcher.firstChild);
   var MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   var finder = el('button', {
     type: 'button', class: 'shb-search', hidden: '',
@@ -223,14 +249,19 @@
       return json('/_hub/me/apps');
     }).then(function (apps) {
       if (!apps || menu.firstChild) return;
-      menu.appendChild(el('a', { class: 'shb-item', role: 'menuitem', href: '/' }, [el('span', { text: 'All apps' })]));
+      // StudioHub first, under the Studio Apps mark; then each app with its icon.
+      var home = !here || onHub;
+      menu.appendChild(el('a', {
+        class: 'shb-item shb-item--hub' + (home ? ' is-current' : ''), role: 'menuitem', href: '/', 'aria-current': home ? 'page' : 'false',
+      }, [appIcon(LOGO, true), el('span', { text: 'StudioHub' })]));
       apps.data.forEach(function (app) {
-        var current = app.slug === here;
+        var current = app.slug === here && !onHub;
+        var drawn = APP_ICONS[app.slug];
         menu.appendChild(el('a', {
           class: 'shb-item' + (current ? ' is-current' : ''), role: 'menuitem', href: app.path,
           'aria-current': current ? 'page' : 'false',
         }, [
-          app.icon ? el('img', { src: app.icon, alt: '' }) : el('span', { class: 'shb-dot', 'aria-hidden': 'true' }),
+          drawn ? appIcon(drawn) : app.icon ? el('img', { src: app.icon, alt: '' }) : el('span', { class: 'shb-dot', 'aria-hidden': 'true' }),
           el('span', { text: app.name }),
         ]));
       });
