@@ -45,7 +45,7 @@ class ProcessDocker:
 
     def create(
         self, name: str, image: str, env: dict[str, str], binds: list[str], network: str,
-        aliases: list[str] | None = None, user: str = "",
+        aliases: list[str] | None = None, user: str = "", ports: list[tuple[int, int]] | None = None,
     ) -> None:  # fmt: skip
         self.ports[name], self.images[name] = _free_port(), image
 
@@ -154,3 +154,24 @@ def test_install_update_rollback_through_real_caddy(live: dict[str, Any]) -> Non
     assert _run(live, "remove_app")["status"] == "done"
     gone = browser.get("/echo/x", headers={"Accept": "text/html"})
     assert "version" not in gone.text  # the app no longer answers: the hub's own "not found" page does
+
+
+def test_an_apps_own_host_names_are_a_valid_caddyfile(tmp_path: Path) -> None:
+    """Inbox's mail.<domain> block (the catalog's `hosts`), checked by Caddy itself."""
+    from studiohub.gateway import caddyfile
+
+    (tmp_path / "studio.caddy").write_text("(studio) {\n\theader -Server\n}\n")
+    site = caddyfile(
+        [],
+        site="studio.acme.example",
+        hub="127.0.0.1:8090",
+        snippet="studiohub",
+        hosts=[("mail.acme.example, autoconfig.acme.example", "http://inbox-1:8080")],
+    )
+    main = tmp_path / "Caddyfile"
+    main.write_text(f"import {tmp_path}/studio.caddy\n{site}")
+    done = subprocess.run([str(CADDY), "adapt", "--config", str(main), "--adapter", "caddyfile"],
+                          capture_output=True, text=True, timeout=30)  # fmt: skip
+    assert done.returncode == 0, done.stderr
+    adapted = json.loads(done.stdout)
+    assert "mail.acme.example" in json.dumps(adapted) and "inbox-1:8080" in json.dumps(adapted)
