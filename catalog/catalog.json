@@ -47,8 +47,8 @@
     "slug": "forms",
     "name": "Forms",
     "description": "Forms for your website: quote requests, bookings and enquiries, with file uploads, an inbox of answers and emails to you and the sender.",
-    "version": "0.16.1",
-    "image": "ghcr.io/studioappsorg/forms@sha256:9955e72c6c3930d5b58f9278f1201b9243c0519b1fde4cdec19f315ecd8bf2ca",
+    "version": "0.16.2",
+    "image": "ghcr.io/studioappsorg/forms@sha256:486ec0f657e7737a3c6b848585c21929d49e2cbc7240e6192e0ce572414abf44",
     "port": 8080,
     "env": {
       "FORMS_BASE_URL": "{public_url}/{slug}"
@@ -115,8 +115,8 @@
     "slug": "_hub",
     "kind": "hub",
     "name": "StudioHub",
-    "version": "0.9.10",
-    "image": "ghcr.io/studioappsorg/studiohub@sha256:c8c5a62ed46a446999bfda6d2048047572cb8254d08b37741abea6190afedb71",
+    "version": "0.9.11",
+    "image": "ghcr.io/studioappsorg/studiohub@sha256:be53f5bb9bb2562c6183e275417e6e5a15fa692e236cef390c100438ae107ee6",
     "notes": "Ready for Inbox: apps can have the mail ports and mail host names. App icons in the bar."
   }
 ]
