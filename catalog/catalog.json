@@ -14,8 +14,8 @@
     "slug": "ledger",
     "name": "Ledger",
     "description": "Simple, free bookkeeping: quotes and invoices, bills, bank reconciliation, GST or sales tax, and clean books for your accountant.",
-    "version": "0.19.2",
-    "image": "ghcr.io/studioappsorg/ledger@sha256:70c0a2718f8e8463c31fadca31c180c1c72e2eda467d0e51c1749032d38d9f53",
+    "version": "0.19.3",
+    "image": "ghcr.io/studioappsorg/ledger@sha256:17831fc1a8298ed67cdc47547c097aeabfca1ad6f4ba586a7c01bda9afa43b1f",
     "port": 8080,
     "env": {
       "LEDGER_BASE_URL": "{public_url}/{slug}"
@@ -25,8 +25,8 @@
     "slug": "pages",
     "name": "Pages",
     "description": "Websites built from templates and sections: a blog, downloads, forms from Forms and newsletter signups from Campaign.",
-    "version": "0.31.0",
-    "image": "ghcr.io/studioappsorg/pages@sha256:00c54472f50488e18cdca849f095d106962baecddf4db3e254808b650f86e092",
+    "version": "0.32.0",
+    "image": "ghcr.io/studioappsorg/pages@sha256:ef0c65c91486dceca2e9ad52b7529fbf1a2c28fccdbce9e8c3f37c25c064a5b8",
     "port": 8080,
     "env": {
       "PAGES_BASE_URL": "{public_url}/{slug}"
