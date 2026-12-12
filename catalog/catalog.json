@@ -33,14 +33,14 @@
     }
   },
   {
-    "slug": "timekeeper",
-    "name": "Timekeeper",
-    "description": "Appointment booking: booking pages customers use without an account, your team's hours and calendars, reminders, and no double bookings.",
-    "version": "0.16.3",
-    "image": "ghcr.io/studioappsorg/timekeeper@sha256:608e37c9b2b5fdd345174127d05528bf233d7fb0b4cf8269f081ec7af23f2310",
+    "slug": "bookings",
+    "name": "Bookings",
+    "description": "Appointment booking: booking pages customers use without an account, your team's hours and calendars, reminders, and no double bookings. (Formerly Timekeeper.)",
+    "version": "0.17.0",
+    "image": "ghcr.io/studioappsorg/bookings@sha256:030b3f0452034c7df97dd95169163e9e84d7e132eed0478466ae5a32cff63b9f",
     "port": 8080,
     "env": {
-      "TIMEKEEPER_BASE_URL": "{public_url}/{slug}"
+      "BOOKINGS_BASE_URL": "{public_url}/{slug}"
     }
   },
   {

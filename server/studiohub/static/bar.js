@@ -72,6 +72,7 @@
     mail: '<path d="M4 10v4a1 1 0 0 0 1 1h3l9 4.5v-15L8 9H5a1 1 0 0 0-1 1Z" /><path d="M8 15l1.2 5h2.6l-1-3.7" /><path d="M20 10v4" />',
     ledger: '<path d="M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 6 3Z" /><path d="M8.5 3v18" /><path d="M11.5 8H16M11.5 12H16M11.5 16h2.5" />',
     forms: '<rect x="5" y="4.5" width="14" height="17" rx="1.5" /><path d="M9 3h6v3H9z" /><path d="m8 11 1.2 1.2L11.5 10M8 16.5l1.2 1.2 2.3-2.2M14 11.5h2.5M14 17h2.5" />',
+    bookings: '<path d="M20 10V6a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h5.5" /><path d="M4 9.5h16M8 3v3.5M16 3v3.5" /><circle cx="16.5" cy="16.5" r="4.5" /><path d="M16.5 14.3v2.4l1.6 1" />',
     timekeeper: '<path d="M20 10V6a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h5.5" /><path d="M4 9.5h16M8 3v3.5M16 3v3.5" /><circle cx="16.5" cy="16.5" r="4.5" /><path d="M16.5 14.3v2.4l1.6 1" />',
     pages: '<rect x="3.5" y="4.5" width="17" height="15" rx="1.5" /><path d="M3.5 8.5h17M6 6.5h.01M8.3 6.5h.01" /><path d="M6.5 11.5h5v5h-5zM14 12h3.5M14 16h3.5" />',
     contact: '<rect x="3.5" y="5" width="17" height="14" rx="1.5" /><circle cx="9" cy="10.5" r="2" /><path d="M5.8 16c.4-1.8 1.6-2.7 3.2-2.7s2.8.9 3.2 2.7M15 10h3M15 14h3" />',
