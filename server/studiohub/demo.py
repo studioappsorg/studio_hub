@@ -65,7 +65,8 @@ class DemoPerson(Strict):
     email: EmailStr
     password: Annotated[str, Field(min_length=8, max_length=200)]
     apps: dict[str, Annotated[str, Field(max_length=40)]] = Field(default_factory=dict)
-    """App slug: role in that app. Apps the account doesn't use are skipped with a warning."""
+    """App slug: role in that app, or "default" for the app's everyday role. `"*"` means every
+    app but Demo itself. Apps the account doesn't use are skipped."""
 
 
 class DemoRunIn(Strict):
@@ -334,6 +335,21 @@ def _business(conn: sqlite3.Connection, account_id: str) -> dict[str, Any]:
     return {k: v for k, v in out.items() if v}
 
 
+def _grants(installed: dict[str, sqlite3.Row], wanted: dict[str, str]) -> list[tuple[sqlite3.Row, str]]:
+    """What a demo person may open: `{"*": "default"}` is every app but Demo itself, each with its
+    everyday (default) role; a named app overrides it. Apps the account doesn't use are skipped."""
+    chosen: dict[str, str] = {}
+    if "*" in wanted:
+        chosen = {slug: wanted["*"] for slug, app in installed.items() if not is_demo_module(app)}
+    chosen.update({slug: role for slug, role in wanted.items() if slug != "*"})
+    out = []
+    for slug, role in chosen.items():
+        app = installed.get(slug)
+        if app is not None:
+            out.append((app, apps.manifest_of(app).default_role if role == "default" else role))
+    return out
+
+
 def _hub_parts(
     conn: sqlite3.Connection, account_id: str, body: DemoRunIn, result: dict[str, Any]
 ) -> dict[str, str]:
@@ -370,10 +386,7 @@ def _hub_parts(
                 )
             keep.add(user_id)
             people[person.key] = user_id
-            for slug, role in person.apps.items():
-                app = installed.get(slug)
-                if app is None:
-                    continue
+            for app, role in _grants(installed, person.apps):
                 try:
                     apps.set_grant(conn, user_id, app, role)
                 except ValueError as exc:

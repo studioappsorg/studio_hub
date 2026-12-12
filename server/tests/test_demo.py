@@ -65,7 +65,7 @@ def run_body(**changes: Any) -> dict[str, Any]:
             {"key": "priya", "name": "Priya Nair", "email": "user@swanriveryoga.example",
              "password": "demo-yoga-1234", "apps": {"contact": "user", "ledger": "accountant", "nope": "x"}},
             {"key": "jordan", "name": "Jordan Ellis", "email": "accounts@swanriveryoga.example",
-             "password": "demo-yoga-1234", "apps": {"ledger": "accountant"}},
+             "password": "demo-yoga-1234", "apps": {"*": "default", "ledger": "accountant"}},
         ],
         "settings": {"regional": {"time_zone": "Australia/Perth", "currency": "AUD"}},
         "apps": {
@@ -218,6 +218,10 @@ def test_loads_people_settings_and_every_app_in_order(
     ]  # fmt: skip
     grants = apps.grants_for_user(conn, ledger["people"]["priya"])
     assert grants == {"contact": "user", "ledger": "accountant"}
+    # "*": every app but Demo, with its everyday role; a named one overrides it.
+    assert apps.grants_for_user(conn, ledger["people"]["jordan"]) == {
+        "contact": "user", "ledger": "accountant", "forms": "user",
+    }  # fmt: skip
     stored_request = conn.execute("SELECT request FROM demo_runs").fetchone()[0]
     assert "demo-yoga-1234" not in stored_request  # passwords aren't kept once run
 

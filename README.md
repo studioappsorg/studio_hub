@@ -157,7 +157,7 @@ marked `"demo_module": true` in its manifest; only such an app may use these, wi
 | Method and path | Purpose |
 | --- | --- |
 | `GET /_hub/api/apps/{app}/accounts/{a}/demo` | Is it a demo, where its email goes, which apps have a loader, the last runs |
-| `POST /_hub/api/apps/{app}/accounts/{a}/demo/runs` | Load (`"kind": "load"`) or reset (`"reset"`) the sample business; 202 with the run's ID |
+| `POST /_hub/api/apps/{app}/accounts/{a}/demo/runs` | Load (`"kind": "load"`) or reset (`"reset"`) the sample business; 202 with the run's ID. A person's `apps` maps app slugs to roles; `"default"` is the app's everyday role and `"*"` every app but Demo |
 | `GET /_hub/api/apps/{app}/accounts/{a}/demo/runs/{id}` | How a run went: each app loaded, skipped or failed, with the reason |
 | `DELETE /_hub/api/apps/{app}/accounts/{a}/demo` | Stop being a demo account (the bar's notice goes; the data stays) |
 
