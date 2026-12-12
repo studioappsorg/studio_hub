@@ -175,7 +175,8 @@ The job runner carries out one run at a time:
 4. **Each app's part,** in order (Contact, Ledger, Members, Bookings, Forms, Campaign, Pages, Groups,
    Inbox, then any others): `POST /_studio/accounts/{a}/demo/load` with its document plus
    `business` (name, time zone, currency), `people` (scenario key → user ID), `refs` (`"<app>.<key>"`
-   → the ID an earlier app made) and `replace`. It answers `{"ids": {key: id}, "counts": {…},
+   → the ID an earlier app made) and `replace`. It may take up to 10 minutes (other calls get 10
+   seconds), and the hub's other jobs wait meanwhile. It answers `{"ids": {key: id}, "counts": {…},
    "warnings": […]}`. One app failing doesn't stop the others; the run is then `partial`.
 5. The account becomes a demo account: the StudioHub bar shows the run's `notice`
    ("Demo · resets daily at 2:00").

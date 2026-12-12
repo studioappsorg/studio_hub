@@ -42,10 +42,18 @@ class Later(Exception):
 Transport = Callable[[str, str, dict[str, str], bytes | None], tuple[int, bytes]]
 
 
-def http(method: str, url: str, headers: dict[str, str], body: bytes | None) -> tuple[int, bytes]:
+SLOW_TIMEOUT = 600
+"""Seconds for the few calls that take a while (an app loading the Demo module's sample business)."""
+
+
+def http(
+    method: str, url: str, headers: dict[str, str], body: bytes | None, timeout: float = 10
+) -> tuple[int, bytes]:
     request = urllib.request.Request(url, data=body, method=method, headers=headers)
     try:
-        with urllib.request.urlopen(request, timeout=10) as response:  # internal address set by the admin
+        with urllib.request.urlopen(
+            request, timeout=timeout
+        ) as response:  # internal address set by the admin
             return int(response.status), response.read()
     except urllib.error.HTTPError as exc:
         return exc.code, exc.read()
@@ -179,7 +187,9 @@ class JobRunner:
         *,
         missing_ok: bool = False,
         headers: dict[str, str] | None = None,
+        slow: bool = False,
     ) -> Any:
+        """`slow`: allow SLOW_TIMEOUT seconds instead of 10 (only with the real transport)."""
         key = ensure_signing_key(self.settings)
         conn = connect(self.settings.database_path)
         try:
@@ -192,7 +202,11 @@ class JobRunner:
         if body is not None:
             headers["Content-Type"] = "application/json"
             data = json.dumps(body).encode()
-        status, reply = self.transport(method, app["upstream"].rstrip("/") + path, headers, data)
+        url = app["upstream"].rstrip("/") + path
+        if slow and self.transport is http:
+            status, reply = http(method, url, headers, data, timeout=SLOW_TIMEOUT)
+        else:
+            status, reply = self.transport(method, url, headers, data)
         if status == 404 and (method == "DELETE" or missing_ok):
             return None  # already gone, or an app without this endpoint
         if not 200 <= status < 300:
