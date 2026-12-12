@@ -115,8 +115,8 @@
     "slug": "_hub",
     "kind": "hub",
     "name": "StudioHub",
-    "version": "0.9.11",
-    "image": "ghcr.io/studioappsorg/studiohub@sha256:be53f5bb9bb2562c6183e275417e6e5a15fa692e236cef390c100438ae107ee6",
-    "notes": "Ready for Inbox: apps can have the mail ports and mail host names. App icons in the bar."
+    "version": "0.9.12",
+    "image": "ghcr.io/studioappsorg/studiohub@sha256:71157d685ed7ec820742aef241ad3b1fc948a38b478c28ee673bb3d00bdec075",
+    "notes": "Bookings has its icon, and apps no longer in the catalog (such as Timekeeper) can be removed."
   }
 ]
