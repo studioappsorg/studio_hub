@@ -114,22 +114,21 @@
   {
     "slug": "demo",
     "name": "Demo",
-    "description": "A sample business (Swan River Yoga) in every app, reset nightly, for demos and trials. Only for a new account whose email goes to the mail sink.",
-    "version": "0.1.0",
-    "image": "ghcr.io/studioappsorg/demo@sha256:d15b940c01081ceb04c9aa33f4aa4f5bb82e489808d28f4e7dc0b9fb03e7a994",
+    "description": "A sample business (Swan River Yoga) in every app, reset nightly, for demos and trials. Brings its own mail sink, so nothing it sends reaches anyone. Only for a new account.",
+    "version": "0.2.0",
+    "image": "ghcr.io/studioappsorg/demo@sha256:cc634664cd3e67e72a60e81db8ec41ec163fd728852ec7b993c334fa03b81d95",
     "port": 8080,
     "env": {
-      "DEMO_SINK_HOST": "sink.getstudioapps.com",
       "DEMO_RESET_AT": "02:00"
     },
-    "min_hub": "0.10.1"
+    "min_hub": "0.11.0"
   },
   {
     "slug": "_hub",
     "kind": "hub",
     "name": "StudioHub",
-    "version": "0.10.1",
-    "image": "ghcr.io/studioappsorg/studiohub@sha256:65ad0117234bd2b87eded63f7b0bf58b08afc4c374f7afa809490023683b6ecf",
-    "notes": "Demo accounts: the Demo module can fill every app with a sample business."
+    "version": "0.11.0",
+    "image": "ghcr.io/studioappsorg/studiohub@sha256:3df2ba6e566d5032de5e3d5624478632606db76d4d6731d1efe724b21da90fdb",
+    "notes": "Demo accounts: the Demo module brings its own mail sink, so there's nothing to set up for email."
   }
 ]
