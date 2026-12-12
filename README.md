@@ -148,6 +148,49 @@ to every set of books in the account. Each account's books go in `data/<account>
 and LedgerStudio's own main database (the list of books, its copy of the people, API keys) in
 `data/_apps/ledger/`. On a server, install it from Apps.
 
+## Demo accounts
+
+The **Demo module** (studioappsorg/demo, design in its `docs/Demo-Design.md`) fills every app in an
+account with a sample business, for a demo server or a trial account. It's an app like any other,
+marked `"demo_module": true` in its manifest; only such an app may use these, with its credential:
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /_hub/api/apps/{app}/accounts/{a}/demo` | Is it a demo, where its email goes, which apps have a loader, the last runs |
+| `POST /_hub/api/apps/{app}/accounts/{a}/demo/runs` | Load (`"kind": "load"`) or reset (`"reset"`) the sample business; 202 with the run's ID |
+| `GET /_hub/api/apps/{app}/accounts/{a}/demo/runs/{id}` | How a run went: each app loaded, skipped or failed, with the reason |
+| `DELETE /_hub/api/apps/{app}/accounts/{a}/demo` | Stop being a demo account (the bar's notice goes; the data stays) |
+
+The job runner carries out one run at a time:
+
+1. **Email must go to the mail sink.** The run names the sink's host (`sink_host`); unless the
+   account's Settings > Email is a mail server at exactly that host, nothing happens. A run never
+   changes Sending.
+2. **Only into an empty account.** On the first load every app with a loader is asked
+   `GET /_studio/accounts/{a}/demo` and must answer `{"empty": true}`; the account is then backed up
+   (a manual backup, kept until deleted).
+3. **The hub's parts:** business settings (any section but `sending`) and the demo people, with the
+   published password and their app access, active at once and never sent an invite. They're marked
+   as demo people, so they can't change their password; a real person with the same email is left alone.
+4. **Each app's part,** in order (Contact, Ledger, Members, Bookings, Forms, Campaign, Pages, Groups,
+   Inbox, then any others): `POST /_studio/accounts/{a}/demo/load` with its document plus
+   `business` (name, time zone, currency), `people` (scenario key → user ID), `refs` (`"<app>.<key>"`
+   → the ID an earlier app made) and `replace`. It answers `{"ids": {key: id}, "counts": {…},
+   "warnings": […]}`. One app failing doesn't stop the others; the run is then `partial`.
+5. The account becomes a demo account: the StudioHub bar shows the run's `notice`
+   ("Demo · resets daily at 2:00").
+
+A reset is the same run on a demo account: no emptiness check or backup, and each app gets
+`"replace": true`, emptying its own data for the account before loading, so dates are worked out
+afresh. Visitors sign in as everyday users, so the apps' own rule (critical settings are Owner-only)
+keeps them away from email, domains and people.
+
+**An app with a loader** declares `"demo": {"format": 1}` in its manifest, answers the two
+`/_studio/…/demo` calls above (signed by the hub, like the other `/_studio` calls), and documents
+its format in its own `docs/demo-format.md`. Its loader writes straight to its own databases in one
+transaction, with the dates it's given, sends nothing (no email, webhooks or events), refuses unless
+the account is empty or `replace` is set, and is tested in its own repo with a copy of its document.
+
 ## Moving an app's own logins over
 
 When an app is turned on for an account, StudioHub asks it for any logins it kept itself and

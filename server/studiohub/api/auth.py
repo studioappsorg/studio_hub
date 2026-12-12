@@ -405,7 +405,13 @@ def change_password(
     body: PasswordChange, request: Request, conn: Db, person: Person, studio_session: SessionCookie = None
 ) -> None:
     """Also signs out every other session of yours."""
-    row = conn.execute("SELECT email, password_hash FROM users WHERE id = ?", (person.user_id,)).fetchone()
+    row = conn.execute(
+        "SELECT email, password_hash, demo FROM users WHERE id = ?", (person.user_id,)
+    ).fetchone()
+    if row["demo"]:
+        raise ProblemError(
+            403, "demo-person", "Demo logins keep their password", "Everyone uses the same one."
+        )
     if not accounts.check_password(body.current_password, row["password_hash"]):
         raise ProblemError(422, "bad-password", "Current password is wrong", None)
     problem = accounts.password_problem(body.new_password, row["email"])

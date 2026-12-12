@@ -359,9 +359,21 @@ class JobRunner:
                 self._checked = at
                 self.check_health(conn, at)
                 self.refresh_figures(conn)
-            return len(due) + self.run_automations(conn, at) + self.send_mail(conn, at)
+            return (
+                len(due) + self.run_automations(conn, at) + self.send_mail(conn, at) + self.run_demo(conn, at)
+            )
         finally:
             conn.close()
+
+    def run_demo(self, conn: sqlite3.Connection, at: datetime) -> int:
+        """Load or reset one sample business (README "Demo accounts"), if one is waiting."""
+        from . import demo
+
+        row = demo.next_run(conn, at)
+        if row is None:
+            return 0
+        demo.run(self.settings, conn, row, self._call)
+        return 1
 
     def run_automations(self, conn: sqlite3.Connection, at: datetime) -> int:
         """Automation steps that are due (design §6.2)."""

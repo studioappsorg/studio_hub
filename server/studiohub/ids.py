@@ -30,6 +30,7 @@ PREFIXES: Final = {
     "automation": "aut",
     "run": "run",
     "notice": "ntc",
+    "demo": "dmo",
 }
 
 
