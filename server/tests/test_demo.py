@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from studiohub import apps, jobs
+from studiohub import apps, business, jobs
 from studiohub.config import Settings
 from studiohub.db import connect, transaction
 
@@ -249,6 +249,39 @@ def test_refuses_unless_mail_goes_to_the_sink(
     assert result["status"] == "failed"
     assert "smtp.postmarkapp.com" in result["error"] and "Settings > Email" in result["error"]
     assert not [c for c in runner.fakes.calls if c[1].endswith("/load")]  # nothing touched
+
+
+def test_its_own_sink_takes_the_accounts_email(
+    client: TestClient, creds: dict[str, str], owner: dict[str, str], runner: Runner, settings: Settings
+) -> None:
+    """Demo 0.2.0 brings its own sink: the run points every app's email at the module's container,
+    whatever the account had (its apps are empty, so it's new), and needs nothing set up first."""
+    real = {**SINK, "smtp": {**SINK["smtp"], "host": "smtp.postmarkapp.com"}}
+    client.put("/_hub/account/settings/sending", json=real, headers=owner)
+    own = {"port": 1025, "from_name": "Swan River Yoga", "from_email": "hello@swanriveryoga.example"}
+    body = run_body(own_sink=own)
+    del body["sink_host"]
+    run_id = start(client, creds["demo"], body)
+    runner.tick()
+    result = outcome(client, creds["demo"], run_id)
+    assert result["status"] == "done", result
+    assert result["result"]["sink"] == "127.0.0.1:1025"  # the Demo module's own address
+    status = client.get("/_hub/api/apps/demo/accounts/acme-bakery/demo", headers=bearer(creds["demo"])).json()
+    assert status["sending"] == {"method": "smtp", "host": "127.0.0.1"}
+    conn = connect(settings.database_path)
+    account_id = conn.execute("SELECT id FROM accounts WHERE username = 'acme-bakery'").fetchone()[0]
+    sending = business.section(conn, account_id, "sending")
+    assert (sending.smtp.port, sending.smtp.security, sending.smtp.username) == (1025, "none", "")
+    assert sending.from_email == "hello@swanriveryoga.example"
+
+
+def test_a_run_names_one_sink(client: TestClient, creds: dict[str, str]) -> None:
+    url = "/_hub/api/apps/demo/accounts/acme-bakery/demo/runs"
+    neither = run_body()
+    del neither["sink_host"]
+    both = run_body(own_sink={"port": 1025, "from_email": "hello@swanriveryoga.example"})
+    for body in (neither, both):
+        assert client.post(url, json=body, headers=bearer(creds["demo"])).status_code == 422
 
 
 def test_refuses_an_account_with_real_data(client: TestClient, creds: dict[str, str], runner: Runner) -> None:
