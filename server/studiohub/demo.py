@@ -49,7 +49,8 @@ STALE = timedelta(hours=1)
 """A run still `running` after this was interrupted (the hub restarted part way)."""
 
 Call = Callable[..., Any]
-"""JobRunner._call: (app, method, path, body=None, *, missing_ok=False) -> reply."""
+"""JobRunner._call: (app, method, path, body=None, *, missing_ok=False, slow=False) -> reply.
+Loading is `slow`: an app that builds its records through its own API (Ledger) needs a while."""
 
 
 class DemoError(Exception):
@@ -289,7 +290,7 @@ def _load(
             "replace": replace,
         }
         try:
-            reply = call(app, "POST", f"{base}/load", payload) or {}
+            reply = call(app, "POST", f"{base}/load", payload, slow=True) or {}
         except Exception as exc:
             result["apps"][slug] = {"status": "failed", "reason": str(exc)[:500]}
             continue
