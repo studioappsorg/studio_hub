@@ -4,14 +4,18 @@ The Demo module is an app like any other, marked `"demo_module": true` in its ma
 out the sample business (people, the hub's settings, and one document per app, every date
 already absolute) and hands it to the hub as a **run**. The job runner then, for one account:
 
-1. checks the account's email goes to the mail sink the Demo module names, never anywhere real;
+1. with an older Demo module that names a sink elsewhere, checks the account's email already
+   goes there;
 2. on the first load, checks every app with a loader is still empty for the account, and backs the
    account up first (a manual backup, kept until deleted);
-3. fills the hub's own parts: business settings (never Sending) and the demo people, who get the
+3. with the Demo module's own sink, points the account's email at it: the module's container,
+   which keeps the mail and delivers nothing. Every run does, so it follows the module when it's
+   updated. A run never points email anywhere else;
+4. fills the hub's own parts: business settings (never Sending) and the demo people, who get the
    published password and their app access, without invites;
-4. calls each app's `POST /_studio/accounts/{account}/demo/load` in order, passing on the IDs
+5. calls each app's `POST /_studio/accounts/{account}/demo/load` in order, passing on the IDs
    earlier apps made, so Ledger can point at a Members order;
-5. marks the account as a demo account, which puts a notice in the StudioHub bar.
+6. marks the account as a demo account, which puts a notice in the StudioHub bar.
 
 A reset is the same run again: each app empties its own data first (`replace`), which only the app
 can do safely while it holds its databases open, and the dates are worked out afresh.
@@ -26,9 +30,11 @@ import logging
 import sqlite3
 from collections.abc import Callable
 from datetime import datetime, timedelta
+from email.utils import formataddr
 from typing import Annotated, Any, Literal
+from urllib.parse import urlsplit
 
-from pydantic import EmailStr, Field
+from pydantic import EmailStr, Field, model_validator
 
 from . import accounts, apps, audit, business, jobs
 from .config import Settings
@@ -70,10 +76,22 @@ class DemoPerson(Strict):
     app but Demo itself. Apps the account doesn't use are skipped."""
 
 
+class OwnSink(Strict):
+    """The Demo module's own mail sink, inside its container (Demo 0.2.0 on)."""
+
+    port: Annotated[int, Field(ge=1, le=65535)]
+    from_name: Annotated[str, Field(max_length=200)] = ""
+    from_email: EmailStr
+
+
 class DemoRunIn(Strict):
     kind: Literal["load", "reset"] = "load"
-    sink_host: Annotated[str, Field(min_length=1, max_length=253)]
-    """The mail sink's host. The run stops unless the account sends through exactly this server."""
+    own_sink: OwnSink | None = None
+    """Point the account's email at the Demo module's own sink: its container, at this port.
+    Every run does, so it follows the module to a new container when it's updated."""
+    sink_host: Annotated[str | None, Field(min_length=1, max_length=253)] = None
+    """Or a mail sink elsewhere (Demo 0.1.0): the run stops unless the account already sends through
+    exactly this server."""
     notice: Annotated[str, Field(max_length=120)] = "Demo"
     """What the StudioHub bar shows on the account, e.g. "Demo · resets daily at 2:00"."""
     people: Annotated[list[DemoPerson], Field(max_length=200)] = Field(default_factory=list)
@@ -81,6 +99,12 @@ class DemoRunIn(Strict):
     """Business settings sections to fill (`profile`, `regional`…); `sending` is refused."""
     apps: dict[str, dict[str, Any]] = Field(default_factory=dict)
     """App slug: that app's document (`format`, `business`, `records`…), defined in its docs."""
+
+    @model_validator(mode="after")
+    def _one_sink(self) -> DemoRunIn:
+        if (self.own_sink is None) == (self.sink_host is None):
+            raise ValueError("Give own_sink or sink_host")
+        return self
 
 
 # --------------------------------------------------------------------------- reading
@@ -208,7 +232,10 @@ def run(settings: Settings, conn: sqlite3.Connection, row: sqlite3.Row, call: Ca
         account = conn.execute("SELECT * FROM accounts WHERE id = ?", (row["account_id"],)).fetchone()
         if account is None:
             raise DemoError("The account has gone")
-        _load(settings, conn, account, body, call, result)
+        module = conn.execute("SELECT * FROM apps WHERE id = ?", (row["app_id"],)).fetchone()
+        if module is None:
+            raise DemoError("The Demo module has gone")
+        _load(settings, conn, account, module, body, call, result)
     except DemoError as exc:
         _finish(conn, row["id"], "failed", result, str(exc))
         return
@@ -233,13 +260,14 @@ def _load(
     settings: Settings,
     conn: sqlite3.Connection,
     account: sqlite3.Row,
+    module: sqlite3.Row,
     body: DemoRunIn,
     call: Call,
     result: dict[str, Any],
 ) -> None:
     account_id, username = account["id"], account["username"]
     method, host = sending_host(conn, account_id)
-    if method != "smtp" or host != body.sink_host.strip().lower():
+    if body.sink_host is not None and (method != "smtp" or host != body.sink_host.strip().lower()):
         where = f"the mail server {host}" if host else "no mail sink"
         raise DemoError(
             f"Email for this account goes to {where}, not the mail sink {body.sink_host}. In Settings >"
@@ -264,6 +292,8 @@ def _load(
 
         result["backup"] = backups.backup(settings, conn, account, "manual")["id"]
 
+    if body.own_sink is not None:
+        result["sink"] = _use_own_sink(conn, account_id, module, body.own_sink)
     people = _hub_parts(conn, account_id, body, result)
 
     refs: dict[str, str] = {}
@@ -349,6 +379,19 @@ def _grants(installed: dict[str, sqlite3.Row], wanted: dict[str, str]) -> list[t
         if app is not None:
             out.append((app, apps.manifest_of(app).default_role if role == "default" else role))
     return out
+
+
+def _use_own_sink(conn: sqlite3.Connection, account_id: str, module: sqlite3.Row, sink: OwnSink) -> str:
+    """Every app's email, and the account's, to the Demo module's own sink: the module's container
+    on the apps' network, which keeps what it's sent and delivers nothing. Returns the server."""
+    host = urlsplit(str(module["upstream"] or "")).hostname or ""
+    if not host:
+        raise DemoError("The Demo module isn't running, so there's no mail sink to send to")
+    smtp = {"host": host, "port": sink.port, "security": "none", "username": "", "password": ""}
+    with transaction(conn):
+        sender = formataddr((sink.from_name, str(sink.from_email)))
+        business.use_mail_server(conn, account_id, smtp, sender, None, None)
+    return f"{host}:{sink.port}"
 
 
 def _hub_parts(

@@ -163,9 +163,13 @@ marked `"demo_module": true` in its manifest; only such an app may use these, wi
 
 The job runner carries out one run at a time:
 
-1. **Email must go to the mail sink.** The run names the sink's host (`sink_host`); unless the
-   account's Settings > Email is a mail server at exactly that host, nothing happens. A run never
-   changes Sending.
+1. **Email goes to a mail sink.** Demo 0.2.0 and later bring their own: Mailpit, inside the Demo
+   module's container, which keeps what it's sent and delivers nothing. The run gives its port
+   (`own_sink`), and the hub points the account's email (Settings > Email) at the module's
+   container. Every run does, so it follows the module when it's updated. Older Demo modules name a
+   sink elsewhere (`sink_host`) instead, and nothing happens unless the account already sends
+   through exactly that host. A run never points email anywhere else, and its `settings` may not
+   include Sending.
 2. **Only into an empty account.** On the first load every app with a loader is asked
    `GET /_studio/accounts/{a}/demo` and must answer `{"empty": true}`; the account is then backed up
    (a manual backup, kept until deleted).
