@@ -80,8 +80,8 @@
     "slug": "inbox",
     "name": "Inbox",
     "description": "Mailboxes for your team: a firstname@ address for each person, on their phone too, with sending through your provider.",
-    "version": "0.4.0",
-    "image": "ghcr.io/studioappsorg/inbox@sha256:aa2a8f9c560256ecfe43d2d6fa5f0a5349aa88bb6141697f0e29d3204283bed6",
+    "version": "0.4.1",
+    "image": "ghcr.io/studioappsorg/inbox@sha256:83dcf3ed87880abaceae0dca5dab50571f95f96de091941f10e9112d79aaa48b",
     "port": 8080,
     "env": {
       "INBOX_BASE_URL": "{public_url}/{slug}"
@@ -115,8 +115,8 @@
     "slug": "demo",
     "name": "Demo",
     "description": "A sample business (Swan River Yoga) in every app, reset nightly, for demos and trials. Brings its own mail sink, so nothing it sends reaches anyone. Only for a new account.",
-    "version": "0.2.0",
-    "image": "ghcr.io/studioappsorg/demo@sha256:cc634664cd3e67e72a60e81db8ec41ec163fd728852ec7b993c334fa03b81d95",
+    "version": "0.2.1",
+    "image": "ghcr.io/studioappsorg/demo@sha256:8c2cde9fd7c47229d0c64c85b8281c52a3e1c7189f5e15439b329c887945b708",
     "port": 8080,
     "env": {
       "DEMO_RESET_AT": "02:00"
