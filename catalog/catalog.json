@@ -115,8 +115,8 @@
     "slug": "demo",
     "name": "Demo",
     "description": "A sample business (Swan River Yoga) in every app, reset nightly, for demos and trials. Brings its own mail sink, so nothing it sends reaches anyone. Only for a new account.",
-    "version": "0.2.1",
-    "image": "ghcr.io/studioappsorg/demo@sha256:8c2cde9fd7c47229d0c64c85b8281c52a3e1c7189f5e15439b329c887945b708",
+    "version": "0.2.2",
+    "image": "ghcr.io/studioappsorg/demo@sha256:35edb04fd2df6882713865244ff176172a8f67093cb438586aec267a168ee1c4",
     "port": 8080,
     "env": {
       "DEMO_RESET_AT": "02:00"
