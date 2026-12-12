@@ -74,6 +74,14 @@ class StatDecl(_Declared):
     roles: list[str] | None = None
 
 
+class DemoDecl(BaseModel):
+    """The app loads the Demo module's sample business (README "Demo accounts"): it answers
+    `GET` and `POST /_studio/accounts/{account}/demo[/load]` for documents of this format."""
+
+    model_config = ConfigDict(extra="allow")
+    format: Annotated[int, Field(ge=1, le=1000)]
+
+
 SETTINGS_SECTIONS = ("profile", "branding", "regional", "tax", "sending", "website", "roles")
 
 
@@ -107,6 +115,11 @@ class Manifest(BaseModel):
     attention: bool = False
     customer_paths: Annotated[list[str], Field(default_factory=list, max_length=50)]
     """Paths under the app for the business's customers (members, people booking), not staff."""
+
+    demo: DemoDecl | None = None
+    """Set when the app can load the sample business (README "Demo accounts")."""
+    demo_module: bool = False
+    """The Demo module itself: it may ask the hub to load the sample business into an account."""
 
     @field_validator("uses_settings")
     @classmethod

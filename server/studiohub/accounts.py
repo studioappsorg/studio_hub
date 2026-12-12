@@ -140,7 +140,9 @@ def public_user(row: sqlite3.Row) -> dict[str, Any]:
 
 
 def public_account(row: sqlite3.Row) -> dict[str, Any]:
-    return {k: row[k] for k in ("id", "username", "display_name", "plan", "delete_after")}
+    body = {k: row[k] for k in ("id", "username", "display_name", "plan", "delete_after")}
+    body["demo_notice"] = dict(row).get("demo_notice") or ""
+    return body
 
 
 _USER_SELECT = "SELECT u.*, r.role FROM users u JOIN account_roles r ON r.user_id = u.id"

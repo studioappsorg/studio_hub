@@ -150,8 +150,10 @@
   var out = icon('button', { type: 'button' }, 'Sign out', [
     'M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4', 'M15 16l4-4-4-4', 'M19 12H9.5',
   ]);
+  // On a demo account (README "Demo accounts"): "Demo · resets daily at 2:00", from the Demo module.
+  var notice = el('span', { class: 'shb-demo', hidden: '' });
   var bar = el('div', { id: 'studiohub-bar', class: 'shb', role: 'navigation', 'aria-label': 'Studio Apps' }, [
-    el('div', { class: 'shb-left' }, [switcher, menu, finder]),
+    el('div', { class: 'shb-left' }, [switcher, menu, finder, notice]),
     el('div', { class: 'shb-right' }, [look, who, out]),
   ]);
 
@@ -243,6 +245,10 @@
         }).catch(function () {});
       };
       says(who, 'Your account: ' + (s.user.name || s.user.email) + ' · ' + s.account.display_name);
+      if (s.account.demo_notice) {
+        notice.textContent = s.account.demo_notice;
+        notice.removeAttribute('hidden');
+      }
       // Search everywhere: the same box as on the hub's own screens.
       if (window.StudioHubSearch) finder.removeAttribute('hidden');
       else {

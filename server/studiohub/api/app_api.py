@@ -224,6 +224,73 @@ def event(body: Event, conn: Db, app: CallingApp) -> Response:
     return Response(status_code=204)
 
 
+# --------------------------------------------------------------------------- the Demo module
+
+
+def _demo_account(conn: sqlite3.Connection, app: sqlite3.Row, account: str) -> sqlite3.Row:
+    from .. import demo
+
+    if not demo.is_demo_module(app):
+        raise ProblemError(403, "forbidden", "Only the Demo module can load the sample business", None)
+    return _account(conn, app, account)
+
+
+@router.get("/accounts/{account}/demo", summary="Demo: is this a demo account, and what can be filled")
+def demo_status(account: str, conn: Db, app: CallingApp) -> dict[str, Any]:
+    """Where the account's email goes, which apps have a loader, and the last few runs."""
+    from .. import demo
+
+    return demo.status(conn, _demo_account(conn, app, account))
+
+
+@router.post(
+    "/accounts/{account}/demo/runs", status_code=202, summary="Demo: load or reset the sample business"
+)
+def demo_start(account: str, body: dict[str, Any], conn: Db, app: CallingApp) -> dict[str, Any]:
+    """Queued for the job runner; poll the run for how it went. One at a time per account."""
+    from pydantic import ValidationError
+
+    from .. import demo
+
+    row = _demo_account(conn, app, account)
+    try:
+        wanted = demo.DemoRunIn.model_validate(body)
+    except ValidationError as exc:
+        first = exc.errors()[0]
+        where = ".".join(str(p) for p in first.get("loc", ()))
+        raise ProblemError(
+            422, "bad-demo", "The sample business isn't valid", f"{where}: {first['msg']}"
+        ) from exc
+    try:
+        with transaction(conn):
+            run_id = demo.queue_run(conn, row["id"], app["id"], wanted)
+    except demo.DemoError as exc:
+        raise ProblemError(409, "demo-refused", str(exc), None) from exc
+    return {"id": run_id, "status": "queued"}
+
+
+@router.get("/accounts/{account}/demo/runs/{run_id}", summary="Demo: how a run went")
+def demo_run(account: str, run_id: str, conn: Db, app: CallingApp) -> dict[str, Any]:
+    from .. import demo
+
+    row = _demo_account(conn, app, account)
+    found = demo.get_run(conn, row["id"], run_id)
+    if found is None:
+        raise ProblemError(404, "not-found", "No such run", None)
+    return found
+
+
+@router.delete("/accounts/{account}/demo", status_code=204, summary="Demo: stop being a demo account")
+def demo_end(account: str, conn: Db, app: CallingApp) -> Response:
+    """The bar's notice goes; the sample data and demo people stay until the owner removes them."""
+    from .. import demo
+
+    row = _demo_account(conn, app, account)
+    with transaction(conn):
+        demo.end(conn, row["id"])
+    return Response(status_code=204)
+
+
 well_known = APIRouter(include_in_schema=False)
 
 
