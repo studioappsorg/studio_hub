@@ -300,6 +300,7 @@ function ServerApps({ part }: { part: 'catalog' | 'changes' }) {
                 </td>
                 <td class="small">
                   {entry.installed ? `Installed: ${entry.installed_version}` : 'Not installed'}
+                  {entry.retired && <div class="muted">No longer offered</div>}
                   {entry.update_available && <div>{entry.version} is ready</div>}
                 </td>
                 <td class="table__actions">

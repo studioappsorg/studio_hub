@@ -1,6 +1,6 @@
 [project]
 name = "studiohub"
-version = "0.9.11"
+version = "0.9.12"
 description = "Sign-in, users and app management for Studio Apps"
 readme = "README.md"
 license = "MIT"
