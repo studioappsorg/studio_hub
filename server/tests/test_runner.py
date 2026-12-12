@@ -431,3 +431,23 @@ def test_the_old_hub_stops_its_container_so_docker_doesnt_restart_it(
     monkeypatch.setenv("HOSTNAME", "my-laptop")
     r.exit_process()
     assert ended == [0, 0] and docker.calls.count("stop 0123456789ab") == 1
+
+
+def test_an_installed_app_the_catalog_dropped_can_still_be_removed(
+    server: Settings, made: tuple[TestClient, dict[str, str]]
+) -> None:
+    """Timekeeper became Bookings: hubs with Timekeeper installed must still be able to remove it."""
+    client, owner = made
+    r, _, _, _ = make_runner(server)
+    client.post("/_hub/server/installs", json={"type": "install_app", "slug": "echo"}, headers=owner)
+    assert r.tick() is True
+    Path(server.catalog).write_text("[]")
+    listed = client.get("/_hub/server/catalog").json()["data"]
+    assert [(e["slug"], e["installed"], e.get("retired")) for e in listed] == [("echo", True, True)]
+    removing = client.post(
+        "/_hub/server/installs", json={"type": "remove_app", "slug": "echo"}, headers=owner
+    )
+    assert removing.status_code == 202
+    assert r.tick() is True
+    assert job(server, removing.json()["id"])["status"] == "done"
+    assert client.get("/_hub/server/catalog").json()["data"] == []

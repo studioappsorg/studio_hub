@@ -246,6 +246,8 @@ export interface CatalogEntry {
   installed: boolean;
   installed_version: string | null;
   update_available: boolean;
+  /** Installed, but the catalog no longer lists it (it can only be removed). */
+  retired?: boolean;
 }
 
 export interface CatalogList {

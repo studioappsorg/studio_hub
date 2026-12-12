@@ -61,6 +61,27 @@ def catalog(request: Request, conn: Db, owner: Owner) -> dict[str, Any]:
                 ),
             }
         )
+    # Installed apps the catalog no longer lists (a renamed or retired app, such as Timekeeper,
+    # now Bookings): still shown, so they can be removed.
+    listed = {d["slug"] for d in data}
+    for row in conn.execute(
+        "SELECT slug, name, version FROM apps WHERE status = 'installed' ORDER BY name"
+    ).fetchall():
+        if row["slug"] not in listed:
+            data.append(
+                {
+                    "slug": row["slug"],
+                    "name": row["name"],
+                    "description": "No longer in the app catalog, so it gets no more updates."
+                    " You can remove it.",
+                    "image": None,
+                    "version": "",
+                    "installed": True,
+                    "installed_version": row["version"],
+                    "update_available": False,
+                    "retired": True,
+                }
+            )
     return {"data": data, "refreshable": bool(settings.catalog_url)}
 
 
