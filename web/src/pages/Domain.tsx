@@ -11,6 +11,46 @@ interface DomainView {
   redirect_until: string | null;
   can_undo: boolean;
   apps_moving: number;
+  app_addresses?: AppAddress[];
+}
+
+interface AppAddress {
+  app: string;
+  account: string;
+  host: string;
+  status: 'waiting' | 'certificate' | 'live' | 'problem';
+  detail: string;
+}
+
+const ADDRESS_STATUS: Record<AppAddress['status'], string> = {
+  waiting: 'Waiting for DNS',
+  certificate: 'Getting a certificate',
+  live: 'Live',
+  problem: 'Problem',
+};
+
+/** Names of the business's own that apps serve pages on (README "App addresses"). Each app sets them. */
+function AppAddresses({ rows }: { rows: AppAddress[] }) {
+  if (rows.length === 0) return null;
+  return (
+    <div class="card">
+      <h2>Apps' own addresses</h2>
+      <p class="small">Pages apps serve on names of your own, like a member area. Each is set up in its app.</p>
+      <table class="table">
+        <thead><tr><th>Address</th><th>App</th><th>Account</th><th>State</th></tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.host}>
+              <td><a href={`https://${r.host}`} target="_blank" rel="noopener">{r.host}</a></td>
+              <td>{r.app}</td>
+              <td>{r.account}</td>
+              <td>{ADDRESS_STATUS[r.status]}{r.detail && r.status !== 'live' ? <div class="small">{r.detail}</div> : null}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 interface DnsCheck {
@@ -183,6 +223,7 @@ function DomainForm({ current }: { current: DomainView }) {
           <PasskeyWarning />
         </ConfirmDangerous>
       )}
+      <AppAddresses rows={current.app_addresses ?? []} />
     </>
   );
 }

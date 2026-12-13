@@ -378,6 +378,7 @@ def routes_config(settings: Settings, conn: sqlite3.Connection) -> str:
     if settings.caddy_extra and os.path.isfile(settings.caddy_extra):
         with open(settings.caddy_extra, encoding="utf-8") as handle:
             extra = handle.read()
+    from . import addresses
     from .domain import moved_from
 
     site = settings.caddy_site
@@ -392,6 +393,7 @@ def routes_config(settings: Settings, conn: sqlite3.Connection) -> str:
         redirect_from=f"http://{settings.public_ip}" if named else "",
         moved_from=() if settings.hosted else moved_from(conn, site),
         hosts=host_routes(settings, rows),
+        addresses=addresses.routes(conn),
     )
 
 
