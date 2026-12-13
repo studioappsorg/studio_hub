@@ -68,7 +68,8 @@ def _wants_page(request: Request, method: str) -> bool:
 
 
 def _public(manifest: apps.Manifest, rest: str) -> bool:
-    return any(rest.startswith(prefix) for prefix in manifest.public_paths)
+    # "/my/" also covers "/my", which people type (the app sends it on to "/my/").
+    return any(rest.startswith(prefix) or rest == prefix.rstrip("/") for prefix in manifest.public_paths)
 
 
 def check(request: Request, conn: sqlite3.Connection) -> Verdict:
