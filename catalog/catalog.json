@@ -36,9 +36,9 @@
     "slug": "bookings",
     "name": "Bookings",
     "description": "Appointment booking: booking pages customers use without an account, your team's hours and calendars, reminders, and no double bookings; and group classes with places, sessions, rooms and a weekly timetable customers book from. (Formerly Timekeeper.)",
-    "version": "0.27.0",
+    "version": "0.28.0",
     "min_hub": "0.12.0",
-    "image": "ghcr.io/studioappsorg/bookings@sha256:1fa1805bef692db4453475b845f763c692327134916da53c22e48356939f6fc1",
+    "image": "ghcr.io/studioappsorg/bookings@sha256:260d3df2296f7fa22d5b83802c44e35e3912867dcb354d49bd1c7785fa749d86",
     "port": 8080,
     "env": {
       "BOOKINGS_BASE_URL": "{public_url}/{slug}"
@@ -117,8 +117,8 @@
     "slug": "demo",
     "name": "Demo",
     "description": "A sample business (Swan River Yoga) in every app, reset nightly, for demos and trials. Brings its own mail sink, so nothing it sends reaches anyone. Only for a new account.",
-    "version": "0.2.6",
-    "image": "ghcr.io/studioappsorg/demo@sha256:3a4b4e49138b8959a7705ac83137fd44f5828237450a50927272330144e41334",
+    "version": "0.2.7",
+    "image": "ghcr.io/studioappsorg/demo@sha256:6dacf9a828d0ad746e990997fbfe8c3121b89ffff18db128449ecd392c2638f1",
     "port": 8080,
     "env": {
       "DEMO_RESET_AT": "02:00"
