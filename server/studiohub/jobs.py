@@ -80,7 +80,7 @@ def enqueue(
     user_id: str | None = None,
     payload: dict[str, Any] | None = None,
 ) -> None:
-    if kind in ("user", "sync", "settings", "settings_offer"):
+    if kind in ("user", "sync", "settings", "settings_offer", "addresses"):
         # The newest state is what gets sent, so one pending job per user (or account) is enough.
         pending = conn.execute(
             "SELECT 1 FROM jobs WHERE status = 'pending' AND started_at IS NULL AND type = ? AND app_id = ?"
@@ -163,8 +163,13 @@ class JobRunner:
         inspector: Any = None,
         health: bool = False,
         webhook_poster: Any = None,
+        resolver: Any = None,
+        http_get: Any = None,
     ) -> None:
         self.settings = settings
+        self.resolver = resolver
+        self.http_get = http_get
+        """For app addresses' DNS and https checks (None: the real ones)."""
         self.transport = transport
         self.webhook_poster = webhook_poster
         """For automations' webhook.post steps (None: the real, guarded one)."""
@@ -237,6 +242,12 @@ class JobRunner:
             self._call(app, "POST", f"{base}/deprovision", {})
         elif kind == "sync":
             self._call(app, "POST", f"{base}/sync", {})
+        elif kind == "addresses":
+            from . import addresses
+
+            # Apps from before app addresses don't answer this, and needn't.
+            names = addresses.of_app(conn, self.settings, app["id"], job["account_id"])
+            self._call(app, "PUT", f"{base}/addresses", {"addresses": names}, missing_ok=True)
         elif kind == "settings_offer":
             from . import business
 
@@ -308,6 +319,7 @@ class JobRunner:
                 log.info("The old domain's 30 days are over; it no longer redirects")
                 with transaction(conn):
                     request(conn, "reload_routes")
+            self.check_addresses(conn)
             for account in due_for_backup(self.settings, conn):
                 try:
                     backup(self.settings, conn, account, "scheduled")
@@ -378,6 +390,25 @@ class JobRunner:
             )
         finally:
             conn.close()
+
+    def check_addresses(self, conn: sqlite3.Connection) -> None:
+        """App addresses still waiting for DNS or a certificate (addresses.py). Caddy is rewritten
+        by the runner's reload_routes job."""
+        from . import addresses
+        from .domain import resolve
+        from .runner import http_get, request
+
+        def reload(conn: sqlite3.Connection) -> None:
+            with transaction(conn):
+                request(conn, "reload_routes")
+
+        try:
+            addresses.check_due(
+                self.settings, conn, resolver=self.resolver or resolve,
+                write=reload if self.settings.edge_sites_dir else None, get=self.http_get or http_get,
+            )  # fmt: skip
+        except Exception:
+            log.exception("Checking app addresses failed")
 
     def run_demo(self, conn: sqlite3.Connection, at: datetime) -> int:
         """Load or reset one sample business (README "Demo accounts"), if one is waiting."""

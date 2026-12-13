@@ -165,6 +165,44 @@ one, then asks it, signed as the hub with `from` set to the asking app, at
 `POST /_studio/accounts/{account}/answers/{name}`. The answer comes back as it is for 2xx, 404,
 409 and 422; anything else, or no answer within 10 seconds, is a 502.
 
+## App addresses
+
+A business can put some of an app's public pages on a name of its own: Members' member area on
+`members.swanriveryoga.com` instead of `studio.swanriveryoga.com/members/my`. The app declares
+what may go there in its manifest. Only its `public_paths` may, as the name is served outside the
+hub's sign-in check (the app's own sign-in, like Members' member sign-in, protects it):
+
+```json
+"addresses": [{"name": "members", "summary": "The member area", "root": "/my/", "paths": []}]
+```
+
+The name's `/` is the app's `root` (`members.swanriveryoga.com/book` is the app's `/my/book`), and
+each of `paths` is served under its own name (`/assets/` at the name's `/assets/`). The app's
+`/_studio/` never answers there.
+
+The app asks for a name with its credential at the hub's internal address:
+
+- `PUT /_hub/api/apps/{app}/accounts/{account}/addresses/{name}` with `{"host": "members.swanriveryoga.com"}`.
+  409 when it's the hub's own name (or under it), kept for email, or another app or account has it.
+- `GET …/addresses` lists them; `POST …/addresses/{name}/check` checks one again now;
+  `DELETE …/addresses/{name}` takes it away.
+
+Each answer gives the name's `status` and what to do:
+
+| status | |
+| --- | --- |
+| `waiting` | For the DNS record (`record`: an A record to this server). The hub checks again every five minutes. |
+| `certificate` | It points here: the hub has added it to the shared Caddy, which is getting its certificate. |
+| `live` | It answers over https. |
+| `problem` | Caddy refused it, or this server's Caddy isn't one the hub manages (`detail` says which). |
+
+Requests on the name reach the app with `X-Studio-Account` and `X-Studio-Account-Id` (whose name
+it is), `X-Studio-Address` (the name, so the app knows its `/` is its root), and no other
+X-Studio-* headers: nobody is signed in to the hub there. Whenever an app's names change, the hub
+tells it with `PUT /_studio/accounts/{account}/addresses` (`{"addresses": [...]}`, as the list
+above); an app from before app addresses can answer 404. Owners see every app's names under
+Settings > Domain.
+
 ## Demo accounts
 
 The **Demo module** (studioappsorg/demo, design in its `docs/Demo-Design.md`) fills every app in an

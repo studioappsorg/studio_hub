@@ -283,6 +283,82 @@ def ask(
     return Response(reply, status_code=status, media_type="application/json")
 
 
+# --------------------------------------------------------------------------- app addresses
+
+
+def _address_tools(request: Request) -> dict[str, Any]:
+    """How the hub checks DNS, rewrites the shared Caddy and checks https (tests swap them)."""
+    from .. import addresses
+    from ..docker import EngineDocker
+    from ..domain import resolve
+    from ..runner import http_get, site_writer
+
+    state = request.app.state
+    settings: Settings = state.settings
+    write = getattr(state, "site_writer", None)
+    if write is None and settings.edge_sites_dir:
+        write = site_writer(settings, EngineDocker(settings.docker_socket))
+    return {
+        "resolver": getattr(state, "resolver", resolve),
+        "write": addresses.writer(settings, write),
+        "get": getattr(state, "http_get", http_get),
+    }
+
+
+class AddressHost(Strict):
+    host: Annotated[str, Field(min_length=4, max_length=253)]
+
+
+@router.get("/accounts/{account}/addresses", summary="App addresses: the account's names for this app")
+def list_addresses(account: str, request: Request, conn: Db, app: CallingApp) -> dict[str, Any]:
+    """Each address the app declared that the account has given a name, with how far it's got:
+    `waiting` (for DNS: `record` says what to add), `certificate`, `live` or `problem` (`detail`)."""
+    from .. import addresses
+
+    row = _account(conn, app, account)
+    return {"addresses": addresses.of_app(conn, request.app.state.settings, app["id"], row["id"])}
+
+
+@router.put("/accounts/{account}/addresses/{name}", summary="App addresses: give one a host name")
+def put_address(
+    account: str, name: str, body: AddressHost, request: Request, conn: Db, app: CallingApp
+) -> dict[str, Any]:
+    """The business's own name (members.swanriveryoga.com) for the app's declared address `name`.
+    The hub checks the DNS now and every five minutes until it points here, then serves it and
+    gets its certificate. 409 when the name is the hub's own, kept for email, or already used."""
+    from .. import addresses
+
+    row = _account(conn, app, account)
+    settings: Settings = request.app.state.settings
+    return addresses.put(settings, conn, app, row, name, body.host, **_address_tools(request))
+
+
+@router.post("/accounts/{account}/addresses/{name}/check", summary="App addresses: check one again now")
+def check_address(account: str, name: str, request: Request, conn: Db, app: CallingApp) -> dict[str, Any]:
+    from .. import addresses
+
+    row = _account(conn, app, account)
+    found = conn.execute(
+        "SELECT * FROM app_addresses WHERE app_id = ? AND account_id = ? AND name = ?",
+        (app["id"], row["id"], name),
+    ).fetchone()
+    if found is None:
+        raise ProblemError(404, "not-found", "That address has no name yet", None)
+    settings: Settings = request.app.state.settings
+    return addresses.view(addresses.check(settings, conn, found, **_address_tools(request)), settings)
+
+
+@router.delete(
+    "/accounts/{account}/addresses/{name}", status_code=204, summary="App addresses: take one away"
+)
+def delete_address(account: str, name: str, request: Request, conn: Db, app: CallingApp) -> Response:
+    from .. import addresses
+
+    row = _account(conn, app, account)
+    addresses.remove(conn, app, row, name, write=_address_tools(request)["write"])
+    return Response(status_code=204)
+
+
 # --------------------------------------------------------------------------- the Demo module
 
 

@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import hmac
 import sqlite3
+from typing import Any
 from urllib.parse import quote, urlsplit
 
 from fastapi import Request
@@ -132,6 +133,30 @@ def check(request: Request, conn: sqlite3.Connection) -> Verdict:
     )
 
 
+def address_block(route: Any, shared: str = "") -> str:
+    """An app address's site block (addresses.py): only the app, only its declared public pages,
+    with the account it belongs to, and never the app's /_studio/."""
+    upstream = route.upstream.removeprefix("http://")
+    slug, root = route.slug, route.root.rstrip("/")
+    lines = [
+        f"\n# {route.host}: {slug}'s own address for {route.account} (App addresses).\n{route.host} {{\n",
+        shared,
+        "\trequest_header -X-Studio-*\n",
+        f"\trequest_header X-Studio-Account {route.account}\n",
+        f"\trequest_header X-Studio-Account-Id {route.account_id}\n",
+        f"\trequest_header X-Studio-Address {route.host}\n",
+        "\t@studio path /_studio /_studio/*\n",
+        "\thandle @studio {\n\t\trespond 404\n\t}\n",
+    ]
+    for n, path in enumerate(route.paths):
+        lines.append(f"\t@path{n} path {path}*\n")
+        lines.append(
+            f"\thandle @path{n} {{\n\t\trewrite * /{slug}{{uri}}\n\t\treverse_proxy {upstream}\n\t}}\n"
+        )
+    lines.append(f"\thandle {{\n\t\trewrite * /{slug}{root}{{uri}}\n\t\treverse_proxy {upstream}\n\t}}\n}}\n")
+    return "".join(lines)
+
+
 def caddyfile(
     rows: list[sqlite3.Row],
     *,
@@ -142,6 +167,7 @@ def caddyfile(
     redirect_from: str = "",
     moved_from: tuple[str, ...] = (),
     hosts: list[tuple[str, str]] | None = None,
+    addresses: list[Any] | None = None,
 ) -> str:
     """Caddy configuration routing each app through the hub's check: one site block.
 
@@ -155,7 +181,8 @@ def caddyfile(
     defeated by browsers remembering a permanent one. `hosts` gives apps names of their own
     ("mail.acme.com, autoconfig.acme.com", upstream): Inbox's, for Let's Encrypt and mail apps.
     Those go to the app outside the hub's check, so only the paths for that, and never a
-    browser's X-Studio-* headers.
+    browser's X-Studio-* headers. `addresses` are app addresses (addresses.Route): a business's
+    own name for some of an app's public pages, its `/` the app's root.
     """
     primary = site.split(",", 1)[0].strip()
     copy = " ".join(HEADERS)
@@ -200,6 +227,8 @@ def caddyfile(
         f"\thandle {{\n\t\trespond 404\n\t}}\n}}\n"
         for names, upstream in hosts or []
     )
+    for route in addresses or []:
+        moved += address_block(route, shared)
     return f"""{header}{site} {{
 {shared}{inner}
 \t# Never let a browser pretend to be the hub: drop any X-Studio-* header it sends.

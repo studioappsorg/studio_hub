@@ -126,6 +126,19 @@ def view(settings: Settings, conn: sqlite3.Connection) -> dict[str, Any]:
         else None,
         "can_undo": earlier is not None,
         "apps_moving": int(moving),
+        "app_addresses": [
+            {
+                "app": r["app"],
+                "account": r["account"],
+                "host": r["host"],
+                "status": r["status"],
+                "detail": r["detail"],
+            }
+            for r in conn.execute(
+                "SELECT a.host, a.status, a.detail, p.name AS app, c.username AS account FROM app_addresses a"
+                " JOIN apps p ON p.id = a.app_id JOIN accounts c ON c.id = a.account_id ORDER BY a.host"
+            )
+        ],
     }
 
 

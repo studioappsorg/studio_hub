@@ -31,6 +31,7 @@ PREFIXES: Final = {
     "run": "run",
     "notice": "ntc",
     "demo": "dmo",
+    "address": "adr",
 }
 
 

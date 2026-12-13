@@ -79,6 +79,20 @@ class AnswerDecl(_Declared):
     summary: Annotated[str, Field(max_length=200)] = ""
 
 
+class AddressDecl(_Declared):
+    """Public pages of the app that a business may put on a host name of its own (README "App
+    addresses"): Members' member area on members.swanriveryoga.com, say. The host's `/` is the
+    app's `root`; `paths` are other public paths of the app served there under their own names
+    (its `/static/` at the host's `/static/`). Each must be one of the app's `public_paths`."""
+
+    name: Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]*$", max_length=40)]
+    summary: Annotated[str, Field(max_length=200)] = ""
+    root: Annotated[str, Field(pattern=r"^/[a-z0-9_./-]*/$", max_length=100)]
+    paths: Annotated[
+        list[Annotated[str, Field(pattern=r"^/[a-z0-9_./-]+/$", max_length=100)]], Field(max_length=10)
+    ] = []
+
+
 class StatDecl(_Declared):
     """A figure the home screen can show (design §7.1)."""
 
@@ -128,6 +142,8 @@ class Manifest(BaseModel):
     stats: Annotated[list[StatDecl], Field(default_factory=list, max_length=50)]
     answers: Annotated[list[AnswerDecl], Field(default_factory=list, max_length=100)]
     """Questions other apps may ask it through the hub (`ask`)."""
+    addresses: Annotated[list[AddressDecl], Field(default_factory=list, max_length=5)]
+    """Public pages the business may put on a host name of its own (README "App addresses")."""
     search: bool = False
     attention: bool = False
     customer_paths: Annotated[list[str], Field(default_factory=list, max_length=50)]
@@ -163,6 +179,17 @@ class Manifest(BaseModel):
     def _default_role(self) -> Manifest:
         if self.default_role not in {r.id for r in self.roles}:
             raise ValueError("default_role must be one of the roles")
+        return self
+
+    @model_validator(mode="after")
+    def _addresses(self) -> Manifest:
+        # Only public pages go on an address: it's served outside the hub's sign-in check.
+        for address in self.addresses:
+            for path in (address.root, *address.paths):
+                if ".." in path or "//" in path or not any(path.startswith(p) for p in self.public_paths):
+                    raise ValueError(f"address {address.name}: {path} isn't one of the app's public paths")
+        if len({a.name for a in self.addresses}) != len(self.addresses):
+            raise ValueError("each address needs a name of its own")
         return self
 
     def role_ids(self) -> list[str]:
