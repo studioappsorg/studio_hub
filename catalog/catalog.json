@@ -36,9 +36,9 @@
     "slug": "bookings",
     "name": "Bookings",
     "description": "Appointment booking: booking pages customers use without an account, your team's hours and calendars, reminders, and no double bookings; and group classes with places, sessions, rooms and a weekly timetable customers book from. (Formerly Timekeeper.)",
-    "version": "0.24.0",
+    "version": "0.25.0",
     "min_hub": "0.12.0",
-    "image": "ghcr.io/studioappsorg/bookings@sha256:7777606b0513ef169c0dd5c8255ee259e9f77f13429401f3272f8a975ccc602c",
+    "image": "ghcr.io/studioappsorg/bookings@sha256:dd33f86f681d64fae39d3cbcca9a9ff56294f7ae57e999242562fcc56268baf1",
     "port": 8080,
     "env": {
       "BOOKINGS_BASE_URL": "{public_url}/{slug}"
