@@ -70,9 +70,9 @@
     "slug": "members",
     "name": "Members",
     "description": "Memberships, courses and downloads: sell them through Stripe, and give customers one place for their content, live sessions and certificates.",
-    "version": "0.11.0",
+    "version": "0.12.0",
     "min_hub": "0.12.0",
-    "image": "ghcr.io/studioappsorg/members@sha256:bf90fc67650e0914b68d0a26734c58ae1e99d4d31ca48ba6b0ea510edc121f5c",
+    "image": "ghcr.io/studioappsorg/members@sha256:e0d020fc89f351754da7f49f2c14af092a3773e4007cfc710196ab2c4d792768",
     "port": 8080,
     "env": {
       "MEMBERS_BASE_URL": "{public_url}/{slug}"
@@ -129,8 +129,8 @@
     "slug": "_hub",
     "kind": "hub",
     "name": "StudioHub",
-    "version": "0.12.0",
-    "image": "ghcr.io/studioappsorg/studiohub@sha256:c237b4e73d442c1f7339b6cc87f1aa08784bdcf0adaad4ff1f86d207e3ab86df",
-    "notes": "Apps can ask each other questions through the hub: Members and Bookings use it so members book classes with their packs."
+    "version": "0.13.0",
+    "image": "ghcr.io/studioappsorg/studiohub@sha256:f9ac4e04b8aeb1e3abc93e61476a24253b5b29f648fc3e525326dc2dbbf75098",
+    "notes": "Apps can have names of the business's own (app addresses): Members puts its member area on one, like members.yourbusiness.com."
   }
 ]
