@@ -69,8 +69,8 @@
     "slug": "members",
     "name": "Members",
     "description": "Memberships, courses and downloads: sell them through Stripe, and give customers one place for their content, live sessions and certificates.",
-    "version": "0.5.0",
-    "image": "ghcr.io/studioappsorg/members@sha256:bd04901ceba29feff2d4a8476bf15126e7e69d846ddc2f6cbb39b482e1a1e01a",
+    "version": "0.6.0",
+    "image": "ghcr.io/studioappsorg/members@sha256:7fdfbe7dc3f7eaa833e2231beda2a5333c0b7436fe636af243de2fefbe724ee9",
     "port": 8080,
     "env": {
       "MEMBERS_BASE_URL": "{public_url}/{slug}"
@@ -115,8 +115,8 @@
     "slug": "demo",
     "name": "Demo",
     "description": "A sample business (Swan River Yoga) in every app, reset nightly, for demos and trials. Brings its own mail sink, so nothing it sends reaches anyone. Only for a new account.",
-    "version": "0.2.3",
-    "image": "ghcr.io/studioappsorg/demo@sha256:edc44840034e0a8718d00095c57d86c10191ac2045dfbb303807c6705ab276b7",
+    "version": "0.2.4",
+    "image": "ghcr.io/studioappsorg/demo@sha256:bdcbf2fca07b101f49f431f8280d90ee296a6ea063801ac52b9dcb7a1e9a975e",
     "port": 8080,
     "env": {
       "DEMO_RESET_AT": "02:00"
