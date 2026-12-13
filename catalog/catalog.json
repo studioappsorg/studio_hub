@@ -36,9 +36,9 @@
     "slug": "bookings",
     "name": "Bookings",
     "description": "Appointment booking: booking pages customers use without an account, your team's hours and calendars, reminders, and no double bookings; and group classes with places, sessions, rooms and a weekly timetable customers book from. (Formerly Timekeeper.)",
-    "version": "0.26.0",
+    "version": "0.27.0",
     "min_hub": "0.12.0",
-    "image": "ghcr.io/studioappsorg/bookings@sha256:8d00c745fae6d5f031c8a03ebb00862b89648a6b89a0c3a087d9e5d38f99881d",
+    "image": "ghcr.io/studioappsorg/bookings@sha256:1fa1805bef692db4453475b845f763c692327134916da53c22e48356939f6fc1",
     "port": 8080,
     "env": {
       "BOOKINGS_BASE_URL": "{public_url}/{slug}"
@@ -129,8 +129,8 @@
     "slug": "_hub",
     "kind": "hub",
     "name": "StudioHub",
-    "version": "0.13.1",
-    "image": "ghcr.io/studioappsorg/studiohub@sha256:45d5b70b710ad5d06b073afbd0e7a3e46cfde3480de44efc67ddd851e3eec7bd",
-    "notes": "Members' member area opens at /members/my as well as /members/my/, without a StudioHub sign-in. Also in 0.13: apps can have names of the business's own (app addresses)."
+    "version": "0.14.0",
+    "image": "ghcr.io/studioappsorg/studiohub@sha256:5a41cc8d3ac1ebe8a0b65644db2fbb969936463df3fe2a82beef9e07bb55595d",
+    "notes": "Apps can add and remove their own staff: Bookings adds and removes instructors on its Instructors page, and StudioHub sends the invite."
   }
 ]
