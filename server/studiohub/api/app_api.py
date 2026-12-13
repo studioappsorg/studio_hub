@@ -283,6 +283,125 @@ def ask(
     return Response(reply, status_code=status, media_type="application/json")
 
 
+# --------------------------------------------------------------------------- people
+
+
+class PersonIn(Strict):
+    name: Annotated[str, Field(max_length=200)] = ""
+    email: Annotated[str, Field(min_length=3, max_length=254)]
+    role: Annotated[str, Field(min_length=1, max_length=60)]
+    """One of the app's own roles, except owner."""
+    by: Annotated[str, Field(min_length=1, max_length=60)]
+    """The hub id of the person in the app who asked (for the invite's wording and the history)."""
+
+
+def _asker(conn: sqlite3.Connection, account: sqlite3.Row, app: sqlite3.Row, by: str) -> sqlite3.Row:
+    """Who asked: someone in the account who can open the app, or looks after the account."""
+    row: sqlite3.Row | None = conn.execute(
+        "SELECT u.*, r.role AS account_role FROM users u JOIN account_roles r ON r.user_id = u.id"
+        " WHERE u.id = ? AND u.account_id = ? AND u.status = 'active'",
+        (by, account["id"]),
+    ).fetchone()
+    if row is None:
+        raise ProblemError(403, "unknown-asker", "Only someone in the account can add people", None)
+    if row["account_role"] not in ("owner", "admin") and app["slug"] not in apps.grants_for_user(conn, by):
+        raise ProblemError(
+            403, "unknown-asker", f"Only someone who uses {app['name']} can add people to it", None
+        )
+    return row
+
+
+def _app_actor(app: sqlite3.Row, asker: sqlite3.Row) -> Any:
+    from ..audit import Actor
+
+    return Actor("app", app["id"], f"{app['name']}, for {asker['name'] or asker['email']}")
+
+
+@router.put("/accounts/{account}/people", summary="People: let someone open this app")
+def add_person(account: str, body: PersonIn, request: Request, conn: Db, app: CallingApp) -> dict[str, Any]:
+    """For an app that adds its own staff, like Bookings' instructors: someone new to the account
+    is invited (an email with a link to choose a password) with this app only; someone already
+    here is given this app. Only the app's own roles, never owner; and never the account's
+    owner or admins, who look after their own access. `invited`: a new person was invited."""
+    from .. import accounts as hub_accounts
+    from .. import audit
+    from ..schemas import normalise_email
+    from .users import send_invite
+
+    row = _account(conn, app, account)
+    asker = _asker(conn, row, app, body.by)
+    roles = apps.manifest_of(app).role_ids()
+    if body.role not in roles or body.role == "owner":
+        raise ProblemError(422, "unknown-role", f"{app['name']} can't give that role this way", body.role)
+    email = normalise_email(body.email)
+    actor = _app_actor(app, asker)
+    with transaction(conn):
+        person = conn.execute(
+            "SELECT u.*, r.role AS account_role FROM users u JOIN account_roles r ON r.user_id = u.id"
+            " WHERE u.account_id = ? AND u.email = ?",
+            (row["id"], email),
+        ).fetchone()
+        invited = person is None
+        if person is None:
+            user_id = hub_accounts.create_user(
+                conn, account_id=row["id"], email=email, name=body.name.strip(), role="user", password=None
+            )
+            apps.set_grant(conn, user_id, app, body.role)
+            audit.record(
+                conn, account_id=row["id"], actor=actor, kind="people", action="user.invited",
+                summary=f"Invited {email} to {app['name']}", target_type="user", target_id=user_id,
+                details={"role": "user", "apps": {app["slug"]: body.role}}, request=request,
+            )  # fmt: skip
+        else:
+            user_id = person["id"]
+            had = apps.grants_for_user(conn, user_id).get(app["slug"])
+            if person["account_role"] not in ("owner", "admin") and had is None:
+                apps.set_grant(conn, user_id, app, body.role)
+                audit.record(
+                    conn, account_id=row["id"], actor=actor, kind="access", action="access.granted",
+                    summary=f"{person['name'] or email} can open {app['name']}", target_type="user",
+                    target_id=user_id, details={"app": app["slug"], "role": body.role}, request=request,
+                )  # fmt: skip
+        jobs.user_changed(conn, user_id, row["id"], [app["id"]])
+    user = hub_accounts.get_user(conn, user_id)
+    assert user is not None
+    problem = send_invite(request, conn, user, asker["name"] or asker["email"]) if invited else None
+    return {"user_id": user_id, "status": user["status"], "invited": invited, "email_problem": problem}
+
+
+@router.delete("/accounts/{account}/people/{user_id}", status_code=204, summary="People: take this app away")
+def remove_person(
+    account: str, user_id: str, by: str, request: Request, conn: Db, app: CallingApp
+) -> Response:
+    """Only this app: they keep the account and any other apps. Not for the account's owner or
+    admins (409). Nothing to take away is fine."""
+    from .. import audit
+
+    row = _account(conn, app, account)
+    asker = _asker(conn, row, app, by)
+    with transaction(conn):
+        person = conn.execute(
+            "SELECT u.*, r.role AS account_role FROM users u JOIN account_roles r ON r.user_id = u.id"
+            " WHERE u.id = ? AND u.account_id = ?",
+            (user_id, row["id"]),
+        ).fetchone()
+        if person is None:
+            return Response(status_code=204)
+        if person["account_role"] in ("owner", "admin"):
+            raise ProblemError(409, "looks-after-account", "They look after the account",
+                               "Change their access in StudioHub, under People.")  # fmt: skip
+        if app["slug"] in apps.grants_for_user(conn, user_id):
+            apps.remove_grant(conn, user_id, app["id"])
+            jobs.user_changed(conn, user_id, row["id"], [app["id"]])
+            audit.record(
+                conn, account_id=row["id"], actor=_app_actor(app, asker), kind="access",
+                action="access.removed",
+                summary=f"{person['name'] or person['email']} can no longer open {app['name']}",
+                target_type="user", target_id=user_id, details={"app": app["slug"]}, request=request,
+            )  # fmt: skip
+    return Response(status_code=204)
+
+
 # --------------------------------------------------------------------------- app addresses
 
 
