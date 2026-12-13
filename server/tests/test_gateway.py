@@ -187,3 +187,13 @@ def test_bar_script_and_styles(client: TestClient) -> None:
     # Apps take the bar's height off their full-height layouts with this variable.
     assert "setProperty('--studiohub-bar'" in js.text
     assert ":root.studiohub { --studiohub-bar: 35px; }" in css.text
+
+
+def test_a_public_path_without_its_last_slash(
+    client: TestClient, owner: dict[str, str], settings: Settings
+) -> None:
+    """People type /members/my: it's as public as /members/my/, but not /members/myself."""
+    add_echo(settings)
+    client.cookies.clear()
+    assert ask(client, "/echo/public").status_code == 200
+    assert ask(client, "/echo/publicity").status_code == 302  # to the hub's sign-in
