@@ -165,6 +165,23 @@ one, then asks it, signed as the hub with `from` set to the asking app, at
 `POST /_studio/accounts/{account}/answers/{name}`. The answer comes back as it is for 2xx, 404,
 409 and 422; anything else, or no answer within 10 seconds, is a 502.
 
+## Apps adding their own staff
+
+An app whose staff come and go with its own work, like Bookings' instructors, can add and remove
+them itself, without anyone visiting People. With its credential:
+
+- `PUT /_hub/api/apps/{app}/accounts/{account}/people` with `{"name", "email", "role", "by"}`:
+  someone new to the account is invited (the usual email, with a link to choose a password) and
+  can open this app only, with `role`, one of the app's own roles but never `owner`. Someone
+  already in the account is given this app, if they didn't have it. The account's owner and admins
+  are left as they are. `by` is the hub id of the person in the app who asked: someone in the
+  account who can open the app. The answer: `{"user_id", "status", "invited", "email_problem"}`.
+- `DELETE …/people/{user_id}?by=…` takes this app away from them. They keep the account and any
+  other apps. 409 for the account's owner and admins, whose access is changed under People.
+
+Both show in the account's history as the app, for the person who asked ("Bookings, for Ada"), and
+the app hears about the change as usual (`/_studio/accounts/{account}/users/{id}`).
+
 ## App addresses
 
 A business can put some of an app's public pages on a name of its own: Members' member area on
