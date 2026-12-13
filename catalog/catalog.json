@@ -70,9 +70,9 @@
     "slug": "members",
     "name": "Members",
     "description": "Memberships, courses and downloads: sell them through Stripe, and give customers one place for their content, live sessions and certificates.",
-    "version": "0.9.0",
+    "version": "0.10.0",
     "min_hub": "0.12.0",
-    "image": "ghcr.io/studioappsorg/members@sha256:5203ff06051115623ffe25a7cbb7d5edf44dee265e3ac796e01b07846a3de95e",
+    "image": "ghcr.io/studioappsorg/members@sha256:2baf7312f59d2acb7155f0373425439e1d022d621fa6c33aacbbbdb3e5284bde",
     "port": 8080,
     "env": {
       "MEMBERS_BASE_URL": "{public_url}/{slug}"
