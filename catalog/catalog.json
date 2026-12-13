@@ -129,8 +129,8 @@
     "slug": "_hub",
     "kind": "hub",
     "name": "StudioHub",
-    "version": "0.13.0",
-    "image": "ghcr.io/studioappsorg/studiohub@sha256:f9ac4e04b8aeb1e3abc93e61476a24253b5b29f648fc3e525326dc2dbbf75098",
-    "notes": "Apps can have names of the business's own (app addresses): Members puts its member area on one, like members.yourbusiness.com."
+    "version": "0.13.1",
+    "image": "ghcr.io/studioappsorg/studiohub@sha256:45d5b70b710ad5d06b073afbd0e7a3e46cfde3480de44efc67ddd851e3eec7bd",
+    "notes": "Members' member area opens at /members/my as well as /members/my/, without a StudioHub sign-in. Also in 0.13: apps can have names of the business's own (app addresses)."
   }
 ]
