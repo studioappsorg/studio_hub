@@ -14,7 +14,7 @@ import re
 import sqlite3
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Header, Request, Response
+from fastapi import APIRouter, Body, Depends, Header, Request, Response
 from pydantic import Field
 
 from .. import apps, jobs
@@ -222,6 +222,65 @@ def event(body: Event, conn: Db, app: CallingApp) -> Response:
         if body.type == "started" and isinstance(data.get("version"), str):
             conn.execute("UPDATE apps SET version = ? WHERE id = ?", (data["version"][:40], app["id"]))
     return Response(status_code=204)
+
+
+# --------------------------------------------------------------------------- asking another app
+
+ASK_LIMIT = 64 * 1024
+"""The most a question may carry."""
+
+
+@router.post(
+    "/accounts/{account}/ask/{target}/{name}",
+    summary="Ask another app something straight away (an answer it declares for this app)",
+)
+def ask(
+    account: str,
+    target: str,
+    name: str,
+    question: Annotated[dict[str, Any], Body()],
+    request: Request,
+    conn: Db,
+    app: CallingApp,
+) -> Response:
+    """Bookings asking Members to hold a class from someone's pack, say. The hub checks that the
+    account uses both apps and that the other app answers this question for this one, then asks
+    it, signed as the hub (with `from`: the asking app), at `POST /_studio/accounts/{a}/answers/
+    {name}`, and passes its answer back. Its 2xx, 404, 409 and 422 answers come back as they are;
+    anything else, or no answer, is a 502."""
+    from .. import jws
+    from ..keys import ensure_signing_key
+
+    body = json.dumps(question).encode()
+    if len(body) > ASK_LIMIT:
+        raise ProblemError(413, "too-large", "The question is too large", None)
+    _account(conn, app, account)
+    other = conn.execute("SELECT * FROM apps WHERE slug = ?", (target,)).fetchone()
+    if other is None or not other["upstream"]:
+        raise ProblemError(404, "not-found", f"There's no {target} app here", None)
+    other_account = _account(conn, other, account)
+    declared = next((a for a in apps.manifest_of(other).answers if a.name == name), None)
+    if declared is None or app["slug"] not in declared.callers:
+        raise ProblemError(
+            403, "not-allowed", f"{other['name']} doesn't answer {name} for {app['name']}", None
+        )
+    settings: Settings = request.app.state.settings
+    install = conn.execute("SELECT install_id FROM install").fetchone()["install_id"]
+    token = jws.sign(ensure_signing_key(settings), {"iss": install, "aud": other["slug"], "sub": "studiohub",
+                                                    "from": app["slug"]})  # fmt: skip
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+    }
+    url = f"{other['upstream'].rstrip('/')}/_studio/accounts/{other_account['username']}/answers/{name}"
+    try:
+        status, reply = jobs.http("POST", url, headers, body)
+    except OSError as exc:
+        raise ProblemError(502, "app-unreachable", f"{other['name']} didn't answer", str(exc)[:200]) from exc
+    if not (200 <= status < 300 or status in (404, 409, 422)):
+        raise ProblemError(502, "app-failed", f"{other['name']} couldn't answer", f"It said {status}")
+    return Response(reply, status_code=status, media_type="application/json")
 
 
 # --------------------------------------------------------------------------- the Demo module

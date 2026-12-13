@@ -64,6 +64,21 @@ class ActionDecl(_Declared):
     """App roles that may use it in an automation (design §6.3); None: anyone with access."""
 
 
+AppSlug = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]*$", max_length=40)]
+
+
+class AnswerDecl(_Declared):
+    """A question other apps may ask this one straight away, through the hub (`ask`): Bookings
+    asking Members to hold a class from someone's pack, say."""
+
+    name: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_.-]*$", max_length=60)]
+    callers: Annotated[
+        list[Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]*$", max_length=40)]], Field(max_length=20)
+    ]
+    """The apps that may ask it, by slug."""
+    summary: Annotated[str, Field(max_length=200)] = ""
+
+
 class StatDecl(_Declared):
     """A figure the home screen can show (design §7.1)."""
 
@@ -111,6 +126,8 @@ class Manifest(BaseModel):
     events: Annotated[list[EventDecl], Field(default_factory=list, max_length=200)]
     actions: Annotated[list[ActionDecl], Field(default_factory=list, max_length=200)]
     stats: Annotated[list[StatDecl], Field(default_factory=list, max_length=50)]
+    answers: Annotated[list[AnswerDecl], Field(default_factory=list, max_length=100)]
+    """Questions other apps may ask it through the hub (`ask`)."""
     search: bool = False
     attention: bool = False
     customer_paths: Annotated[list[str], Field(default_factory=list, max_length=50)]
