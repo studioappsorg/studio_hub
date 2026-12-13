@@ -36,8 +36,9 @@
     "slug": "bookings",
     "name": "Bookings",
     "description": "Appointment booking: booking pages customers use without an account, your team's hours and calendars, reminders, and no double bookings; and group classes with places, sessions, rooms and a weekly timetable customers book from. (Formerly Timekeeper.)",
-    "version": "0.22.0",
-    "image": "ghcr.io/studioappsorg/bookings@sha256:d93e6ee790839da16304d582795d8e4d568e1b7aa7855cbf0adb7a0291764868",
+    "version": "0.23.0",
+    "min_hub": "0.12.0",
+    "image": "ghcr.io/studioappsorg/bookings@sha256:243d3a67ec44751afa5cff46ff77b9a61acb0c3ed6c5564203b2ad52ff4f540f",
     "port": 8080,
     "env": {
       "BOOKINGS_BASE_URL": "{public_url}/{slug}"
@@ -69,8 +70,9 @@
     "slug": "members",
     "name": "Members",
     "description": "Memberships, courses and downloads: sell them through Stripe, and give customers one place for their content, live sessions and certificates.",
-    "version": "0.7.0",
-    "image": "ghcr.io/studioappsorg/members@sha256:38d024444bedc995fe3ca8d0b401cddf69ef114fd3fc2f985e012b088840b7be",
+    "version": "0.8.0",
+    "min_hub": "0.12.0",
+    "image": "ghcr.io/studioappsorg/members@sha256:544e6dcfd371d8605c94ab260c7131a7dcfceff3ff4b7fddd6a1d0a8646e5851",
     "port": 8080,
     "env": {
       "MEMBERS_BASE_URL": "{public_url}/{slug}"
@@ -127,8 +129,8 @@
     "slug": "_hub",
     "kind": "hub",
     "name": "StudioHub",
-    "version": "0.11.0",
-    "image": "ghcr.io/studioappsorg/studiohub@sha256:3df2ba6e566d5032de5e3d5624478632606db76d4d6731d1efe724b21da90fdb",
-    "notes": "Demo accounts: the Demo module brings its own mail sink, so there's nothing to set up for email."
+    "version": "0.12.0",
+    "image": "ghcr.io/studioappsorg/studiohub@sha256:c237b4e73d442c1f7339b6cc87f1aa08784bdcf0adaad4ff1f86d207e3ab86df",
+    "notes": "Apps can ask each other questions through the hub: Members and Bookings use it so members book classes with their packs."
   }
 ]
