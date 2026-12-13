@@ -148,6 +148,23 @@ to every set of books in the account. Each account's books go in `data/<account>
 and LedgerStudio's own main database (the list of books, its copy of the people, API keys) in
 `data/_apps/ledger/`. On a server, install it from Apps.
 
+## Apps asking each other
+
+An app can ask another a question and wait for the answer: Bookings asking Members to hold a
+class from someone's pack, say. The app being asked declares what it answers, and for whom, in its
+manifest:
+
+```json
+"answers": [{"name": "credits.hold", "callers": ["bookings"], "summary": "Hold a class from someone's pack"}]
+```
+
+The asking app calls the hub at its internal address with its own credential:
+`POST /_hub/api/apps/{app}/accounts/{account}/ask/{other app}/{name}` with a JSON body. The hub
+checks that the account uses both apps and that the other app answers that question for this
+one, then asks it, signed as the hub with `from` set to the asking app, at
+`POST /_studio/accounts/{account}/answers/{name}`. The answer comes back as it is for 2xx, 404,
+409 and 422; anything else, or no answer within 10 seconds, is a 502.
+
 ## Demo accounts
 
 The **Demo module** (studioappsorg/demo, design in its `docs/Demo-Design.md`) fills every app in an
