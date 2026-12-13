@@ -36,9 +36,9 @@
     "slug": "bookings",
     "name": "Bookings",
     "description": "Appointment booking: booking pages customers use without an account, your team's hours and calendars, reminders, and no double bookings; and group classes with places, sessions, rooms and a weekly timetable customers book from. (Formerly Timekeeper.)",
-    "version": "0.23.0",
+    "version": "0.24.0",
     "min_hub": "0.12.0",
-    "image": "ghcr.io/studioappsorg/bookings@sha256:243d3a67ec44751afa5cff46ff77b9a61acb0c3ed6c5564203b2ad52ff4f540f",
+    "image": "ghcr.io/studioappsorg/bookings@sha256:7777606b0513ef169c0dd5c8255ee259e9f77f13429401f3272f8a975ccc602c",
     "port": 8080,
     "env": {
       "BOOKINGS_BASE_URL": "{public_url}/{slug}"
@@ -70,9 +70,9 @@
     "slug": "members",
     "name": "Members",
     "description": "Memberships, courses and downloads: sell them through Stripe, and give customers one place for their content, live sessions and certificates.",
-    "version": "0.8.0",
+    "version": "0.9.0",
     "min_hub": "0.12.0",
-    "image": "ghcr.io/studioappsorg/members@sha256:544e6dcfd371d8605c94ab260c7131a7dcfceff3ff4b7fddd6a1d0a8646e5851",
+    "image": "ghcr.io/studioappsorg/members@sha256:5203ff06051115623ffe25a7cbb7d5edf44dee265e3ac796e01b07846a3de95e",
     "port": 8080,
     "env": {
       "MEMBERS_BASE_URL": "{public_url}/{slug}"
