@@ -22,6 +22,8 @@ RESERVED = frozenset(
         # Studio apps, by name and by path
         "mailstudio", "ledgerstudio", "formstudio", "astrologystudio", "markdownstudio",
         "dashboardstudio", "ledger", "forms", "astrology", "markdown", "dashboard",
+        # F10: the apps customers sign in to, by path
+        "contact", "members", "groups", "bookings", "pages", "campaign", "customer", "customers",
     }
 )  # fmt: skip
 

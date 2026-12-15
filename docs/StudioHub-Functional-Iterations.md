@@ -395,7 +395,7 @@ Goal: stronger sign-in for the hub, with the same code available to apps' standa
 - [x] History records every security change
 
 **First app to adopt it standalone: Campaign**
-- [ ] Optional two-step and passkeys on its local login, using `studioapps.auth`
+- [x] Optional two-step and passkeys on its local login, using `studioapps.auth`
 
 Done when:
 - an owner turns on "required for owners and admins", and an admin is made to set it up at next sign-in;
@@ -413,7 +413,7 @@ Done when:
 Goal: when Contact, Members and Groups arrive, they slot in. Contact becomes the home of people, and customers get one sign-in.
 
 **studioapps-common**
-- [ ] `studioapps.customers`:
+- [x] `studioapps.customers`:
   - customer accounts with magic link, password and passkey sign-in
   - sessions and recovery
   - tables kept separate from staff users
@@ -421,14 +421,14 @@ Goal: when Contact, Members and Groups arrive, they slot in. Contact becomes the
   - an import format for moving customers into a hub with their password hashes
 
 **StudioHub**
-- [ ] Customer store for the account, using the library, at `/_hub/customer/sign-in`, with its own cookie
-- [ ] Gateway checks the customer session on manifests' `customer_paths` and passes `X-Studio-Customer*`. Staff and customer sessions never cross
-- [ ] Joining: an app's customers are merged by email, keeping passwords. Owners see a summary first
+- [x] Customer store for the account, using the library, at `/_hub/customer/sign-in`, with its own cookie
+- [x] Gateway checks the customer session on manifests' `customer_paths` and passes `X-Studio-Customer*`. Staff and customer sessions never cross
+- [x] Joining: an app's customers are merged by email, keeping passwords. Owners see a summary first
 - [ ] Contact hooks:
   - recipes gain their Contact steps when Contact is installed
   - "Bring in existing contacts" runs the `people.list` action in each app and upserts into Contact
   - the shared Person shape (§4.4) is used throughout
-- [ ] Catalog paths `/contact`, `/members` and `/groups` added to the reserved names
+- [x] Catalog paths `/contact`, `/members` and `/groups` added to the reserved names
 
 **Apps**
 - [ ] Each app keeps `contact_id` on its customers once known, and still matches by email without Contact

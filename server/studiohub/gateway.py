@@ -24,6 +24,7 @@ from typing import Any
 from urllib.parse import quote, urlsplit
 
 from fastapi import Request
+from studioapps import customers
 
 from . import accounts, apps
 from .tenancy import current_account
@@ -36,6 +37,10 @@ HEADERS = (
     "X-Studio-Name",
     "X-Studio-Role",
     "X-Studio-Csrf",
+    "X-Studio-Customer",
+    "X-Studio-Customer-Email",
+    "X-Studio-Customer-Name",
+    "X-Studio-Customer-Csrf",
 )
 """Every header the hub may send to an app. The Caddyfile copies exactly these."""
 
@@ -72,6 +77,41 @@ def _public(manifest: apps.Manifest, rest: str) -> bool:
     return any(rest.startswith(prefix) or rest == prefix.rstrip("/") for prefix in manifest.public_paths)
 
 
+def _customer(manifest: apps.Manifest, rest: str) -> bool:
+    return any(rest.startswith(prefix) or rest == prefix.rstrip("/") for prefix in manifest.customer_paths)
+
+
+def _customer_verdict(
+    request: Request,
+    conn: sqlite3.Connection,
+    account: sqlite3.Row,
+    method: str,
+    account_only: dict[str, str],
+) -> Verdict:
+    """A customer path (F10): always let through, saying who the customer is when they're signed
+    in to this account, so the app can show public pages to anyone and its own pages to customers
+    (sending others to /_hub/customer/sign-in). Changes from a signed-in customer need their token."""
+    token = request.cookies.get(customers.COOKIE, "")
+    session = customers.load_session(conn, token, account["id"]) if token else None
+    if session is None:
+        return Verdict(200, headers=account_only)
+    if method not in _SAFE_METHODS:
+        sent = request.headers.get("x-csrf-token", "")
+        if not (sent and hmac.compare_digest(sent, session.csrf_token)):
+            return Verdict(403, reason="Missing security token. Reload the page and try again.")
+    who = session.customer
+    return Verdict(
+        200,
+        headers={
+            **account_only,
+            "X-Studio-Customer": who.id,
+            "X-Studio-Customer-Email": who.email,
+            "X-Studio-Customer-Name": quote(who.name),
+            "X-Studio-Customer-Csrf": session.csrf_token,
+        },
+    )
+
+
 def check(request: Request, conn: sqlite3.Connection) -> Verdict:
     method = request.headers.get("x-forwarded-method", "GET").upper()
     uri = request.headers.get("x-forwarded-uri", "/")
@@ -96,6 +136,8 @@ def check(request: Request, conn: sqlite3.Connection) -> Verdict:
         "X-Studio-Account": account["username"],
         "X-Studio-Account-Id": account["id"],
     }
+    if _customer(manifest, rest):
+        return _customer_verdict(request, conn, account, method, account_only)
     if _public(manifest, rest):
         return Verdict(200, headers=account_only)
     if request.headers.get("authorization") and any(rest.startswith(p) for p in manifest.api_paths):

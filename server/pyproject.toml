@@ -1,6 +1,6 @@
 [project]
 name = "studiohub"
-version = "0.17.0"
+version = "0.18.0"
 description = "Sign-in, users and app management for Studio Apps"
 readme = "README.md"
 license = "MIT"
@@ -14,8 +14,10 @@ dependencies = [
   "pydantic>=2.7",
   "email-validator>=2.1",
   "cryptography>=43",
-  # Shared settings sections and the mail sender. From the tag's archive, so no git is needed.
-  "studioapps-common[auth] @ https://github.com/studioappsorg/studioapps-common/archive/refs/tags/v0.5.0.tar.gz#subdirectory=python",
+  # The customer sign-in page posts an ordinary form (F10).
+  "python-multipart>=0.0.9",
+  # Shared settings, mail, two-step sign-in and customers. From the tag's archive, so no git is needed.
+  "studioapps-common[auth] @ https://github.com/studioappsorg/studioapps-common/archive/refs/tags/v0.6.0.tar.gz#subdirectory=python",
 ]
 
 [project.optional-dependencies]
