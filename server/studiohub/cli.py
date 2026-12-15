@@ -153,6 +153,46 @@ def _reset_password(args: argparse.Namespace) -> int:
     return 0
 
 
+def _reset_two_step(args: argparse.Namespace) -> int:
+    """For a self-hosted owner who lost their phone and recovery codes: run on the server (F9).
+    Their password still works; they can set two-step up again after signing in."""
+    from . import audit, twostep
+    from .schemas import normalise_email
+
+    settings = Settings.from_env()
+    migrate(settings)
+    conn = connect(settings.database_path)
+    try:
+        with transaction(conn):
+            rows = conn.execute(
+                "SELECT u.id, u.account_id, u.email FROM users u JOIN accounts a ON a.id = u.account_id"
+                " WHERE u.email = ? AND (? = '' OR a.username = ?)",
+                (normalise_email(args.email), args.account, args.account),
+            ).fetchall()
+            if len(rows) != 1:
+                print(
+                    "No user with that email."
+                    if not rows
+                    else "That email is in several accounts: add --account.",
+                    file=sys.stderr,
+                )
+                return 1
+            gone = twostep.clear(conn, rows[0]["id"])
+            audit.record(
+                conn, account_id=rows[0]["account_id"], actor=audit.SYSTEM, kind="security",
+                action="two_step.reset",
+                summary=f"Cleared {rows[0]['email']}'s two-step sign-in on the server",
+                target_type="user", target_id=rows[0]["id"],
+            )  # fmt: skip
+    finally:
+        conn.close()
+    print(
+        f"Cleared {gone} two-step sign-in method{'s' if gone != 1 else ''} for {args.email}. They can sign in"
+        " with their password now. If the account requires two-step, they'll set it up again."
+    )
+    return 0
+
+
 def _adopt_data(args: argparse.Namespace) -> int:
     """Bring an app's existing data (from when it ran on its own) into an account's folder."""
     import shutil
@@ -345,6 +385,11 @@ def main(argv: list[str] | None = None) -> int:
     reset.add_argument("--email", required=True)
     reset.add_argument("--account", default="", help="The account's short name, if the email is in several")
     reset.set_defaults(run=_reset_password)
+
+    two = commands.add_parser("reset-2fa", help="Clear a locked-out person's two-step sign-in")
+    two.add_argument("email")
+    two.add_argument("--account", default="", help="The account's short name, if the email is in several")
+    two.set_defaults(run=_reset_two_step)
 
     adopt = commands.add_parser("adopt-data", help="Bring an app's existing data into an account")
     adopt.add_argument("--app", required=True, help="The app's slug, e.g. mail")

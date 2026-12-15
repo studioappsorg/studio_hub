@@ -363,3 +363,9 @@ details.advanced .btn { margin-top: 6px; }
 .team-row p { margin: 2px 0 0; }
 .team-row__name { font-weight: 600; }
 .team-people { display: grid; gap: 4px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+
+/* Two-step sign-in (F9) */
+.auth__form { display: flex; flex-direction: column; gap: 12px; }
+.qr { width: 180px; height: 180px; margin: 4px 0; background: #fff; padding: 6px; border-radius: 6px; }
+.qr svg { width: 100%; height: 100%; }
+.recovery-codes { columns: 2; padding-left: 24px; margin: 0; font-size: 1rem; }

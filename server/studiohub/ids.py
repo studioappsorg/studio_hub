@@ -33,6 +33,7 @@ PREFIXES: Final = {
     "demo": "dmo",
     "address": "adr",
     "team": "team",
+    "factor": "mfa",
 }
 
 

@@ -4,6 +4,7 @@ import { BOXED } from '../bar';
 import { useSession } from '../session';
 import { usePath } from '../router';
 import { Tabs, type Tab } from '../tabs';
+import { Security } from './Security';
 import { Button, Field, Notice, PageHeader, useSubmit } from '../ui';
 import { Appearance } from './Appearance';
 import { Devices } from './Devices';
@@ -18,6 +19,7 @@ export function Me() {
       <Tabs label="Your account" tabs={[
         ['/me', 'Details', () => <Details />],
         ['/me/password', 'Password', () => <Password />],
+        ['/me/security', 'Security', () => <Security />],
         ['/me/devices', 'Devices', () => <Devices />],
         // The bar's box has Appearance on its own.
         ...(BOXED ? [] : [['/me/appearance', 'Appearance', () => <Appearance />] as Tab]),

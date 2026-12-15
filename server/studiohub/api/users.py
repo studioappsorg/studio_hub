@@ -12,7 +12,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Request
 from pydantic import BeforeValidator, EmailStr, Field
 
-from .. import accounts, apps, audit, imports, jobs, links, messages, teams
+from .. import accounts, apps, audit, imports, jobs, links, messages, teams, twostep
 from ..config import Settings
 from ..db import transaction
 from ..deps import Admin, Db
@@ -407,6 +407,8 @@ def approve_recovery(request_id: str, request: Request, conn: Db, admin: Admin) 
             (admin.user_id, links.now(), request_id),
         )
         token = links.create(conn, row["user_id"], "reset", links.ASSISTED_RESET)
+        # They've lost their way in, which may be their phone too: two-step starts again (F9).
+        cleared = twostep.clear(conn, row["user_id"])
         account = conn.execute("SELECT * FROM accounts WHERE id = ?", (admin.account_id,)).fetchone()
         person = accounts.get_user(conn, row["user_id"])
         audit.record(
@@ -415,7 +417,8 @@ def approve_recovery(request_id: str, request: Request, conn: Db, admin: Admin) 
             actor=audit.actor_for(request, admin),
             kind="security",
             action="recovery.approved",
-            summary=f"Made a reset link for {_who(person) if person else 'someone'}, who couldn't sign in",
+            summary=f"Made a reset link for {_who(person) if person else 'someone'}, who couldn't sign in"
+            + (", and cleared their two-step sign-in" if cleared else ""),
             target_type="user",
             target_id=row["user_id"],
             request=request,

@@ -15,8 +15,44 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 | F5 | Search everywhere (hub 0.7.0, all five apps) | Released; real-server checks to go |
 | F6 | Automations engine (hub 0.8.0, all five apps) | Engine, apps and screen released; run history screen to go |
 | F7 | Recipes (hub 0.15.0, Ledger 0.21.0, Forms 0.18.0) | Released |
-| F8 | Teams (hub 0.16.0) | Built |
-| F9–F10 | | Not started |
+| F8 | Teams (hub 0.16.0) | Released |
+| F9 | Two-step sign-in and passkeys (hub 0.17.0, studioapps-common 0.5.0) | Hub built; Campaign's own login next |
+| F10 | | Not started |
+
+### F9: two-step sign-in and passkeys (hub 0.17.0, studioapps-common 0.5.0, 16 Dec)
+
+- **studioapps-common 0.5.0, `studioapps.auth`:** authenticator codes (RFC 6238, checked against
+  the RFC's own test values; a code can't be used twice), 10 recovery codes kept hashed, and
+  WebAuthn passkeys through the `webauthn` package. The `auth` extra brings segno (QR codes) and
+  webauthn. The UI kit gains `createPasskey()` and `usePasskey()`; the hub keeps a copy
+  (`web/src/passkeys.ts`) until it moves from kit 0.1.0.
+  The plan numbered this common 0.3.0; the library had moved on to 0.4.1.
+- **Tables** (migration 019): `mfa_factors` (an authenticator app, one per person, and named
+  passkeys), `recovery_codes`, `login_steps` (a sign-in half done, 10 minutes, 5 tries) and
+  `accounts.mfa_policy`.
+- **Signing in:** the right password no longer starts a session for someone with a second step: it
+  answers `{"two_step": {token, methods}}`, finished with `POST /_hub/login/code` (authenticator or
+  recovery code) or a passkey (`/_hub/login/passkey/options`, `/_hub/login/passkey`). **A passkey
+  also signs in on its own** (no email or password): it counts as both steps. Someone the policy
+  requires to have two-step who hasn't gets `{"set_up_two_step": {token}}` and sets up an
+  authenticator app or a passkey before there is any session, so nothing else (the gateway, the
+  apps) needed to change. Recovery codes are shown once, when the first method is added.
+- **Your account > Security:** add or remove an authenticator app (QR code and the key in groups of
+  four), add, rename and remove passkeys, and make new recovery codes. The last method can't be
+  removed while the policy requires one.
+- **Owner policy:** optional, required for the owner and admins, or required for everyone (on the
+  owner's Security tab). Studio Apps support always needs it.
+- **Recovery:** an admin approving assisted recovery also clears the person's two-step;
+  `studiohub reset-2fa <email> [--account]` does it on the server for a locked-out owner.
+- **History:** every security change (methods added and removed, new codes, the policy, resets)
+  and sign-ins by code, recovery code or passkey.
+
+**Tested:** 11 new server tests (`test_f9.py`) with a fake passkey device making real WebAuthn
+answers (P-256, "none" attestation), including the "Done when" checks for the hub: required for
+admins makes an admin set it up at the next sign-in; a passkey signs in on its own (a replay and a
+passkey for another site are refused); a recovery code works once only; `reset-2fa` lets a
+locked-out owner back in. Plus five wrong codes ending the attempt, assisted recovery, support
+always needing it, and History. The common library has its own tests (`test_auth.py`).
 
 ### F8: teams (hub 0.16.0, 16 Dec)
 
