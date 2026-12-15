@@ -32,6 +32,7 @@ from .api import (
     setup_wizard,
     system,
     teams,
+    twostep,
     users,
 )
 from .config import Settings
@@ -122,6 +123,7 @@ def create_app(
         server_settings,
         automations,
         teams,
+        twostep,
     )
     for module in modules:
         hub.include_router(module.router)

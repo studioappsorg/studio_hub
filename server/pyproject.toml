@@ -1,6 +1,6 @@
 [project]
 name = "studiohub"
-version = "0.16.0"
+version = "0.17.0"
 description = "Sign-in, users and app management for Studio Apps"
 readme = "README.md"
 license = "MIT"
@@ -15,7 +15,7 @@ dependencies = [
   "email-validator>=2.1",
   "cryptography>=43",
   # Shared settings sections and the mail sender. From the tag's archive, so no git is needed.
-  "studioapps-common @ https://github.com/studioappsorg/studioapps-common/archive/refs/tags/v0.2.1.tar.gz#subdirectory=python",
+  "studioapps-common[auth] @ https://github.com/studioappsorg/studioapps-common/archive/refs/tags/v0.5.0.tar.gz#subdirectory=python",
 ]
 
 [project.optional-dependencies]

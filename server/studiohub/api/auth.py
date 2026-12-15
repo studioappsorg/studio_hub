@@ -11,7 +11,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Request, Response
 from pydantic import EmailStr, Field
 
-from .. import accounts, apps, audit, imports, install, jobs, links, looks, messages, usernames
+from .. import accounts, apps, audit, imports, install, jobs, links, looks, messages, twostep, usernames
 from ..config import Settings
 from ..db import transaction
 from ..deps import Db, Person, SessionCookie, client_ip, signed_in
@@ -79,6 +79,10 @@ _HOW = {
     "setup": "Set up the account and signed in",
     "invite": "Accepted their invite and signed in",
     "reset": "Chose a new password and signed in",
+    "authenticator": "Signed in with a code from their authenticator app",
+    "recovery": "Signed in with a recovery code",
+    "passkey": "Signed in with a passkey",
+    "set_up": "Set up two-step sign-in and signed in",
 }
 
 
@@ -294,6 +298,20 @@ def login(body: Login, request: Request, response: Response, conn: Db) -> dict[s
             )
         raise ProblemError(401, "bad-login", "Wrong email or password", None)
     throttle.succeeded(keys[0])
+    settings: Settings = request.app.state.settings
+    # F9: a second step, or setting one up, before there's a session.
+    if twostep.has_factor(conn, user["id"]):
+        with transaction(conn):
+            token = twostep.start(conn, account["id"], user["id"], "second")
+        kinds = {f["kind"] for f in twostep.factors(conn, user["id"])}
+        methods = [m for m, k in (("authenticator", "totp"), ("passkey", "passkey")) if k in kinds] + [
+            "recovery"
+        ]
+        return {"two_step": {"token": token, "methods": methods}}
+    if twostep.required(settings, conn, user):
+        with transaction(conn):
+            token = twostep.start(conn, account["id"], user["id"], "set_up")
+        return {"set_up_two_step": {"token": token}}
     return _start(conn, request, response, user["id"], account["id"])
 
 

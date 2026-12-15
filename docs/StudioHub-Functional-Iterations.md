@@ -372,27 +372,27 @@ Done when:
 Goal: stronger sign-in for the hub, with the same code available to apps' standalone logins.
 
 **studioapps-common**
-- [ ] `studioapps.auth`:
+- [x] `studioapps.auth`:
   - TOTP set-up and checking
   - 10 recovery codes (shown once, stored hashed)
   - WebAuthn passkey registration and sign-in (`webauthn` package)
   - UI components for the Security screen and the sign-in steps
 
 **StudioHub**
-- [ ] Tables: `mfa_factors`, `recovery_codes`, and `accounts.mfa_policy`
-- [ ] Name menu > Security:
+- [x] Tables: `mfa_factors`, `recovery_codes`, and `accounts.mfa_policy`
+- [x] Name menu > Security:
   - add an authenticator app (QR code and manual key)
   - new recovery codes
   - add, name and remove passkeys
-- [ ] Sign-in:
+- [x] Sign-in:
   - "Sign in with a passkey" button
   - a second step after the password when two-step is on
   - a recovery code as the fallback
-- [ ] Owner policy: optional, required for owners and admins, or required for everyone. People set it up at their next sign-in. The support user always needs it
-- [ ] Recovery:
+- [x] Owner policy: optional, required for owners and admins, or required for everyone. People set it up at their next sign-in. The support user always needs it
+- [x] Recovery:
   - assisted recovery can clear a person's two-step
   - `studiohub reset-2fa <email>` command for a locked-out self-hosted owner
-- [ ] History records every security change
+- [x] History records every security change
 
 **First app to adopt it standalone: Campaign**
 - [ ] Optional two-step and passkeys on its local login, using `studioapps.auth`
