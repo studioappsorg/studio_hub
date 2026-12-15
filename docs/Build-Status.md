@@ -19,6 +19,24 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 | F9 | Two-step sign-in and passkeys (hub 0.17.0, studioapps-common 0.5.0, Campaign 0.18.0) | Released |
 | F10 | Customer sign-in (hub 0.18.0, studioapps-common 0.6.0) | Customer sign-in built; Contact hooks, `people.list` and Bookings' move to it still to do |
 
+### F10, part 2: Bring in existing contacts (hub 0.19.0, 16 Dec)
+
+- **Bring in existing contacts** (Automations > Recipes, when Contact is installed; the owner runs
+  it): the hub asks every other app that declares `people.list` for its people, a page at a time,
+  and adds or updates each in Contact with `contact.upsert` (blanks filled in, nothing
+  overwritten), matched by email, so someone in three apps is one contact. Apps that declare
+  `people.list` are told each person's Contact id with `people.link`; the others keep matching by
+  email. It runs in the background (`contact_imports`, migration 021), and an app that fails is
+  named while the others carry on. Running it again changes nothing.
+- **The contract for apps** (contract 2 actions): `people.list` `{after, limit}` →
+  `{people: [Person], next}`; `people.link` `{links: [{email, contact_id}]}` → `{linked}`. Person is
+  the shared shape (design §4.4).
+- Recipes already took their Contact steps when Contact is installed (F7).
+
+**Tested:** a fake Contact and three apps (one down): one contact per email across apps, a phone
+filled in from a second app, paging, ids sent back only to the app that keeps them, the failing
+app named, and a second run adding no one.
+
 ### F10, part 1: one customer sign-in (hub 0.18.0, studioapps-common 0.6.0, 16 Dec)
 
 - **studioapps-common 0.6.0, `studioapps.customers`:** customer accounts in their own tables
@@ -54,9 +72,7 @@ page and a staff session makes no customer; passwords, the wrong one, and an off
 refused; an app's customers joining with their passwords. Plus the library's own tests.
 
 **Still to do in F10 (part 2):**
-1. **Contact hooks:** "Bring in existing contacts" running `people.list` in each app and upserting
-   into Contact, and the shared Person shape. Recipes already take their Contact steps when Contact
-   is installed (F7).
+1. ~~Contact hooks~~: hub 0.19.0 (above).
 2. **`people.list`** in Campaign, Ledger, Forms, Bookings and Pages, and `contact_id` on each app's
    customers once known.
 3. **Bookings** moves its customer bookings to `studioapps.customers`, standalone and behind the

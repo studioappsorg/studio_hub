@@ -424,7 +424,7 @@ Goal: when Contact, Members and Groups arrive, they slot in. Contact becomes the
 - [x] Customer store for the account, using the library, at `/_hub/customer/sign-in`, with its own cookie
 - [x] Gateway checks the customer session on manifests' `customer_paths` and passes `X-Studio-Customer*`. Staff and customer sessions never cross
 - [x] Joining: an app's customers are merged by email, keeping passwords. Owners see a summary first
-- [ ] Contact hooks:
+- [x] Contact hooks:
   - recipes gain their Contact steps when Contact is installed
   - "Bring in existing contacts" runs the `people.list` action in each app and upserts into Contact
   - the shared Person shape (§4.4) is used throughout
