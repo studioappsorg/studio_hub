@@ -6,9 +6,11 @@ from __future__ import annotations
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Path, Query, Request, Response
+from pydantic import Field
 
-from .. import audit
+from .. import audit, dashboard, recipes
 from .. import automations as engine
+from ..config import Settings
 from ..db import now, transaction
 from ..deps import Admin, Db
 from ..errors import ProblemError, not_found
@@ -17,6 +19,7 @@ from ..schemas import Strict
 router = APIRouter(prefix="/automations", tags=["Automations"])
 
 AutomationId = Annotated[str, Path(pattern=r"^aut_[0-9A-Z]{26}$")]
+RecipeId = Annotated[str, Path(pattern=r"^[a-z][a-z_]{1,40}$")]
 RunId = Annotated[str, Path(pattern=r"^run_[0-9A-Z]{26}$")]
 Position = Annotated[int, Path(ge=1, le=engine.MAX_STEPS)]
 
@@ -116,6 +119,86 @@ def try_with_sample(body: engine.AutomationIn, conn: Db, admin: Admin) -> dict[s
     hold and each step's input filled in; earlier steps' results stand in as `[field from step]`.
     Nothing is called, sent or saved, and it works on an automation that isn't saved yet."""
     return engine.dry_run(conn, admin.account_id, _author(admin), body)
+
+
+class RecipeAnswers(Strict):
+    answers: dict[str, Annotated[str, Field(max_length=200)]] = Field(default_factory=dict)
+
+
+class RecipeOn(RecipeAnswers):
+    switch_off: list[Annotated[str, Field(max_length=200)]] = Field(default_factory=list)
+    """Apps' own links to switch off, as `<app>:<link id>` from the preview's `links`."""
+
+
+def _transport(request: Request) -> dashboard.Transport:
+    return getattr(request.app.state, "app_transport", None) or dashboard.quick_http
+
+
+def _recipe(conn: Db, admin: Admin, recipe_id: str, answers: dict[str, str]) -> tuple[Any, Any]:
+    try:
+        return recipes.build(conn, admin.account_id, recipe_id, answers)
+    except recipes.NotOffered as exc:
+        if recipe_id not in recipes.BY_ID:
+            raise not_found("recipe", recipe_id) from exc
+        raise ProblemError(422, "recipe-not-offered", str(exc)) from exc
+
+
+@router.get("/recipes", summary="Ready-made automations, and whether each can be used here")
+def recipe_list(conn: Db, admin: Admin) -> dict[str, Any]:
+    return {"data": recipes.listing(conn, admin.account_id)}
+
+
+@router.post("/recipes/{recipe_id}/preview", summary="What a recipe would do, without switching it on")
+def recipe_preview(
+    recipe_id: RecipeId, body: RecipeAnswers, request: Request, conn: Db, admin: Admin
+) -> dict[str, Any]:
+    """The automation it would make, a dry run with the trigger's example event, and any of the
+    apps' own links that already do the same job (the owner can have them switched off)."""
+    recipe, automation = _recipe(conn, admin, recipe_id, body.answers)
+    settings: Settings = request.app.state.settings
+    links = recipes.overlapping_links(
+        settings, conn, _transport(request), admin.account_id, recipe, body.answers
+    )
+    return {
+        "automation": automation.model_dump(),
+        "try": engine.dry_run(conn, admin.account_id, _author(admin), automation),
+        "links": links,
+    }
+
+
+@router.post("/recipes/{recipe_id}", status_code=201, summary="Switch a recipe on")
+def recipe_on(
+    recipe_id: RecipeId, body: RecipeOn, request: Request, conn: Db, admin: Admin
+) -> dict[str, Any]:
+    """Makes an ordinary automation, marked with its recipe, which can then be changed like any
+    other. Apps' own links that do the same job are told, and switched off if listed."""
+    recipe, automation = _recipe(conn, admin, recipe_id, body.answers)
+    if (
+        not recipe.many
+        and conn.execute(
+            "SELECT 1 FROM automations WHERE account_id = ? AND recipe = ?", (admin.account_id, recipe.id)
+        ).fetchone()
+    ):
+        raise ProblemError(409, "recipe-on", f"{recipe.name} is already switched on")
+    settings: Settings = request.app.state.settings
+    transport = _transport(request)
+    links = recipes.overlapping_links(settings, conn, transport, admin.account_id, recipe, body.answers)
+    try:
+        with transaction(conn):
+            automation_id, secrets = engine.save(conn, admin.account_id, _author(admin), automation)
+            conn.execute("UPDATE automations SET recipe = ? WHERE id = ?", (recipe.id, automation_id))
+            audit.record(
+                conn, account_id=admin.account_id, actor=audit.actor_for(request, admin), kind="automations",
+                action="automation.created", summary=f"Switched on the recipe {recipe.name}",
+                target_type="automation", target_id=automation_id, request=request,
+            )  # fmt: skip
+    except engine.Invalid as exc:
+        raise _invalid(exc) from exc
+    problems = recipes.tell_links(
+        settings, conn, transport, admin.account_id, links, automation.name, set(body.switch_off)
+    )
+    row = _automation(conn, admin, automation_id)
+    return {**engine.public(conn, row), "secrets": secrets, "links": links, "problems": problems}
 
 
 @router.get("/runs", summary="Runs, newest first")

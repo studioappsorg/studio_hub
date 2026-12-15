@@ -42,6 +42,7 @@ export function Automations({ open }: { /** "new", or the one to change, in a bo
                 {paused ? 'Switch them all back on' : 'Pause them all'}
               </Button>
             )}
+            <Link href="/automations/recipes" class="btn">Recipes</Link>
             <Link href="/automations/new" class="btn btn--primary">New automation</Link>
           </>
         }
@@ -74,7 +75,12 @@ export function Automations({ open }: { /** "new", or the one to change, in a bo
               {list.data.length === 0 ? (
                 <EmptyState
                   title="No automations yet"
-                  action={<Link href="/automations/new" class="btn btn--primary">Make your first automation</Link>}
+                  action={
+                    <>
+                      <Link href="/automations/recipes" class="btn btn--primary">Start from a recipe</Link>{' '}
+                      <Link href="/automations/new" class="btn">Make your own</Link>
+                    </>
+                  }
                 >
                   <p class="muted">
                     For example: when someone answers a form in Forms, add them to a list in Campaign.

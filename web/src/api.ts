@@ -335,6 +335,38 @@ export interface Automation extends AutomationDraft {
   last_run: { status: RunStatus; at: string } | null;
 }
 
+/** A ready-made automation (design §6.5). */
+export interface Recipe {
+  id: string;
+  name: string;
+  summary: string;
+  apps: string[];
+  available: boolean;
+  why_not: string | null;
+  asks: Array<{ key: string; label: string; hint: string }>;
+  many: boolean;
+  automations: Array<{ id: string; name: string; status: 'on' | 'paused' }>;
+}
+
+/** An app's own link that does a recipe's job. */
+export interface RecipeLink {
+  app: string;
+  app_name: string;
+  id: string;
+  name: string;
+}
+
+export interface RecipePreview {
+  automation: AutomationDraft;
+  try: TryResult;
+  links: RecipeLink[];
+}
+
+export interface SavedRecipe extends SavedAutomation {
+  links: RecipeLink[];
+  problems: string[];
+}
+
 /** Saving returns webhook steps' new secrets, by step name, this once only. */
 export interface SavedAutomation extends Automation {
   secrets: Record<string, string>;
