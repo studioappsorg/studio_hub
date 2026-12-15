@@ -9,6 +9,7 @@ import { DeletionBanner } from './pages/Backups';
 import { Business } from './pages/Business';
 import { Dashboard } from './pages/Dashboard';
 import { Automations } from './pages/Automations';
+import { Recipes } from './pages/Recipes';
 import { Login } from './pages/Login';
 import { Me } from './pages/Me';
 import { NoAccess } from './pages/NoAccess';
@@ -199,6 +200,7 @@ function Shell() {
   else if (admin && top === '/apps') page = <Apps />;
   // Run history (/automations/runs) is the next release; until then its links land on the list.
   else if (admin && (path === '/automations' || path === '/automations/runs')) page = <Automations />;
+  else if (admin && path === '/automations/recipes') page = <Recipes />;
   else if (admin && (path === '/automations/new' || automation?.id?.startsWith('aut_'))) page = <Automations open={automation!.id} />;
   else if (admin && top === '/business') page = <Business />;
   else if (admin && top === '/settings') page = <Settings />;

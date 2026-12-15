@@ -324,7 +324,7 @@ Done when:
 
 Goal: owners switch on the common joins with one click, see what they'll do first, and never get duplicates with apps' own links.
 
-- [ ] Recipe definitions in the hub (§6.5), offered only when their apps are installed:
+- [x] Recipe definitions in the hub (§6.5), offered only when their apps are installed:
   - Website sale
   - New booking
   - Booking paid
@@ -332,10 +332,10 @@ Goal: owners switch on the common joins with one click, see what they'll do firs
   - Unsubscribe everywhere
   - New member and Course completed, once Members exists
   - Until Contact exists, the Contact steps are left out and recipes match people by email
-- [ ] Preview before switching on: the recipe runs against a sample event in a dry run, and the screen shows what each app would do
-- [ ] Switching on creates an ordinary automation the owner can edit, marked with its recipe
-- [ ] Direct links: when a recipe overlaps an app's own link (e.g. Forms' "add to Campaign list"), the hub offers to switch the link off in the app. The app shows its link with a note that a hub automation does the same job
-- [ ] Setup checklist gains "Connect your apps" once two apps are installed
+- [x] Preview before switching on: the recipe runs against a sample event in a dry run, and the screen shows what each app would do
+- [x] Switching on creates an ordinary automation the owner can edit, marked with its recipe
+- [x] Direct links: when a recipe overlaps an app's own link (e.g. Forms' "add to Campaign list"), the hub offers to switch the link off in the app. The app shows its link with a note that a hub automation does the same job
+- [x] Setup checklist gains "Connect your apps" once two apps are installed
 
 Done when:
 - "Website sale" with Ledger and Campaign turns a paid online invoice into a branded receipt and a subscriber, once each, including when Ledger's `invoice.paid` is sent twice;

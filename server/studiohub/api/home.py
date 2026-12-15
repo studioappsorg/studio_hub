@@ -239,6 +239,17 @@ def setup_checklist(settings: Settings, conn: sqlite3.Connection, account_id: st
             "done": _value(conn, "SELECT 1 FROM account_apps WHERE account_id = ? LIMIT 1", account_id) == 1,
         }
     )
+    installed = _value(conn, "SELECT COUNT(*) FROM account_apps WHERE account_id = ?", account_id)
+    if installed >= 2:
+        steps.append(
+            {
+                "key": "connect",
+                "label": "Connect your apps",
+                "href": "/automations/recipes",
+                "done": _value(conn, "SELECT 1 FROM automations WHERE account_id = ? LIMIT 1", account_id)
+                == 1,
+            }
+        )
     steps.append(
         {
             "key": "team",

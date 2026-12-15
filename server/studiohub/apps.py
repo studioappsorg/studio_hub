@@ -149,6 +149,10 @@ class Manifest(BaseModel):
     customer_paths: Annotated[list[str], Field(default_factory=list, max_length=50)]
     """Paths under the app for the business's customers (members, people booking), not staff."""
 
+    links: bool = False
+    """The app has links of its own that can do a hub recipe's job (recipes.py): it answers
+    `GET /_studio/accounts/{account}/links` and `POST …/links/{id}`."""
+
     demo: DemoDecl | None = None
     """Set when the app can load the sample business (README "Demo accounts")."""
     demo_module: bool = False

@@ -343,3 +343,15 @@ details.advanced .btn { margin-top: 6px; }
 /* Your account and Appearance, in the bar's box. */
 .content.boxed { max-width: none; margin: 0; padding: 4px 22px 22px; }
 .boxed .card { width: 100%; max-width: none; }
+
+/* Recipes (F7) */
+.recipe-list { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.recipe { display: flex; flex-direction: column; gap: 6px; padding: 16px; background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: var(--radius); }
+.recipe.is-unavailable { opacity: .7; }
+.recipe__apps { display: flex; flex-wrap: wrap; gap: 4px; }
+.recipe__name { font-size: 1.05rem; margin: 4px 0 0; }
+.recipe p { margin: 0; }
+.recipe__made { display: inline-flex; gap: 6px; align-items: center; margin-right: 12px; }
+.recipe__end { margin-top: auto; padding-top: 8px; }
+.recipe__steps { padding-left: 20px; }
+.recipe__steps pre { white-space: pre-wrap; word-break: break-word; margin: 4px 0 10px; }

@@ -73,7 +73,7 @@ def test_items_for_owners_and_admins(
     steps = {s["key"]: s["done"] for s in body["checklist"]}
     assert steps == {
         "business": False, "email": False,
-        "first-app": True, "team": True, "backups": True,
+        "first-app": True, "connect": False, "team": True, "backups": True,
     }  # fmt: skip
 
 
@@ -93,6 +93,17 @@ def test_checklist_goes_once_everything_is_done(
     client.post("/_hub/users", json={"email": "bo@example.com"}, headers=with_apps)
     client.post("/_hub/backups", headers=with_apps)
     client.put("/_hub/account/settings/profile", json={"business_name": "Acme"}, headers=with_apps)
+    assert [s["key"] for s in attention(client)["checklist"] if not s["done"]] == ["connect"]
+    conn = connect(settings.database_path)
+    with transaction(conn):  # an automation joins two apps
+        account = conn.execute("SELECT id FROM accounts").fetchone()["id"]
+        conn.execute(
+            "INSERT INTO automations (id, account_id, name, trigger_app, trigger_event, created_at,"
+            " updated_at)"
+            " VALUES (?, ?, 'x', 'a', 'b', ?, ?)",
+            (new_id("automation"), account, now(), now()),
+        )
+    conn.close()
     assert attention(client)["checklist"] == []
 
 

@@ -13,8 +13,55 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 | F3 | Health, logs, backups and server settings (hub 0.5.0, Ledger 0.12.0) | Released; real-server checks to go |
 | F4 | Live Home: figures, activity, needs attention (hub 0.6.0, all five apps) | Released; real-server checks to go |
 | F5 | Search everywhere (hub 0.7.0, all five apps) | Released; real-server checks to go |
-| F6 | Automations engine (hub 0.8.0, all five apps) | Release 1 of 4 built: the hub's engine |
-| F7–F10 | | Not started |
+| F6 | Automations engine (hub 0.8.0, all five apps) | Engine, apps and screen released; run history screen to go |
+| F7 | Recipes (hub 0.15.0, Ledger, Forms) | Hub built; Ledger `source` and Forms links next |
+| F8–F10 | | Not started |
+
+### F7: recipes (hub 0.15.0, 16 Dec)
+
+The plan numbered F7 hub 0.9.0; the hub had moved on to 0.14.0, so F7 is 0.15.0.
+
+- **Seven recipes** in `recipes.py`: Website sale, New booking, Booking paid, Form answer to
+  contact, Unsubscribe everywhere, New member, Course completed. Each is offered only when its
+  apps are installed *and* declare the events and actions it uses, so an older app is never handed
+  a step it can't take; otherwise the screen says what's missing ("Needs Campaign", "Ledger needs
+  updating"). Contact steps are left out without Contact, and people are matched by email.
+  A receipt goes through Campaign's `notification.send` when Campaign is there, and Ledger's own
+  `invoice.send` when it isn't.
+- **Questions first** where a recipe needs them (Form answer to contact: which form, which list).
+  Recipes with questions can be switched on more than once (one per form); others once.
+- **Preview** (`POST /_hub/automations/recipes/{id}/preview`): the automation it would make, the
+  dry run with the trigger's example, and any of the apps' own links that already do the job.
+  Nothing is called or sent.
+- **Switching on** (`POST /_hub/automations/recipes/{id}`) saves an ordinary automation through the
+  same checks, marked with `recipe`, which can be changed like any other.
+- **Apps' own links** (design §6.8): an app with `links: true` in its manifest answers
+  `GET /_studio/accounts/{a}/links` and `POST …/links/{id}` (`on`, `covered_by`). When a recipe is
+  switched on the hub tells each matching link that an automation does its job, and switches it
+  off if the owner ticked it (ticked by default). An app that can't be reached keeps its link, and
+  the owner is told.
+- **Website sale and Booking paid** split on `source.app` in Ledger's `invoice.paid`, so one
+  invoice never gets two receipts. Ledger has to send `source` for this (next).
+- **Setup checklist:** "Connect your apps" once two apps are installed, done when there's an
+  automation.
+- **Screen:** Automations > Recipes (`/automations/recipes`), also offered on the empty list.
+
+**Different from the plan**
+- **Website sale doesn't subscribe the buyer to a list.** Ledger's `invoice.paid` doesn't say
+  whether the buyer opted in, and adding buyers without consent isn't allowed. It sends the
+  receipt and adds the buyer to Contact. A subscribe step can come back once a sale carries the
+  buyer's opt-in.
+- **New booking doesn't create a Ledger invoice.** `booking.created` carries no price. It adds the
+  customer to Contact with a note.
+- **New member doesn't add to a Groups group or enrol in a Campaign series:** neither exists yet.
+- **Form answer to contact** runs only for answers with the consent box ticked (conditions apply to
+  the whole automation), matching what Forms' own link does.
+- **Asks are typed ids** (frm_…, lst_…) for now. Choosing from a list needs the apps to offer
+  their forms and lists to the hub.
+
+**Tested:** 11 new server tests (`test_f7.py`), including both "Done when" checks that apply:
+one receipt when `invoice.paid` arrives twice, and Forms' link switched off once the owner agrees
+(and left on, but told, when they don't). Ruff, mypy, the web app's types, tests and build are clean.
 
 ### StudioHub 0.9.11: the Studio Apps logo in colour (10 Dec)
 
