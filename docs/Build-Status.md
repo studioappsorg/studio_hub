@@ -16,8 +16,52 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 | F6 | Automations engine (hub 0.8.0, all five apps) | Engine, apps and screen released; run history screen to go |
 | F7 | Recipes (hub 0.15.0, Ledger 0.21.0, Forms 0.18.0) | Released |
 | F8 | Teams (hub 0.16.0) | Released |
-| F9 | Two-step sign-in and passkeys (hub 0.17.0, studioapps-common 0.5.0) | Hub built; Campaign's own login next |
-| F10 | | Not started |
+| F9 | Two-step sign-in and passkeys (hub 0.17.0, studioapps-common 0.5.0, Campaign 0.18.0) | Released |
+| F10 | Customer sign-in (hub 0.18.0, studioapps-common 0.6.0) | Customer sign-in built; Contact hooks, `people.list` and Bookings' move to it still to do |
+
+### F10, part 1: one customer sign-in (hub 0.18.0, studioapps-common 0.6.0, 16 Dec)
+
+- **studioapps-common 0.6.0, `studioapps.customers`:** customer accounts in their own tables
+  (`customers`, `customer_sessions`, `customer_links`, `customer_factors`), never staff, each in a
+  `realm` ("" when an app runs it standalone; the account's id in the hub). Magic links by email
+  (which also make the account, and are how a forgotten password is recovered), passwords (scrypt),
+  passkeys, 30-day sessions holding only token hashes, `next` only ever a path on the same site.
+  `export_customers()` / `import_customers()` (format `studioapps-customers/1`) carry password
+  hashes and passkeys, merging by email; a dry run is the owner's summary. `customers.pages` is the
+  branded sign-in page, plain HTML. The plan numbered this common 0.4.0.
+- **Hub:** the account's customer store (migration 020) and its sign-in at
+  `/_hub/customer/sign-in`, branded from Business > Branding (business name, accent colour, logo),
+  with its own cookie (`studio_customer`). Leave the password blank to get a link by email.
+  `/_hub/customer/link/{token}`, `/_hub/customer/sign-out`, and `GET /_hub/customer/me` (who, and
+  their security token). Attempts are throttled like staff sign-in, and links count against the
+  address so nobody can flood inboxes.
+- **Gateway:** on an app's `customer_paths` every request goes through, with
+  `X-Studio-Customer`, `-Customer-Email`, `-Customer-Name` and `-Customer-Csrf` when a customer of
+  *this* account is signed in, and empty when not, so apps can show public pages to anyone (Groups'
+  public groups) and send others to the sign-in page. A signed-in customer's changes need their
+  token, as staff changes need theirs. Staff and customer sessions never cross: a customer cookie
+  opens no staff page, and a staff session makes nobody a customer. These headers are in
+  `gateway.HEADERS`, so the Caddyfile copies them.
+- **Joining:** `POST /_hub/customers/import/{slug}` (owner; `?dry_run=true` for the summary first)
+  takes an app's own customers from its `GET /_studio/accounts/{a}/customers/export`, merging by
+  email and keeping passwords and passkeys.
+- **Reserved names:** contact, members, groups, bookings, pages, campaign, customer(s).
+- New dependency: `python-multipart`, for the sign-in form.
+
+**Tested:** 5 new server tests (`test_f10.py`): a link signs a customer in and the gateway says
+who they are (and only then); their changes need their token; a customer session opens no staff
+page and a staff session makes no customer; passwords, the wrong one, and an off-site `next`
+refused; an app's customers joining with their passwords. Plus the library's own tests.
+
+**Still to do in F10 (part 2):**
+1. **Contact hooks:** "Bring in existing contacts" running `people.list` in each app and upserting
+   into Contact, and the shared Person shape. Recipes already take their Contact steps when Contact
+   is installed (F7).
+2. **`people.list`** in Campaign, Ledger, Forms, Bookings and Pages, and `contact_id` on each app's
+   customers once known.
+3. **Bookings** moves its customer bookings to `studioapps.customers`, standalone and behind the
+   hub, with `customer_paths` and a `customers/export` for joining: the plan's "Done when" for
+   customer sign-in. Members and Groups follow the same way.
 
 ### F9: two-step sign-in and passkeys (hub 0.17.0, studioapps-common 0.5.0, 16 Dec)
 

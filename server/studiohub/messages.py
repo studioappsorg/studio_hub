@@ -132,3 +132,19 @@ You now sign in to {account} with {new} instead of this address.
 If you weren't expecting this, tell the account's owner straight away.
 """,
     )
+
+
+def customer_link(*, to: str, account: str, link: str) -> Email:
+    """A customer's sign-in link (F10): also how they join, and how they get back in."""
+    return Email(
+        to=to,
+        subject=f"Sign in to {account}",
+        text=f"""Hi,
+
+Here's your link to sign in to {account}:
+
+{link}
+
+It works once, for 30 minutes. If you didn't ask for it, you can ignore this email.
+""",
+    )

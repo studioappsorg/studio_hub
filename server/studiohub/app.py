@@ -22,6 +22,7 @@ from .api import (
     backups,
     bar,
     business,
+    customers,
     gateway,
     health,
     history,
@@ -124,6 +125,7 @@ def create_app(
         automations,
         teams,
         twostep,
+        customers,
     )
     for module in modules:
         hub.include_router(module.router)
