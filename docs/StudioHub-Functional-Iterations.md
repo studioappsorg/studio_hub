@@ -350,15 +350,15 @@ Done when:
 
 Goal: give a group of people the same apps in one go.
 
-- [ ] Tables: `teams`, `team_members`, `team_grants`
-- [ ] Effective role: the highest of the direct role and every team's role, by manifest order. This is pushed to apps like any access change
-- [ ] **People screens:**
+- [x] Tables: `teams`, `team_members`, `team_grants`
+- [x] Effective role: the highest of the direct role and every team's role, by manifest order. This is pushed to apps like any access change
+- [x] **People screens:**
   - a Teams tab
   - a team page with its apps and roles and its people
   - each person's page shows where each role comes from ("Ledger: Bookkeeper, from team Accounts")
-- [ ] Invites can add the new person to teams
-- [ ] History records team changes
-- [ ] Search finds teams
+- [x] Invites can add the new person to teams
+- [x] History records team changes
+- [x] Search finds teams
 
 Done when:
 - adding a person to a team gives them its apps within seconds;

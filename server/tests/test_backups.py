@@ -137,7 +137,10 @@ def test_done_when_an_export_imports_into_a_second_hub(
 ) -> None:
     write_app_data(settings, ["Regulars", "VIPs"])
     bo = {"email": "bo@example.com", "name": "Bo", "grants": [{"app": "mail", "role": "editor"}]}
-    client.post("/_hub/users", json=bo, headers=with_apps)
+    made = client.post("/_hub/users", json=bo, headers=with_apps).json()
+    team = client.post("/_hub/teams", json={"name": "Front desk"}, headers=with_apps).json()  # F8
+    client.put(f"/_hub/teams/{team['id']}/apps/mail", json={"role": "owner"}, headers=with_apps)
+    client.put(f"/_hub/teams/{team['id']}/people", json={"people": [made["id"]]}, headers=with_apps)
     accept_invite(client, mailer, "bo@example.com", "bo's good password")
     sign_in(client, OWNER["email"], OWNER["password"])
     response = client.get("/_hub/account/export")
@@ -148,6 +151,12 @@ def test_done_when_an_export_imports_into_a_second_hub(
         manifest = json.loads(archive.read("account.json"))
     assert "data/mail/mailstudio.db" in names and "data/mail/assets/logo.png" in names
     assert {u["email"] for u in manifest["users"]} == {"ada@example.com", "bo@example.com"}
+    assert next(u for u in manifest["users"] if u["email"] == "bo@example.com")["grants"] == {
+        "mail": "editor"
+    }
+    assert manifest["teams"] == [
+        {"name": "Front desk", "description": "", "people": ["bo@example.com"], "apps": {"mail": "owner"}}
+    ]
 
     # A second hub, with MailStudio registered, takes the export.
     second = Settings(data_dir=tmp_path / "second", web_dir=settings.web_dir, run_jobs=False)
@@ -170,6 +179,13 @@ def test_done_when_an_export_imports_into_a_second_hub(
         bo = other.post("/_hub/login", json={"email": "bo@example.com", "password": "bo's good password"})
         assert bo.status_code == 200
         assert [a["slug"] for a in other.get("/_hub/me/apps").json()["data"]] == ["mail"]
+        check = connect(second.database_path)
+        roles = check.execute(
+            "SELECT g.role, g.direct_role FROM grants g JOIN users u ON u.id = g.user_id WHERE u.email = ?",
+            ("bo@example.com",),
+        ).fetchone()
+        check.close()
+        assert (roles["role"], roles["direct_role"]) == ("owner", "editor")  # the team came back too
     assert lists(dataclasses.replace(settings, data_dir=second.data_dir)) == ["Regulars", "VIPs"]
 
 

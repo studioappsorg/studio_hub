@@ -9,6 +9,7 @@ import { Tabs, type Tab } from '../tabs';
 import { Button, CopyText, describe, formatDate, Loading, Notice, PageHeader, useLoad } from '../ui';
 import { AdminAreas, loadBusiness, RoleNames, type BusinessView } from './Business';
 import { InviteUser } from './InviteUser';
+import { Teams } from './Teams';
 
 export const ROLE_NAMES = { owner: 'Owner', admin: 'Admin', user: 'User' } as const;
 
@@ -18,7 +19,7 @@ export function StatusBadge({ status }: { status: ManagedUser['status'] }) {
 }
 
 /** People, and what their roles are called and may change. */
-export function People() {
+export function People({ team }: { /** A team to open over the Teams tab, or "new". */ team?: string | undefined } = {}) {
   const { session } = useSession();
   const [loaded] = useLoad(loadBusiness);
   const [view, setView] = useState<BusinessView | null>(null);
@@ -30,6 +31,7 @@ export function People() {
   const [added, setAdded] = useState<(ManagedUser & { email_problem: string | null }) | null>(null);
   const tabs: Tab[] = [
     ['/people', 'People', () => <Users added={added} />],
+    ['/people/teams', 'Teams', () => <Teams open={team} />],
     ['/people/roles', 'Role names', () => <Loading result={loaded}>{() => view && <RoleNames view={view} setView={setView} />}</Loading>],
   ];
   if (session.user.role === 'owner')

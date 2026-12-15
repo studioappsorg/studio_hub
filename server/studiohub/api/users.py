@@ -12,7 +12,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Request
 from pydantic import BeforeValidator, EmailStr, Field
 
-from .. import accounts, apps, audit, imports, jobs, links, messages
+from .. import accounts, apps, audit, imports, jobs, links, messages, teams
 from ..config import Settings
 from ..db import transaction
 from ..deps import Admin, Db
@@ -38,6 +38,8 @@ class Invite(Strict):
     name: Annotated[str, Field(max_length=200)] = ""
     role: AssignableRole = "user"
     grants: Annotated[list[GrantIn], Field(default_factory=list, max_length=50)]
+    teams: Annotated[list[Annotated[str, Field(max_length=40)]], Field(default_factory=list, max_length=50)]
+    """Teams to put them in (F8): they get each team's apps."""
 
 
 class UserPatch(Strict):
@@ -55,6 +57,10 @@ class GrantRole(Strict):
 def _user_body(conn: sqlite3.Connection, row: sqlite3.Row) -> dict[str, Any]:
     body = accounts.public_user(row)
     body["grants"] = apps.grants_for_user(conn, row["id"])
+    body["grant_sources"] = {
+        k: v for k, v in apps.role_sources(conn, row["id"]).items() if k in body["grants"]
+    }
+    body["teams"] = teams.of_user(conn, row["id"])
     body["moved_from"] = imports.pending_for(conn, row["id"])
     return body
 
@@ -159,6 +165,13 @@ def invite(body: Invite, request: Request, conn: Db, admin: Admin) -> dict[str, 
                 apps.set_grant(conn, user_id, _app(conn, admin.account_id, grant.app), grant.role)
             except ValueError as exc:
                 raise ProblemError(422, "unknown-role", "That role doesn't exist", str(exc)) from exc
+        joined = []
+        for team_id in body.teams:
+            team = teams.get(conn, admin.account_id, team_id)
+            if team is None:
+                raise not_found("Team", team_id)
+            teams.add_member(conn, team, user_id)
+            joined.append(team["name"])
         audit.record(
             conn,
             account_id=admin.account_id,
@@ -168,7 +181,7 @@ def invite(body: Invite, request: Request, conn: Db, admin: Admin) -> dict[str, 
             summary=f"Invited {email} as {ROLE_WORDS[body.role]}",
             target_type="user",
             target_id=user_id,
-            details={"role": body.role, "apps": {g.app: g.role for g in body.grants}},
+            details={"role": body.role, "apps": {g.app: g.role for g in body.grants}, "teams": joined},
             request=request,
         )
     user = accounts.get_user(conn, user_id)

@@ -31,6 +31,7 @@ from .api import (
     server_settings,
     setup_wizard,
     system,
+    teams,
     users,
 )
 from .config import Settings
@@ -120,6 +121,7 @@ def create_app(
         health,
         server_settings,
         automations,
+        teams,
     )
     for module in modules:
         hub.include_router(module.router)

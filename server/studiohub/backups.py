@@ -23,7 +23,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from . import accounts, apps, business, jobs, usernames, walls
+from . import accounts, apps, business, jobs, teams, usernames, walls
 from .config import Settings
 from .db import now, transaction
 from .ids import new_id
@@ -259,8 +259,13 @@ def export(settings: Settings, conn: sqlite3.Connection, account: sqlite3.Row) -
         "settings": business.values(conn, account["id"]),
         "users": [
             {**{k: p[k] for k in ("id", "email", "name", "password_hash", "status", "created_at", "role")},
-             "grants": apps.grants_for_user(conn, p["id"])}
+             "grants": _direct_grants(conn, p["id"])}
             for p in people
+        ],
+        "teams": [
+            {"name": t["name"], "description": t["description"], "people": [x["email"] for x in t["people"]],
+             "apps": {a["slug"]: a["role"] for a in t["apps"]}}
+            for t in teams.listing(conn, account["id"])
         ],
     }  # fmt: skip
     staging = settings.hub_dir / "tmp" / f"export-{new_id('backup')}"
@@ -335,7 +340,39 @@ def import_account(
         for slug in manifest["apps"]:
             if slug in installed:
                 apps.enable(conn, account_id, installed[slug]["id"])
+        _restore_teams(conn, account_id, installed, manifest.get("teams") or [])
     return name
+
+
+def _direct_grants(conn: sqlite3.Connection, user_id: str) -> dict[str, str]:
+    """The roles given to the person directly (teams are exported on their own, F8)."""
+    granted = apps.grants_for_user(conn, user_id)
+    sources = apps.role_sources(conn, user_id)
+    return {
+        slug: next(s["role"] for s in sources[slug] if s["from"] == "direct")
+        for slug in granted
+        if any(s["from"] == "direct" for s in sources.get(slug, []))
+    }
+
+
+def _restore_teams(
+    conn: sqlite3.Connection, account_id: str, installed: dict[str, sqlite3.Row], saved: list[dict[str, Any]]
+) -> None:
+    by_email = {
+        r["email"]: r["id"]
+        for r in conn.execute("SELECT id, email FROM users WHERE account_id = ?", (account_id,))
+    }
+    for t in saved:
+        try:
+            team_id = teams.create(conn, account_id, str(t["name"]), str(t.get("description") or ""))
+        except (teams.TeamProblem, KeyError):
+            continue
+        team = teams.get(conn, account_id, team_id)
+        assert team is not None
+        for slug, role in (t.get("apps") or {}).items():
+            if slug in installed and role in apps.manifest_of(installed[slug]).role_ids():
+                teams.set_app(conn, team, installed[slug], role)
+        teams.set_members(conn, team, [by_email[e] for e in t.get("people") or [] if e in by_email])
 
 
 # ---------------------------------------------------------------------------

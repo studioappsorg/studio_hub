@@ -39,6 +39,7 @@ SCREENS: list[tuple[str, str, str, bool, str]] = [
     ("People", "/people", "admin", False, "users team invite members roles access"),
     ("Add someone", "/people/new", "admin", False, "invite person user team member"),
     ("Role names", "/people/roles", "admin", False, "roles names"),
+    ("Teams", "/people/teams", "admin", False, "teams groups departments"),
     ("Apps", "/apps", "admin", False, "running health log"),
     ("Add or update apps", "/apps/add", "owner", True, "install remove update catalog version"),
     ("Automations", "/automations", "admin", False, "when then steps"),
@@ -92,6 +93,18 @@ def hub_results(settings: Settings, conn: sqlite3.Connection, person: Any, q: st
                 {"type": "person", "title": row["name"] or row["email"],
                  "subtitle": f"{row['email']} · {role}", "link": f"/people/{row['id']}"}
             )  # fmt: skip
+        for row in conn.execute(
+            "SELECT id, name FROM teams WHERE account_id = ? AND lower(name) LIKE ? ORDER BY name LIMIT 3",
+            (person.account_id, like),
+        ).fetchall():
+            results.append(
+                {
+                    "type": "team",
+                    "title": row["name"],
+                    "subtitle": "Team",
+                    "link": f"/people/teams/{row['id']}",
+                }
+            )
     return results[:LIMIT]
 
 
