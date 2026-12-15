@@ -192,10 +192,12 @@ function Shell() {
   const top = `/${path.split('/')[1]}`;
   const person = match('/people/:id', path);
   const automation = match('/automations/:id', path);
+  const teamPage = match('/people/teams/:id', path);
   if (path === '/') page = <Dashboard />;
   else if (top === '/me') page = <Me />;
   else if (path === '/no-access') page = <NoAccess />;
-  else if (admin && ['/people', '/people/new', '/people/roles', '/people/admins'].includes(path)) page = <People />;
+  else if (admin && ['/people', '/people/new', '/people/roles', '/people/admins', '/people/teams'].includes(path)) page = <People />;
+  else if (admin && teamPage) page = <People team={teamPage.id} />;
   else if (admin && person) page = <UserDetail id={person.id!} />;
   else if (admin && top === '/apps') page = <Apps />;
   // Run history (/automations/runs) is the next release; until then its links land on the list.

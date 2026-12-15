@@ -14,8 +14,35 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 | F4 | Live Home: figures, activity, needs attention (hub 0.6.0, all five apps) | Released; real-server checks to go |
 | F5 | Search everywhere (hub 0.7.0, all five apps) | Released; real-server checks to go |
 | F6 | Automations engine (hub 0.8.0, all five apps) | Engine, apps and screen released; run history screen to go |
-| F7 | Recipes (hub 0.15.0, Ledger, Forms) | Hub built; Ledger `source` and Forms links next |
-| F8–F10 | | Not started |
+| F7 | Recipes (hub 0.15.0, Ledger 0.21.0, Forms 0.18.0) | Released |
+| F8 | Teams (hub 0.16.0) | Built |
+| F9–F10 | | Not started |
+
+### F8: teams (hub 0.16.0, 16 Dec)
+
+- **Tables** `teams`, `team_members`, `team_grants` (migration 018). `grants` stays what the gateway
+  and every app read, so nothing else changed: each row is now the person's *effective* role,
+  with `direct_role` keeping the role given to them directly (NULL when only a team gives it).
+- **Effective role:** the highest of the direct role and every team's role, by the order the app's
+  manifest lists its roles (first is highest). `apps.recompute()` works it out whenever a direct
+  role, a team's people or a team's apps change, and changes are pushed to the apps as user jobs,
+  like any access change, so they apply within seconds. Taking a direct role away leaves a team's;
+  leaving a team leaves the direct role and other teams'.
+- **API** (owners and admins): `GET/POST /_hub/teams`, `GET/PUT/DELETE /_hub/teams/{id}`,
+  `PUT /_hub/teams/{id}/people`, `PUT/DELETE /_hub/teams/{id}/apps/{slug}`. Only the owner can put
+  the owner or another admin in or out of a team. Team names are unique in an account.
+- **People > Teams:** each team's people and apps; a box to make or change one (name, apps with a
+  role each, people), and to delete it. A person's page lists their teams and where each role comes
+  from ("Ledger: Bookkeeper, from team Accounts").
+- **Invites** can put the new person in teams (`teams` on `POST /_hub/users`).
+- **History** records team changes under Access; **search** finds teams and the Teams screen.
+- **Account exports** carry teams, and people's direct roles rather than effective ones, so an
+  import brings both back.
+- **Roles an app drops** in a new version fall back to its default role in teams too.
+
+**Tested:** 8 new server tests (`test_f8.py`), including the three "Done when" checks (a team's
+apps given and pushed at once; removing someone keeps what they have directly or from another
+team; two teams give the higher role), plus teams round-tripping through an export and import.
 
 ### F7: recipes (hub 0.15.0, 16 Dec)
 

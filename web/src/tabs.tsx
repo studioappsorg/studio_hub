@@ -13,7 +13,9 @@ export type Tab = [href: string, label: string, render: () => ComponentChildren]
 export function Tabs({ label, tabs }: { label: string; tabs: Tab[] }) {
   const address = useAddress();
   const path = address.split('?')[0];
-  const here = (tabs.find(([href]) => href === address) ?? tabs.find(([href]) => href === path) ?? tabs[0]!)[0];
+  // A page inside a tab (/people/teams/<id>) stays in that tab: the longest tab address it starts with.
+  const inside = tabs.filter(([href]) => path.startsWith(`${href}/`)).sort((a, b) => b[0].length - a[0].length)[0];
+  const here = (tabs.find(([href]) => href === address) ?? tabs.find(([href]) => href === path) ?? inside ?? tabs[0]!)[0];
   const opened = useRef(new Set<string>());
   opened.current.add(here);
   // Two tabs can have a field with the same label, so the same id. Each label is around its own

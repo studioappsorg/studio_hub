@@ -32,6 +32,7 @@ PREFIXES: Final = {
     "notice": "ntc",
     "demo": "dmo",
     "address": "adr",
+    "team": "team",
 }
 
 

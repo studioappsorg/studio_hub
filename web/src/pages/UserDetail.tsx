@@ -201,15 +201,26 @@ function PersonGlance({ user, apps }: { user: ManagedUser; apps: App[] }) {
         <div><dt>Status</dt><dd>{user.status === 'active' ? 'Can sign in' : user.status === 'invited' ? 'Invited' : 'Suspended'}</dd></div>
         <div><dt>Last signed in</dt><dd>{formatDate(user.last_login_at)}</dd></div>
         <div><dt>Apps</dt><dd>{granted.length || 'None'}</dd></div>
+        {(user.teams?.length ?? 0) > 0 && (
+          <div><dt>Teams</dt><dd>{user.teams!.map((t) => <Link key={t.id} href={`/people/teams/${t.id}`}>{t.name} </Link>)}</dd></div>
+        )}
       </dl>
       {granted.length > 0 && (
         <ul class="plain-list small">
-          {granted.map(([slug, role]) => (
-            <li key={slug}>
-              <span>{names[slug]?.name ?? slug}</span>
-              <span class="muted">{names[slug]?.roles.find((r) => r.id === role)?.name ?? role}</span>
-            </li>
-          ))}
+          {granted.map(([slug, role]) => {
+            const roleName = (id: string) => names[slug]?.roles.find((r) => r.id === id)?.name ?? id;
+            const from = (user.grant_sources?.[slug] ?? []).filter((s) => s.role === role);
+            const where = from.map((s) => (s.from === 'team' ? `from team ${s.team?.name ?? ''}` : 'given directly'));
+            return (
+              <li key={slug}>
+                <span>{names[slug]?.name ?? slug}</span>
+                <span class="muted">
+                  {roleName(role)}
+                  {where.length > 0 && `, ${where.join(' and ')}`}
+                </span>
+              </li>
+            );
+          })}
         </ul>
       )}
     </>

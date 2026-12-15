@@ -217,8 +217,17 @@ def register(conn: sqlite3.Connection, manifest: Manifest, upstream: str) -> str
         app_id: str = existing["id"]
         # A role the new version dropped falls back to its default role, so nobody silently loses access.
         roles = manifest.role_ids()
+        marks = ",".join("?" * len(roles))
         conn.execute(
-            f"UPDATE grants SET role = ? WHERE app_id = ? AND role NOT IN ({','.join('?' * len(roles))})",
+            f"UPDATE grants SET role = ? WHERE app_id = ? AND role NOT IN ({marks})",
+            (manifest.default_role, app_id, *roles),
+        )
+        conn.execute(
+            f"UPDATE grants SET direct_role = ? WHERE app_id = ? AND direct_role NOT IN ({marks})",
+            (manifest.default_role, app_id, *roles),
+        )
+        conn.execute(
+            f"UPDATE team_grants SET role = ? WHERE app_id = ? AND role NOT IN ({marks})",
             (manifest.default_role, app_id, *roles),
         )
         if manifest.uses_settings and not existing_manifest.uses_settings:
@@ -327,14 +336,81 @@ def grants_for_user(conn: sqlite3.Connection, user_id: str) -> dict[str, str]:
 
 
 def set_grant(conn: sqlite3.Connection, user_id: str, app: sqlite3.Row, role: str) -> None:
+    """Give the person this role directly. Their effective role is the higher of it and any
+    team's (F8)."""
     if role not in manifest_of(app).role_ids():
         raise ValueError(f"{app['name']} has no role {role!r}")
     conn.execute(
-        "INSERT INTO grants (user_id, app_id, role, created_at) VALUES (?, ?, ?, ?)"
-        " ON CONFLICT (user_id, app_id) DO UPDATE SET role = excluded.role",
-        (user_id, app["id"], role, now()),
+        "INSERT INTO grants (user_id, app_id, role, direct_role, created_at) VALUES (?, ?, ?, ?, ?)"
+        " ON CONFLICT (user_id, app_id) DO UPDATE SET direct_role = excluded.direct_role",
+        (user_id, app["id"], role, role, now()),
     )
+    recompute(conn, user_id, app)
 
 
 def remove_grant(conn: sqlite3.Connection, user_id: str, app_id: str) -> None:
-    conn.execute("DELETE FROM grants WHERE user_id = ? AND app_id = ?", (user_id, app_id))
+    """Take away the role given directly. A team can still give the app (F8)."""
+    conn.execute("UPDATE grants SET direct_role = NULL WHERE user_id = ? AND app_id = ?", (user_id, app_id))
+    app = conn.execute("SELECT * FROM apps WHERE id = ?", (app_id,)).fetchone()
+    if app is None:
+        conn.execute("DELETE FROM grants WHERE user_id = ? AND app_id = ?", (user_id, app_id))
+        return
+    recompute(conn, user_id, app)
+
+
+def highest(app: sqlite3.Row, roles: list[str]) -> str | None:
+    """The highest of these roles, by the order the app's manifest lists them (first is highest)."""
+    order = manifest_of(app).role_ids()
+    known = [r for r in roles if r in order]
+    return min(known, key=order.index) if known else None
+
+
+def recompute(conn: sqlite3.Connection, user_id: str, app: sqlite3.Row) -> str | None:
+    """Set the person's effective role in the app from their direct role and their teams'.
+    Returns it, or None when they no longer have the app."""
+    row = conn.execute(
+        "SELECT direct_role FROM grants WHERE user_id = ? AND app_id = ?", (user_id, app["id"])
+    ).fetchone()
+    roles = [row["direct_role"]] if row is not None and row["direct_role"] else []
+    roles += [
+        r["role"]
+        for r in conn.execute(
+            "SELECT tg.role FROM team_grants tg JOIN team_members tm ON tm.team_id = tg.team_id"
+            " WHERE tm.user_id = ? AND tg.app_id = ?",
+            (user_id, app["id"]),
+        )
+    ]
+    effective = highest(app, roles)
+    if effective is None:
+        conn.execute("DELETE FROM grants WHERE user_id = ? AND app_id = ?", (user_id, app["id"]))
+    elif row is None:
+        conn.execute(
+            "INSERT INTO grants (user_id, app_id, role, direct_role, created_at) VALUES (?, ?, ?, NULL, ?)",
+            (user_id, app["id"], effective, now()),
+        )
+    else:
+        conn.execute(
+            "UPDATE grants SET role = ? WHERE user_id = ? AND app_id = ?", (effective, user_id, app["id"])
+        )
+    return effective
+
+
+def role_sources(conn: sqlite3.Connection, user_id: str) -> dict[str, list[dict[str, Any]]]:
+    """{app slug: where each of the person's roles comes from}: directly, or from a team."""
+    out: dict[str, list[dict[str, Any]]] = {}
+    for r in conn.execute(
+        "SELECT a.slug, g.direct_role FROM grants g JOIN apps a ON a.id = g.app_id"
+        " WHERE g.user_id = ? AND g.direct_role IS NOT NULL",
+        (user_id,),
+    ):
+        out.setdefault(r["slug"], []).append({"role": r["direct_role"], "from": "direct"})
+    for r in conn.execute(
+        "SELECT a.slug, tg.role, t.id, t.name FROM team_grants tg"
+        " JOIN team_members tm ON tm.team_id = tg.team_id JOIN teams t ON t.id = tg.team_id"
+        " JOIN apps a ON a.id = tg.app_id WHERE tm.user_id = ? ORDER BY t.name",
+        (user_id,),
+    ):
+        out.setdefault(r["slug"], []).append(
+            {"role": r["role"], "from": "team", "team": {"id": r["id"], "name": r["name"]}}
+        )
+    return out

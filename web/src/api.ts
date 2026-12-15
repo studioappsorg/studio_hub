@@ -217,8 +217,29 @@ export interface App {
 }
 
 /** A user as an owner or admin sees them, with {app slug: role} for each app they can open. */
+/** A group of people given the same apps (F8). */
+export interface Team {
+  id: string;
+  name: string;
+  description: string;
+  people: Array<{ id: string; name: string; email: string }>;
+  apps: Array<{ slug: string; name: string; role: string; role_name: string }>;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Where one of a person's roles comes from: given directly, or from a team. */
+export interface GrantSource {
+  role: string;
+  from: 'direct' | 'team';
+  team?: { id: string; name: string };
+}
+
 export interface ManagedUser extends User {
   grants: Record<string, string>;
+  /** Where each app's role comes from, by app slug (F8). */
+  grant_sources?: Record<string, GrantSource[]>;
+  teams?: Array<{ id: string; name: string }>;
   /** Apps whose own login they had, while they still haven't chosen a StudioHub password. */
   moved_from: string[];
 }

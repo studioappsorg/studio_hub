@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
-import { api, type App, type ManagedUser } from '../api';
+import { api, type App, type ManagedUser, type Team } from '../api';
 import { useSession } from '../session';
-import { Button, Field, Loading, Notice, Select, useLoad, useSubmit } from '../ui';
+import { Button, Checkbox, Field, Loading, Notice, Select, useLoad, useSubmit } from '../ui';
 import { AppAccess } from './AppAccess';
 
 export type Added = ManagedUser & { email_problem: string | null };
@@ -14,12 +14,15 @@ export function InviteUser({ onDone }: { onDone: (user: Added) => void }) {
   const [name, setName] = useState('');
   const [role, setRole] = useState('user');
   const [grants, setGrants] = useState<Record<string, string>>({});
+  const [teams] = useLoad(() => api<{ data: Team[] }>('/teams'));
+  const [joined, setJoined] = useState<Set<string>>(new Set());
   const { busy, error, onSubmit } = useSubmit(async () => {
     const user = await api<Added>('/users', 'POST', {
       email,
       name,
       role,
       grants: Object.entries(grants).map(([app, r]) => ({ app, role: r })),
+      teams: [...joined],
     });
     onDone(user);
   });
@@ -62,6 +65,25 @@ export function InviteUser({ onDone }: { onDone: (user: Added) => void }) {
             )
           }
         </Loading>
+        {teams.state === 'ready' && teams.data.data.length > 0 && (
+          <>
+            <h2 class="card__title">Teams</h2>
+            {teams.data.data.map((t) => (
+              <Checkbox
+                key={t.id}
+                label={t.name}
+                hint={t.apps.map((a) => `${a.name} (${a.role_name})`).join(', ') || undefined}
+                checked={joined.has(t.id)}
+                onChecked={(on) => {
+                  const next = new Set(joined);
+                  if (on) next.add(t.id);
+                  else next.delete(t.id);
+                  setJoined(next);
+                }}
+              />
+            ))}
+          </>
+        )}
         <div class="row-actions row-actions--left">
           <Button type="submit" variant="primary" busy={busy}>
             Add and send the invite
