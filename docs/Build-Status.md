@@ -17,7 +17,7 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 | F7 | Recipes (hub 0.15.0, Ledger 0.21.0, Forms 0.18.0) | Released |
 | F8 | Teams (hub 0.16.0) | Released |
 | F9 | Two-step sign-in and passkeys (hub 0.17.0, studioapps-common 0.5.0, Campaign 0.18.0) | Released |
-| F10 | Customer sign-in (hub 0.18.0, studioapps-common 0.6.0) | Customer sign-in built; Contact hooks, `people.list` and Bookings' move to it still to do |
+| F10 | Contact hooks and customer sign-in (hub 0.18.0–0.19.0, studioapps-common 0.6.0, all five apps) | Released |
 
 ### F10, part 2: Bring in existing contacts (hub 0.19.0, 16 Dec)
 
@@ -71,13 +71,26 @@ who they are (and only then); their changes need their token; a customer session
 page and a staff session makes no customer; passwords, the wrong one, and an off-site `next`
 refused; an app's customers joining with their passwords. Plus the library's own tests.
 
-**Still to do in F10 (part 2):**
-1. ~~Contact hooks~~: hub 0.19.0 (above).
-2. **`people.list`** in Campaign, Ledger, Forms, Bookings and Pages, and `contact_id` on each app's
-   customers once known.
-3. **Bookings** moves its customer bookings to `studioapps.customers`, standalone and behind the
-   hub, with `customer_paths` and a `customers/export` for joining: the plan's "Done when" for
-   customer sign-in. Members and Groups follow the same way.
+**F10 in the apps (16 Dec):**
+- **`people.list`** in Campaign 0.19.0 (its contacts), Ledger 0.22.0 (every set of books' contacts,
+  merged by email), Forms 0.19.0 (everyone who answered with an email), Bookings 0.29.0 (the
+  team's customers) and Pages 0.35.0 (everyone who sent a message on any site; Pages' first
+  contract 2 action). **`people.link`** in Campaign, Ledger and Bookings, which keep the Contact id
+  (`hub_contact_id`); Forms and Pages keep no people, so they match by email.
+- **Bookings 0.29.0 moves to `studioapps.customers`:** customers sign in at `/my/` to see their
+  bookings, each linking to its private page to move or cancel. Standalone, Bookings runs the
+  library in its own file beside the account's database (`customer-sign-in.db`, so it never meets
+  the team's `customers` table): link or password. Behind StudioHub, `/my/` is a `customer_path`,
+  the gateway says who the customer is, and anyone else goes to the hub's customer sign-in.
+  `GET /_studio/accounts/{a}/customers/export` hands its customers to the hub with their passwords.
+  Tested: a customer signs in standalone by link, chooses a password, signs in with it and sees
+  their bookings; exported and taken into a hub realm, the same password works there; behind the
+  hub, /my/ shows the gateway's customer and sends others to the hub's sign-in.
+- Ledger's layouts test now reads PDF streams that end with extra bytes (newer fpdf2 output).
+
+**Not checked yet:** the "Done when" end to end on a real server (a Bookings customer signing in
+standalone, Bookings joining a hub, and the same customer signing in at the hub). Each part is
+tested on its own.
 
 ### F9: two-step sign-in and passkeys (hub 0.17.0, studioapps-common 0.5.0, 16 Dec)
 
