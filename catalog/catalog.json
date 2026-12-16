@@ -84,7 +84,7 @@
     "description": "Community groups for your customers: public news, private groups and paid course groups opened by Members, with posts, events from Bookings, moderation and email digests.",
     "version": "0.5.0",
     "min_hub": "0.18.0",
-    "image": "ghcr.io/studioappsorg/groups@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0",
+    "image": "ghcr.io/studioappsorg/groups@sha256:31a3f7451aa8cff68c12a61c3c470b71f67403e1d8d87ccd4ed1f801449080e5",
     "port": 8080,
     "env": {
       "GROUPS_BASE_URL": "{public_url}/{slug}"
