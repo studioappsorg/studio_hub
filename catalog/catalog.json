@@ -3,8 +3,8 @@
     "slug": "mail",
     "name": "Campaign",
     "description": "Email campaigns and newsletters: lists, a section editor, and sending through your provider.",
-    "version": "0.17.0",
-    "image": "ghcr.io/studioappsorg/campaign@sha256:25bf9f492b24cc2a76eea658d55eec0c9238ca69a73dfe596ce9e582bde74450",
+    "version": "0.19.0",
+    "image": "ghcr.io/studioappsorg/campaign@sha256:0a88e9fba8017bbeb94ea4518332bab02310c9226b9e70250a7895bf60bb74b9",
     "port": 8080,
     "env": {
       "CAMPAIGN_BASE_URL": "{public_url}/{slug}"
@@ -14,8 +14,8 @@
     "slug": "ledger",
     "name": "Ledger",
     "description": "Simple, free bookkeeping: quotes and invoices, bills, bank reconciliation, GST or sales tax, and clean books for your accountant.",
-    "version": "0.20.0",
-    "image": "ghcr.io/studioappsorg/ledger@sha256:d637c6b5b5d8475354dd3f1f0767c6f6dc1aec8419f5797d4bd8546b415add47",
+    "version": "0.22.0",
+    "image": "ghcr.io/studioappsorg/ledger@sha256:81f393fad04b82a8b9da2dfc8d46d7b1373dd39f447bdc8fd70925751da0958e",
     "port": 8080,
     "env": {
       "LEDGER_BASE_URL": "{public_url}/{slug}"
@@ -25,8 +25,8 @@
     "slug": "pages",
     "name": "Pages",
     "description": "Websites built from templates and sections: a blog, downloads, forms from Forms and newsletter signups from Campaign.",
-    "version": "0.34.0",
-    "image": "ghcr.io/studioappsorg/pages@sha256:8c30c4fcb68add06b490bfbea0570fec8d61f06d1144e1a26c76f4b942c85bc4",
+    "version": "0.35.0",
+    "image": "ghcr.io/studioappsorg/pages@sha256:f9e6eb0c8316039798961840995bad765ad2d7dd51bda1f3ab1afe8f94aef2c6",
     "port": 8080,
     "env": {
       "PAGES_BASE_URL": "{public_url}/{slug}"
@@ -36,9 +36,9 @@
     "slug": "bookings",
     "name": "Bookings",
     "description": "Appointment booking: booking pages customers use without an account, your team's hours and calendars, reminders, and no double bookings; and group classes with places, sessions, rooms and a weekly timetable customers book from. (Formerly Timekeeper.)",
-    "version": "0.28.0",
-    "min_hub": "0.12.0",
-    "image": "ghcr.io/studioappsorg/bookings@sha256:260d3df2296f7fa22d5b83802c44e35e3912867dcb354d49bd1c7785fa749d86",
+    "version": "0.29.0",
+    "min_hub": "0.18.0",
+    "image": "ghcr.io/studioappsorg/bookings@sha256:8ca89b7c7c1117d077ba88470ff13db759ba2791763e335fbd431bb37987dad6",
     "port": 8080,
     "env": {
       "BOOKINGS_BASE_URL": "{public_url}/{slug}"
@@ -48,8 +48,8 @@
     "slug": "forms",
     "name": "Forms",
     "description": "Forms for your website: quote requests, bookings and enquiries, with file uploads, an inbox of answers and emails to you and the sender.",
-    "version": "0.17.0",
-    "image": "ghcr.io/studioappsorg/forms@sha256:8c65772da6e8acf27f12941cbe8fd6604bb52587381f9112d4e340f578f5fd81",
+    "version": "0.19.0",
+    "image": "ghcr.io/studioappsorg/forms@sha256:0a112ae686230716ef88e52fcd70d9ec9ea7e3e99469f2125d9d6c5aba47642d",
     "port": 8080,
     "env": {
       "FORMS_BASE_URL": "{public_url}/{slug}"
@@ -129,8 +129,8 @@
     "slug": "_hub",
     "kind": "hub",
     "name": "StudioHub",
-    "version": "0.14.0",
-    "image": "ghcr.io/studioappsorg/studiohub@sha256:5a41cc8d3ac1ebe8a0b65644db2fbb969936463df3fe2a82beef9e07bb55595d",
-    "notes": "Apps can add and remove their own staff: Bookings adds and removes instructors on its Instructors page, and StudioHub sends the invite."
+    "version": "0.19.0",
+    "image": "ghcr.io/studioappsorg/studiohub@sha256:c45c90c61d1121b7e7bf45033bc08837e51fe73546345f9438fb9a894cf69e06",
+    "notes": "Recipes, teams, two-step sign-in and passkeys, one customer sign-in, and bringing everyone into Contact."
   }
 ]
