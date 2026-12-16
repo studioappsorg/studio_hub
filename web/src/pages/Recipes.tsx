@@ -3,6 +3,7 @@ import { api, type AutomationCatalog, type Recipe, type RecipePreview, type Save
 import { appOf, Flow, sentence } from '../automation';
 import { Modal } from '../modal';
 import { Link } from '../router';
+import { useSession } from '../session';
 import { Badge, Button, Checkbox, describe, Field, Loading, Notice, PageHeader, StatusDot, useLoad } from '../ui';
 
 /** Ready-made automations (design §6.5): see what one will do, then switch it on in one go. It
@@ -21,6 +22,7 @@ export function Recipes() {
         actions={<Link href="/automations" class="btn">Your automations</Link>}
       />
       <p class="muted">Common ways to join your apps together. Each one shows what it will do before you switch it on.</p>
+      <BringIn />
       {done && <Notice tone="success">{done}</Notice>}
       <Loading result={data}>
         {() => {
@@ -183,5 +185,50 @@ function RecipeBox({ recipe, catalog, onClose }: { recipe: Recipe; catalog: Auto
         )}
       </footer>
     </Modal>
+  );
+}
+
+
+interface BringInStatus {
+  contact_installed: boolean;
+  apps: Array<{ slug: string; name: string }>;
+  latest: {
+    status: 'running' | 'done' | 'failed';
+    counts: Record<string, { people: number; added: number; updated: number }>;
+    problems: string[];
+    finished_at: string | null;
+  } | null;
+}
+
+/** With Contact installed: bring everyone the other apps know into it, once (F10). */
+function BringIn() {
+  const { session } = useSession();
+  const [data, reload] = useLoad(() => api<BringInStatus>('/contacts/bring-in'));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (data.state !== 'ready' || !data.data.contact_installed || !data.data.apps.length) return null;
+  const { apps, latest } = data.data;
+  const total = latest ? Object.values(latest.counts).reduce((n, c) => n + c.added, 0) : 0;
+  return (
+    <section class="card">
+      <h2 class="card__title">Bring in existing contacts</h2>
+      <p>
+        Add everyone {apps.map((a) => a.name).join(', ')} already know{apps.length === 1 ? 's' : ''} to Contact, matched by
+        email. Nobody's details are overwritten, and it's safe to run again.
+      </p>
+      {error && <Notice tone="error">{error}</Notice>}
+      {latest?.status === 'running' && <Notice>Running… <Button onClick={reload}>Check again</Button></Notice>}
+      {latest?.status === 'done' && <Notice tone="success">Last run: {total} new in Contact{latest.problems.length ? `. ${latest.problems.join(' ')}` : '.'}</Notice>}
+      {latest?.status === 'failed' && <Notice tone="error">{latest.problems.join(' ')}</Notice>}
+      {session.user.role === 'owner' ? (
+        <Button busy={busy || latest?.status === 'running'} onClick={() => {
+          setBusy(true);
+          setError(null);
+          api('/contacts/bring-in', 'POST').then(reload).catch((e: unknown) => setError(describe(e))).finally(() => setBusy(false));
+        }}>{latest ? 'Run it again' : 'Bring them in'}</Button>
+      ) : (
+        <p class="muted small">The owner can run this.</p>
+      )}
+    </section>
   );
 }

@@ -34,6 +34,7 @@ PREFIXES: Final = {
     "address": "adr",
     "team": "team",
     "factor": "mfa",
+    "contact_import": "cim",
 }
 
 
