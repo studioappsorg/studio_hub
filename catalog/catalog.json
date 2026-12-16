@@ -82,9 +82,9 @@
     "slug": "groups",
     "name": "Groups",
     "description": "Community groups for your customers: public news, private groups and paid course groups opened by Members, with posts, events from Bookings, moderation and email digests.",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "min_hub": "0.18.0",
-    "image": "ghcr.io/studioappsorg/groups@sha256:e0796c60abda9de3e5451c1c928cb58639e9e71e29e008461e0d03d06bde68fe",
+    "image": "ghcr.io/studioappsorg/groups@sha256:9551689374addb1fa13bcd7c34510995ea685ff85409ba96fb3e11958528ecf3",
     "port": 8080,
     "env": {
       "GROUPS_BASE_URL": "{public_url}/{slug}"
@@ -129,8 +129,8 @@
     "slug": "demo",
     "name": "Demo",
     "description": "A sample business (Swan River Yoga) in every app, reset nightly, for demos and trials. Brings its own mail sink, so nothing it sends reaches anyone. Only for a new account.",
-    "version": "0.2.8",
-    "image": "ghcr.io/studioappsorg/demo@sha256:2f190ffcb7de1b075ffcfe5910e7ee2bf6aee8a6e4cd66305163e1630d4310c8",
+    "version": "0.2.9",
+    "image": "ghcr.io/studioappsorg/demo@sha256:305799b184a32d3483a428e7ae86e61be65f20f74d6995045978e9287bcc409b",
     "port": 8080,
     "env": {
       "DEMO_RESET_AT": "02:00"
