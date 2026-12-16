@@ -431,9 +431,9 @@ Goal: when Contact, Members and Groups arrive, they slot in. Contact becomes the
 - [x] Catalog paths `/contact`, `/members` and `/groups` added to the reserved names
 
 **Apps**
-- [ ] Each app keeps `contact_id` on its customers once known, and still matches by email without Contact
-- [ ] `people.list` action in Campaign, Ledger, Forms, Timekeeper and Pages
-- [ ] Timekeeper customer bookings move to `studioapps.customers` (first user of the library), standalone and behind the hub
+- [x] Each app keeps `contact_id` on its customers once known, and still matches by email without Contact
+- [x] `people.list` action in Campaign, Ledger, Forms, Timekeeper and Pages
+- [x] Timekeeper customer bookings move to `studioapps.customers` (first user of the library), standalone and behind the hub
 
 Done when:
 - with a test Contact app, "Bring in existing contacts" fills it from all five apps without duplicates by email;
