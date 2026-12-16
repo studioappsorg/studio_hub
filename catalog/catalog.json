@@ -79,6 +79,18 @@
     }
   },
   {
+    "slug": "groups",
+    "name": "Groups",
+    "description": "Community groups for your customers: public news, private groups and paid course groups opened by Members, with posts, events from Bookings, moderation and email digests.",
+    "version": "0.5.0",
+    "min_hub": "0.18.0",
+    "image": "ghcr.io/studioappsorg/groups@sha256:31a3f7451aa8cff68c12a61c3c470b71f67403e1d8d87ccd4ed1f801449080e5",
+    "port": 8080,
+    "env": {
+      "GROUPS_BASE_URL": "{public_url}/{slug}"
+    }
+  },
+  {
     "slug": "inbox",
     "name": "Inbox",
     "description": "Mailboxes for your team: a firstname@ address for each person, on their phone too, with sending through your provider.",
