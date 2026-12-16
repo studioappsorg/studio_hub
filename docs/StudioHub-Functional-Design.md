@@ -377,7 +377,7 @@ Recipes are ready-made automations, switched on with one click and then editable
 | **New booking** | Timekeeper `booking.created` | Contact `contact.upsert` + `note.add` → Ledger `invoice.create` with the booking as its `source` (and `paid: true` when it's paid as it's booked) |
 | **Booking paid** | Ledger `invoice.paid` for a booking (`source.app` is Timekeeper) | Receipt: Ledger `invoice.send` or Campaign `notification.send` |
 | **Form answer to contact** | Forms `response.received` (chosen form) | Contact `contact.upsert` → Campaign `list.subscribe` if the consent field is ticked → `notify` |
-| **New member** | Members `member.joined` | Contact `contact.upsert` → Groups `group.add_person` for the course's group → Campaign `series.enrol` (welcome series) |
+| **New member** | Members `member.joined` | Contact `contact.upsert` → Groups `groups.add_person` for the course's group → Campaign `series.enrol` (welcome series) |
 | **Course completed** | Members `course.completed` | Campaign `notification.send` (congratulations, certificate link) |
 | **Unsubscribe everywhere** | Contact `contact.consent_changed` | Campaign `contact.suppress` (Contact owns consent, decided 27 Nov) |
 
