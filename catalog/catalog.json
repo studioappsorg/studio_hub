@@ -70,9 +70,9 @@
     "slug": "members",
     "name": "Members",
     "description": "Memberships, courses and downloads: sell them through Stripe, and give customers one place for their content, live sessions and certificates.",
-    "version": "0.12.1",
+    "version": "0.14.0",
     "min_hub": "0.12.0",
-    "image": "ghcr.io/studioappsorg/members@sha256:b8cc676fb29cdab82589a773a8887f0c00c2346280b87f18f17673f95b26707b",
+    "image": "ghcr.io/studioappsorg/members@sha256:4b44ff70e5ac8c5bfd21169ecd6c31f27941c5a49539097f8151a41db6c8c3b1",
     "port": 8080,
     "env": {
       "MEMBERS_BASE_URL": "{public_url}/{slug}"
@@ -82,9 +82,9 @@
     "slug": "groups",
     "name": "Groups",
     "description": "Community groups for your customers: public news, private groups and paid course groups opened by Members, with posts, events from Bookings, moderation and email digests.",
-    "version": "1.0.1",
+    "version": "1.1.0",
     "min_hub": "0.18.0",
-    "image": "ghcr.io/studioappsorg/groups@sha256:9551689374addb1fa13bcd7c34510995ea685ff85409ba96fb3e11958528ecf3",
+    "image": "ghcr.io/studioappsorg/groups@sha256:fd2d306c0a308cc36b7f1d64016024984cd7bf2676847b78dfee8fdc0c0bffca",
     "port": 8080,
     "env": {
       "GROUPS_BASE_URL": "{public_url}/{slug}"

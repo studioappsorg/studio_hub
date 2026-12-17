@@ -56,10 +56,10 @@ def current_account(conn: sqlite3.Connection, request: Request) -> sqlite3.Row |
             "SELECT * FROM accounts WHERE username = ? AND status = 'active'", (name,)
         ).fetchone()
         return row
-    row = conn.execute(
+    first: sqlite3.Row | None = conn.execute(
         "SELECT * FROM accounts WHERE status = 'active' ORDER BY created_at LIMIT 1"
     ).fetchone()
-    return row
+    return first
 
 
 def account_url(settings: Settings, account: sqlite3.Row) -> str:
