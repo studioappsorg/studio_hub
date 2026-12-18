@@ -216,7 +216,9 @@
   var sizes = null;
   function measure() {
     if (!bar.isConnected) return;
-    document.documentElement.style.setProperty('--studiohub-bar', bar.getBoundingClientRect().height + 'px');
+    // In the page's own pixels (offsetHeight), not the screen's: an app scaled to fit its window
+    // (Fit to screen) scales the bar with it, and takes this off its own height.
+    document.documentElement.style.setProperty('--studiohub-bar', bar.offsetHeight + 'px');
   }
 
   function hide() {

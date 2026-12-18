@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useRef, useState } from 'preact/hooks';
+import { TEXT_SIZES, useTextSize, type TextSize } from '@studioapps/ui';
 import { look, saveLook, useLook, type Look, type Mode } from '../look';
 import { Button, describe, Notice } from '../ui';
 
@@ -7,6 +8,7 @@ import { Button, describe, Notice } from '../ui';
 export function Appearance() {
   const kit = look();
   const mine = useLook();
+  const [size, setSize] = useTextSize();
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -78,6 +80,10 @@ export function Appearance() {
             />
             Your own
           </label>
+        </Row>
+        <Row label="Text size" hint="On this device, for every app">
+          <Choice name="text" value={String(size)} onValue={(v) => setSize(Number(v) as TextSize)}
+                  options={TEXT_SIZES.map(([v, label]) => [String(v), v ? `${v}%` : label] as [string, string])} />
         </Row>
         <Row label="Buttons" hint="Under forms and sections">
           <Choice name="buttons" value={now.buttons} onValue={(buttons) => choose({ buttons })}

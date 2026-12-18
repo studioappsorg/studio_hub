@@ -19,6 +19,23 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 | F9 | Two-step sign-in and passkeys (hub 0.17.0, studioapps-common 0.5.0, Campaign 0.18.0) | Released |
 | F10 | Contact hooks and customer sign-in (hub 0.18.0–0.19.0, studioapps-common 0.6.0, all five apps) | Released |
 
+### Fit to screen (hub 0.20.0, studioapps-common 0.7.0, every app, 18 Dec)
+
+- **Every app fits the screen it's on**, as AstrologyStudio does: the hub and each app scale
+  themselves to the window (`startFit()` in the kit), 80% on a small laptop up to 140% on a big
+  screen, designed at 1400 × 900. Phones (760px or narrower) keep their own size; printing is 100%.
+- **Text size** in Appearance (Fit to screen, 90%, 100%, 115%, 130%), kept per device in the
+  `studio_text_size` cookie; every app and open tab follows it at once.
+- Window units in styles go through `--ui-vh`/`--ui-vw` (app pixels while scaled), and screen
+  measurements through `toCss()` (the kit's splitters and `Pages`, the hub's paging, Ledger's
+  lists and designer, Campaign's and Forms' editors, Pages' side pop-up). The bar gives
+  `--studiohub-bar` in page pixels (`offsetHeight`).
+- Bookings' public booking pages stay at their own size, since websites show them in a frame.
+
+**Tested** in Chrome at 1280×720 (80%), 1920×1080 (120%), 2560×1440 (140%) and 390×844 (phone):
+the hub and Ledger fill the window exactly with no page scroll on a computer; lists page to the
+room; a Text size chosen in Appearance applies to another open tab at once.
+
 ### F10, part 2: Bring in existing contacts (hub 0.19.0, 16 Dec)
 
 - **Bring in existing contacts** (Automations > Recipes, when Contact is installed; the owner runs
