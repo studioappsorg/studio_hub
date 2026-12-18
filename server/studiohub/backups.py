@@ -114,10 +114,23 @@ def offsite_command(template: str, target: Path, account: str) -> str:
 
 
 def _offsite(settings: Settings, target: Path, name: str) -> str:
+    """Copies the backup off the server, encrypted (sealed.py): the command is given a folder
+    holding one file, `<backup>.tar.gz.age`, never the backup itself."""
     if not settings.backup_command:
         return ""
-    command = offsite_command(settings.backup_command, target, name)
-    result = subprocess.run(command, shell=True, capture_output=True, text=True, timeout=3600)
+    from . import sealed
+
+    folder = sealed.staging(settings, target.name)
+    try:
+        try:
+            sealed.seal(settings, target, folder)
+        except (OSError, sealed.SealedError, ValueError) as exc:
+            log.warning("Couldn't encrypt %s for its off-site copy: %s", target, exc)
+            return f"failed: couldn't encrypt it ({exc})"[:300]
+        command = offsite_command(settings.backup_command, folder, name)
+        result = subprocess.run(command, shell=True, capture_output=True, text=True, timeout=3600)
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
     offsite = "copied" if result.returncode == 0 else f"failed: {(result.stderr or result.stdout)[-300:]}"
     if result.returncode:
         log.warning("Off-site copy of %s failed: %s", target, offsite)
@@ -136,7 +149,11 @@ def server_backup(settings: Settings, conn: sqlite3.Connection, kind: str = "sch
     apps_dir = settings.data_dir / "_apps"
     if apps_dir.is_dir():
         size += _snapshot(apps_dir, target / "_apps")
-    skip = tuple(p.name for p in (settings.backup_dir, settings.outbox_dir, settings.hub_dir / "tmp"))
+    # The backup keys stay out: an off-site copy must never carry what opens it (sealed.py).
+    from .sealed import KEYS as sealed_keys
+
+    own = (settings.backup_dir, settings.outbox_dir, settings.hub_dir / "tmp")
+    skip = (*(p.name for p in own), sealed_keys)
     size += _snapshot(settings.hub_dir, target / "_hub", skip=skip)
     offsite = _offsite(settings, target, SERVER)
     backup_id = new_id("backup")

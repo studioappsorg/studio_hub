@@ -16,9 +16,10 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Request
+from fastapi.responses import Response
 from pydantic import EmailStr, Field
 
-from .. import audit, business, offsite
+from .. import audit, business, offsite, sealed
 from .. import domain as domains
 from ..backups import offsite_command
 from ..config import SET_ON_SERVER, Settings, save_settings
@@ -97,6 +98,7 @@ def _view(settings: Settings, conn: sqlite3.Connection, account_id: str) -> dict
             "command": settings.backup_command,
         },
         "offsite": offsite.view(settings),
+        "recovery": sealed.recovery(settings),
         "rclone": offsite.rclone() is not None,
         "set_on_server": [k.removeprefix("STUDIOHUB_").lower() for k in on_server],
         "address": settings.base_url,
@@ -351,6 +353,51 @@ def delete_offsite(request: Request, conn: Db, owner: Owner) -> dict[str, Any]:
         conn, request, owner, "backups", "server.offsite", "Backups are no longer copied off the server"
     )
     return {"saved": True, "restarting": restart_soon(settings)}
+
+
+# ---------------------------------------------------------------------------------- recovery key
+
+
+@router.get("/recovery-key", summary="Download the recovery key for off-site copies (until it's kept)")
+def recovery_key(request: Request, conn: Db, owner: Owner) -> Response:
+    settings = _self_hosted(request)
+    text = sealed.recovery_text(settings)
+    if text is None:
+        raise ProblemError(
+            410, "kept", "Already kept", "The server no longer has it. Make a new one if it's been lost."
+        )
+    audit.note(conn, request, owner, "backups", "server.recovery_key", "The recovery key was downloaded")
+    return Response(
+        text,
+        media_type="text/plain",
+        headers={
+            "Content-Disposition": 'attachment; filename="studiohub-recovery-key.txt"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@router.post("/recovery-key/kept", summary="I've kept the recovery key: the server forgets it")
+def recovery_kept(request: Request, conn: Db, owner: Owner) -> dict[str, Any]:
+    settings = _self_hosted(request)
+    sealed.recovery_kept(settings)
+    audit.note(
+        conn,
+        request,
+        owner,
+        "backups",
+        "server.recovery_key",
+        "The recovery key is kept; the server forgot it",
+    )
+    return {"recovery": sealed.recovery(settings)}
+
+
+@router.post("/recovery-key/new", summary="Make a new recovery key (for copies from now on)")
+def recovery_new(request: Request, conn: Db, owner: Owner) -> dict[str, Any]:
+    settings = _self_hosted(request)
+    sealed.recovery_replace(settings)
+    audit.note(conn, request, owner, "backups", "server.recovery_key", "A new recovery key was made")
+    return {"recovery": sealed.recovery(settings)}
 
 
 # ---------------------------------------------------------------------------------- domain

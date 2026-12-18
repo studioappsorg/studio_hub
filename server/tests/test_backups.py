@@ -9,9 +9,11 @@ import sqlite3
 import zipfile
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
+from pyrage import x25519
 
-from studiohub import backups
+from studiohub import backups, sealed
 from studiohub.app import create_app
 from studiohub.config import Settings
 from studiohub.db import connect, transaction
@@ -126,7 +128,25 @@ def test_off_site_command(
     conn = connect(settings.database_path)
     result = backups.backup(offsite, conn, account(settings), "manual")
     assert result["offsite"] == "copied"
-    assert (remote / "acme-bakery" / "mail" / "mailstudio.db").is_file()
+    # What leaves the server is one encrypted file, never the backup itself.
+    sent = list((remote / "acme-bakery").iterdir())
+    assert [p.name for p in sent] == [f"{Path(result['path']).name}.tar.gz.age"]
+    assert b"SQLite format" not in sent[0].read_bytes()
+    assert not (settings.backup_dir / ".offsite" / Path(result["path"]).name).exists()
+    # The recovery key opens it on another server; so does this server's own backup key.
+    key = tmp_path / "recovery-key.txt"
+    key.write_text(sealed.recovery_text(settings) or "")
+    opened = sealed.open_sealed(sent[0], key, tmp_path / "restored")
+    assert (opened / "mail" / "mailstudio.db").is_file()
+    again = sealed.open_sealed(sent[0], sealed.keys_dir(settings) / "backup.key", tmp_path / "again")
+    assert (again / "mail" / "mailstudio.db").is_file()
+    wrong = tmp_path / "wrong.txt"
+    wrong.write_text(f"{x25519.Identity.generate()}\n")
+    with pytest.raises(sealed.SealedError):
+        sealed.open_sealed(sent[0], wrong, tmp_path / "nope")
+    # The server's own backups leave the backup keys out.
+    server = backups.server_backup(offsite, conn)
+    assert not (settings.backup_dir / server["path"] / "_hub" / sealed.KEYS).exists()
     failing = dataclasses.replace(settings, backup_command="false")
     assert backups.backup(failing, conn, account(settings), "manual")["offsite"].startswith("failed")
     conn.close()

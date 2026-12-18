@@ -15,6 +15,7 @@
 #   --catalog-url URL   the app catalog to offer (default: the Studio Apps catalog)
 #   --email ADDRESS     for Let's Encrypt's certificate notices (optional)
 #   --edge-script PATH  use this copy of edge.sh instead of downloading it (it's still checked)
+#   --no-encrypt        don't put the apps' data on an encrypted volume (it is by default)
 #   --dry-run           show what would happen and write the files, but change nothing else
 set -euo pipefail
 
@@ -25,11 +26,13 @@ CATALOG_URL="https://getstudioapps.com/catalog.json"
 EMAIL=""
 EDGE_SCRIPT=""
 DRY_RUN=0
+ENCRYPT=1
 
 # The shared Caddy's script this release was tested with. Never a newer one by surprise.
-EDGE_VERSION="0.1.0"
-EDGE_SHA256="e52391e30d05f40ff1c0c42074e36c4658f9892d0be76277d058d7a6cb066bef"
+EDGE_VERSION="0.2.1"
+EDGE_SHA256="9b5da4674cccadb4893105eb1374846da9e47d8478e35572f432007d5b7619ec"
 EDGE_URL="https://getstudioapps.com/edge/edge-${EDGE_VERSION}.sh"
+EDGE_GITHUB_URL="https://github.com/studioappsorg/studio-edge/releases/download/v${EDGE_VERSION}/edge-${EDGE_VERSION}.sh"
 EDGE_DIR="${STUDIOAPPS_EDGE_DIR:-/opt/studioapps/edge}"
 STUDIOAPPS=/usr/local/bin/studioapps
 
@@ -42,6 +45,7 @@ while [ $# -gt 0 ]; do
     --email) EMAIL="$2"; shift 2 ;;
     --edge-script) EDGE_SCRIPT="$2"; shift 2 ;;
     --dry-run) DRY_RUN=1; shift ;;
+    --no-encrypt) ENCRYPT=0; shift ;;
     -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
@@ -94,7 +98,9 @@ else
   if [ -n "$EDGE_SCRIPT" ]; then
     cp "$EDGE_SCRIPT" "$fetched"
   elif [ "$DRY_RUN" = 0 ]; then
-    curl -fsSL --max-time 30 "$EDGE_URL" -o "$fetched" || fail "Couldn't download $EDGE_URL"
+    # getstudioapps.com first, then the same file from its GitHub release (the checksum decides).
+    curl -fsSL --max-time 30 "$EDGE_URL" -o "$fetched" ||
+      curl -fsSL --max-time 30 "$EDGE_GITHUB_URL" -o "$fetched" || fail "Couldn't download $EDGE_URL"
   fi
   if [ "$DRY_RUN" = 0 ]; then
     echo "$EDGE_SHA256  $fetched" | sha256sum -c --quiet - >/dev/null 2>&1 ||
@@ -102,6 +108,25 @@ else
     install -m 0755 "$fetched" "$STUDIOAPPS"
   else
     printf '    (dry run) install %s as %s\n' "${EDGE_SCRIPT:-$EDGE_URL}" "$STUDIOAPPS"
+  fi
+fi
+
+# ---------------------------------------------------------------------------- encrypted data
+
+# Every app's data on an encrypted volume (studio-edge 0.2), set up now while there's nothing to
+# move and nothing running. A server that already has Studio app data is left as it is: encrypting
+# that stops the apps for a few minutes, so it's the owner's call (`studioapps encrypt setup`).
+if [ "$ENCRYPT" = 1 ]; then
+  if [ "$DRY_RUN" = 1 ]; then
+    printf '    (dry run) studioapps encrypt setup --yes\n'
+  elif "$STUDIOAPPS" encrypt status 2>/dev/null | grep -q "Encrypted:"; then
+    say "The apps' data is already on an encrypted volume"
+  elif [ -n "$(find /opt/studioapps -mindepth 1 -maxdepth 2 -not -path '/opt/studioapps/edge*' -print -quit 2>/dev/null)" ]; then
+    say "This server already has Studio app data, left unencrypted. Encrypt it later with: studioapps encrypt setup"
+  else
+    say "Putting the apps' data on an encrypted volume"
+    "$STUDIOAPPS" encrypt setup --yes ||
+      say "Couldn't set up the encrypted volume (see above). StudioHub works without it; try later with: studioapps encrypt setup"
   fi
 fi
 
