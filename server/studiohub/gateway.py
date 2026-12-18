@@ -44,9 +44,10 @@ HEADERS = (
 )
 """Every header the hub may send to an app. The Caddyfile copies exactly these."""
 
-HOST_PATHS = ("/.well-known/*", "/mail/config-v1.1.xml", "/autodiscover/*", "/Autodiscover/*")
-"""What an app's own host names (`hosts` in the catalog) pass on: certificate checks and mail
-apps' set-up. Anything else there is a 404."""
+HOST_PATHS = ("/.well-known/*", "/mail/config-v1.1.xml", "/autodiscover/*", "/Autodiscover/*", "/dav/*")
+"""What an app's own host names (`hosts` in the catalog) pass on: certificate checks, mail apps'
+set-up, and WebDAV/CalDAV for desktops and phones (Inbox's files and calendars). Anything else
+there is a 404."""
 
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
