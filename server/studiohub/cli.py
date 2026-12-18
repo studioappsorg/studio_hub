@@ -6,6 +6,7 @@ import argparse
 import os
 import sqlite3
 import sys
+from pathlib import Path
 
 from . import __version__
 from .config import Settings
@@ -349,6 +350,18 @@ def _version(_: argparse.Namespace) -> int:
     return 0
 
 
+def _open_backup(args: argparse.Namespace) -> int:
+    from .sealed import SealedError, open_sealed
+
+    try:
+        folder = open_sealed(args.file, args.key, args.to)
+    except (OSError, SealedError) as exc:
+        print(f"Couldn't open {args.file}: {exc}", file=sys.stderr)
+        return 1
+    print(folder)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="studiohub", description="StudioHub server")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -432,6 +445,15 @@ def main(argv: list[str] | None = None) -> int:
     caddy.add_argument("--hub", default="127.0.0.1:8090", help="Where Caddy reaches the hub")
     caddy.set_defaults(run=_caddyfile)
 
+    sealed_copy = commands.add_parser(
+        "open-backup", help="Decrypt an off-site copy (….tar.gz.age) with the recovery key, into a folder"
+    )
+    sealed_copy.add_argument("file", type=Path)
+    sealed_copy.add_argument(
+        "--key", type=Path, required=True, help="The recovery key file (or the backup key)"
+    )
+    sealed_copy.add_argument("--to", type=Path, default=Path("."), help="Where to put the backup's folder")
+    sealed_copy.set_defaults(run=_open_backup)
     commands.add_parser("version", help="Print the version").set_defaults(run=_version)
 
     args = parser.parse_args(argv)

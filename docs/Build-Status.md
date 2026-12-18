@@ -19,6 +19,18 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 | F9 | Two-step sign-in and passkeys (hub 0.17.0, studioapps-common 0.5.0, Campaign 0.18.0) | Released |
 | F10 | Contact hooks and customer sign-in (hub 0.18.0–0.19.0, studioapps-common 0.6.0, all five apps) | Released |
 
+### Encrypted at rest (hub 0.22.0, studio-edge 0.2.1, Inbox 0.12.0, 18 Dec)
+
+- **Off-site copies are encrypted** (`sealed.py`): each backup leaves the server as one file,
+  `<backup>.tar.gz.age`, encrypted (age, X25519) to the install's backup key (`_hub/backup-keys/`,
+  in no backup) and a **recovery key** the owner downloads once from Backups > Off-site copy, then
+  confirms kept, after which the hub forgets it. `studiohub open-backup FILE --key KEY --to DIR`
+  (or `age -d`) opens one on a new server. Backups on the server stay folders, for instant restores.
+- **Every app's data on an encrypted volume**: `bootstrap.sh` runs `studioapps encrypt setup`
+  (studio-edge 0.2.1: LUKS2, opened at boot before Docker) on a new server, unless `--no-encrypt`.
+  A server with app data already is left alone: its owner runs `studioapps encrypt setup`.
+  The edge script now downloads from GitHub when getstudioapps.com doesn't have it yet.
+
 ### Files and calendars on computers and phones (hub 0.21.0, Inbox 0.10.0, 18 Dec)
 
 - An app's own host names (mail.<domain> for Inbox) now pass `/dav/*` through as well, so

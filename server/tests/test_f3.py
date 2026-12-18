@@ -236,6 +236,23 @@ def test_offsite_test_runs_the_command_once(client: TestClient, owner: dict[str,
     assert bad.json() == {"ok": False, "output": "nope\n"}
 
 
+def test_the_recovery_key_is_downloaded_once_kept_then_forgotten(
+    client: TestClient, owner: dict[str, str]
+) -> None:
+    shown = client.get("/_hub/server/settings", headers=owner).json()["recovery"]
+    assert shown["waiting"] is True and shown["public"].startswith("age1")
+    got = client.get("/_hub/server/recovery-key", headers=owner)
+    assert got.status_code == 200 and "AGE-SECRET-KEY-" in got.text and shown["public"] in got.text
+    assert "attachment" in got.headers["content-disposition"] and got.headers["cache-control"] == "no-store"
+    kept = client.post("/_hub/server/recovery-key/kept", headers=owner).json()["recovery"]
+    assert kept == {"waiting": False, "public": shown["public"]}
+    assert client.get("/_hub/server/recovery-key", headers=owner).status_code == 410
+    fresh = client.post("/_hub/server/recovery-key/new", headers=owner).json()["recovery"]
+    assert fresh["waiting"] is True and fresh["public"] != shown["public"]
+    history = client.get("/_hub/history", headers=owner).json()["data"]
+    assert sum(h["action"] == "server.recovery_key" for h in history) == 3
+
+
 def test_environment_wins_over_saved_settings(tmp_path: Any, monkeypatch: Any) -> None:
     from studiohub import config
 

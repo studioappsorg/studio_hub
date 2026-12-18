@@ -102,6 +102,7 @@ interface Offsite {
 interface ServerSettings {
   backups: { every_hours: number; keep: number; command: string };
   offsite: Offsite | null;
+  recovery: { waiting: boolean; public: string };
   rclone: boolean;
   set_on_server: string[];
 }
@@ -119,7 +120,54 @@ export function BackupSchedule() {
 /** Self-hosted owners: a copy of each backup somewhere else. */
 export function OffsiteSettings() {
   const [loaded, reload] = useLoad(() => api<ServerSettings>('/server/settings'));
-  return <Loading result={loaded}>{() => loaded.state === 'ready' && <OffsiteForm current={loaded.data} onSaved={reload} />}</Loading>;
+  return (
+    <Loading result={loaded}>
+      {() => loaded.state === 'ready' && <>
+        <OffsiteForm current={loaded.data} onSaved={reload} />
+        <RecoveryKey current={loaded.data} onChanged={reload} />
+      </>}
+    </Loading>
+  );
+}
+
+/** Off-site copies are encrypted; the recovery key opens them on a new server (hub 0.22). */
+function RecoveryKey({ current, onChanged }: { current: ServerSettings; onChanged: () => void }) {
+  const [downloaded, setDownloaded] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const post = (path: string) => {
+    setBusy(true);
+    api(path, 'POST').then(() => { setAsking(false); setDownloaded(false); onChanged(); }).finally(() => setBusy(false));
+  };
+  return (
+    <section class="card">
+      <h2 class="card__title">Recovery key</h2>
+      <p class="muted">Copies leave the server encrypted, so whoever keeps them can't read them. This server can open its
+        own; the recovery key opens them anywhere else, if this server is ever lost.</p>
+      {current.recovery.waiting ? (
+        <>
+          <Notice tone="warning">Download the recovery key and keep it somewhere safe, away from this server (a password
+            manager is ideal). Without it, off-site copies can't be opened if the server is lost.</Notice>
+          <div class="row-actions row-actions--left">
+            <a class="btn btn--primary" href="/_hub/server/recovery-key" download onClick={() => setDownloaded(true)}>Download the recovery key</a>
+            <Button disabled={!downloaded} busy={busy} onClick={() => post('/server/recovery-key/kept')}>I've kept it safe</Button>
+          </div>
+          <p class="small muted">Once you say it's kept, this server forgets it.</p>
+        </>
+      ) : (
+        <>
+          <p>Kept. Its public half: <code class="small">{current.recovery.public}</code></p>
+          {asking ? (
+            <Notice tone="warning" action={<>
+              <Button variant="primary" busy={busy} onClick={() => post('/server/recovery-key/new')}>Make a new one</Button>
+              <Button onClick={() => setAsking(false)}>Keep this one</Button>
+            </>}>Copies from now on will need the new key. Older copies still need the old one, so keep that too.</Notice>
+          ) : <Button onClick={() => setAsking(true)}>Lost it? Make a new one…</Button>}
+        </>
+      )}
+      <p class="small muted">On a new server: <code>studiohub open-backup FILE --key recovery-key.txt</code>, or the age tool.</p>
+    </section>
+  );
 }
 
 function BackupForm({ current }: { current: ServerSettings }) {
