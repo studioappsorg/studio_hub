@@ -6,20 +6,23 @@
 import type { ComponentChildren, RefObject } from 'preact';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { api } from './api';
+import { toCss, useZoom } from '@studioapps/ui';
 import { describe, Notice } from './ui';
 
 /** How many rows about `row` pixels high fit below the top of the box, with `head` for headings. */
 function useFit(row: number, head: number): [RefObject<HTMLDivElement | null>, number] {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState(0);
+  const scale = useZoom();
   useLayoutEffect(() => {
     const at = box.current!;
     const pane = at.closest<HTMLElement>('.tabpage__page, .content')!;
     const measure = () => {
       if (!at.offsetParent) return; // in a tab that isn't showing
       if (innerWidth <= 760) return setSize(10);
-      const top = at.getBoundingClientRect().top + pane.scrollTop;
-      const room = pane.getBoundingClientRect().bottom - top - head - 70; // 70: the page buttons
+      // The screen's pixels, turned into the app's (they differ when the app is scaled to fit).
+      const top = toCss(at.getBoundingClientRect().top) + pane.scrollTop;
+      const room = toCss(pane.getBoundingClientRect().bottom) - top - head - 70; // 70: the page buttons
       setSize(Math.max(3, Math.floor(room / row)));
     };
     const watch = new ResizeObserver(measure);
@@ -27,7 +30,7 @@ function useFit(row: number, head: number): [RefObject<HTMLDivElement | null>, n
     if (at.previousElementSibling) watch.observe(at.previousElementSibling);
     measure();
     return () => watch.disconnect();
-  }, [row, head]);
+  }, [row, head, scale]);
   // Rows can be taller than expected: if they didn't fit after all, show fewer. Something opened
   // in a row (a log, details) is meant to be scrolled to.
   useLayoutEffect(() => {
