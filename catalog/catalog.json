@@ -94,8 +94,8 @@
     "slug": "inbox",
     "name": "Inbox",
     "description": "Mailboxes, calendars and files for your team: a firstname@ address for each person, on their phone too, with sending through your provider.",
-    "version": "0.11.0",
-    "image": "ghcr.io/studioappsorg/inbox@sha256:58c59075d397933d0728625f8fe3b45d9d2de0fc108306108d2fd93bdcbf3707",
+    "version": "0.13.0",
+    "image": "ghcr.io/studioappsorg/inbox@sha256:aad13e5ee5ed9aa9fbaea3f213665f86ac55488bea66762c56cb861f0339a541",
     "port": 8080,
     "env": {
       "INBOX_BASE_URL": "{public_url}/{slug}"
@@ -141,8 +141,8 @@
     "slug": "_hub",
     "kind": "hub",
     "name": "StudioHub",
-    "version": "0.21.0",
-    "image": "ghcr.io/studioappsorg/studiohub@sha256:b2025f5cafa33b5ab0d8ac974bfbd42f9b1878c706b49578b7ebe7942f24779a",
-    "notes": "Inbox's files and calendars open on computers and phones (WebDAV and CalDAV through mail.<your domain>)."
+    "version": "0.22.0",
+    "image": "ghcr.io/studioappsorg/studiohub@sha256:611cb7c931d4c69e7e66c9c06b767d4208c83d60e1c73db523f85f2c6eaf927c",
+    "notes": "Off-site copies of backups are encrypted: keep your recovery key (Backups > Off-site copy)."
   }
 ]
