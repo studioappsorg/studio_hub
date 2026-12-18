@@ -36,9 +36,9 @@
     "slug": "bookings",
     "name": "Bookings",
     "description": "Appointment booking: booking pages customers use without an account, your team's hours and calendars, reminders, and no double bookings; and group classes with places, sessions, rooms and a weekly timetable customers book from. (Formerly Timekeeper.)",
-    "version": "0.31.0",
+    "version": "0.32.0",
     "min_hub": "0.18.0",
-    "image": "ghcr.io/studioappsorg/bookings@sha256:229246ee059954df8039e66a6a3397785dbecfe88fb64b82bcd99b8f46c45889",
+    "image": "ghcr.io/studioappsorg/bookings@sha256:db287457e7166fadacc336895f381170124cb6ac35a1b3ecacbed6bd75db0028",
     "port": 8080,
     "env": {
       "BOOKINGS_BASE_URL": "{public_url}/{slug}"
@@ -94,8 +94,8 @@
     "slug": "inbox",
     "name": "Inbox",
     "description": "Mailboxes, calendars and files for your team: a firstname@ address for each person, on their phone too, with sending through your provider.",
-    "version": "0.10.0",
-    "image": "ghcr.io/studioappsorg/inbox@sha256:5e25cd9d6a61ddef27b972a49b315a7d273e2ff27ef24017e34ec0fd5828a4a4",
+    "version": "0.11.0",
+    "image": "ghcr.io/studioappsorg/inbox@sha256:58c59075d397933d0728625f8fe3b45d9d2de0fc108306108d2fd93bdcbf3707",
     "port": 8080,
     "env": {
       "INBOX_BASE_URL": "{public_url}/{slug}"
@@ -129,8 +129,8 @@
     "slug": "demo",
     "name": "Demo",
     "description": "A sample business (Swan River Yoga) in every app, reset nightly, for demos and trials. Brings its own mail sink, so nothing it sends reaches anyone. Only for a new account.",
-    "version": "0.2.9",
-    "image": "ghcr.io/studioappsorg/demo@sha256:305799b184a32d3483a428e7ae86e61be65f20f74d6995045978e9287bcc409b",
+    "version": "0.3.0",
+    "image": "ghcr.io/studioappsorg/demo@sha256:3c7f05e5c645b35566aad7e3d4583b67d01d06c637d8449cbc01cca212f6c3ad",
     "port": 8080,
     "env": {
       "DEMO_RESET_AT": "02:00"
@@ -141,8 +141,8 @@
     "slug": "_hub",
     "kind": "hub",
     "name": "StudioHub",
-    "version": "0.20.0",
-    "image": "ghcr.io/studioappsorg/studiohub@sha256:4025edd5e730023b13128db0364c14e96cc1cbecc9147c64ba67659d02cb9230",
-    "notes": "Every app fits the screen it's on, and Text size in Appearance."
+    "version": "0.21.0",
+    "image": "ghcr.io/studioappsorg/studiohub@sha256:b2025f5cafa33b5ab0d8ac974bfbd42f9b1878c706b49578b7ebe7942f24779a",
+    "notes": "Inbox's files and calendars open on computers and phones (WebDAV and CalDAV through mail.<your domain>)."
   }
 ]
