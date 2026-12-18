@@ -82,7 +82,7 @@ def test_mail_ports_are_published_and_updates_stop_the_old_one_first(
     assert names in site
     block = site[site.index(names) :]
     assert "\trequest_header -X-Studio-*\n" in block and "forward_auth" not in block
-    assert "@mail path /.well-known/* /mail/config-v1.1.xml /autodiscover/* /Autodiscover/*" in block
+    assert "@mail path /.well-known/* /mail/config-v1.1.xml /autodiscover/* /Autodiscover/* /dav/*" in block
     assert "reverse_proxy echo-111111111111:9009" in block and "respond 404" in block
 
     # Two containers can't hold the same ports: the old one stops before the new one starts.

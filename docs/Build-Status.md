@@ -19,6 +19,12 @@ The next phase is in `StudioHub-Functional-Design.md` and `StudioHub-Functional-
 | F9 | Two-step sign-in and passkeys (hub 0.17.0, studioapps-common 0.5.0, Campaign 0.18.0) | Released |
 | F10 | Contact hooks and customer sign-in (hub 0.18.0–0.19.0, studioapps-common 0.6.0, all five apps) | Released |
 
+### Files and calendars on computers and phones (hub 0.21.0, Inbox 0.10.0, 18 Dec)
+
+- An app's own host names (mail.<domain> for Inbox) now pass `/dav/*` through as well, so
+  Finder, File Explorer and phones' calendar apps reach Inbox's files and calendars (WebDAV,
+  CalDAV) behind the hub, as they do on a standalone Inbox.
+
 ### Fit to screen (hub 0.20.0, studioapps-common 0.7.0, every app, 18 Dec)
 
 - **Every app fits the screen it's on**, as AstrologyStudio does: the hub and each app scale
