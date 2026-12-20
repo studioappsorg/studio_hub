@@ -26,6 +26,10 @@ class Email:
     to: str
     subject: str
     text: str
+    html: str | None = None
+    button: str = "Open"
+    """The label for a line that's just a link, shown as a button in the HTML."""
+    """The same words in the business's look (emailbrand.py)."""
 
 
 class Mailer(Protocol):
@@ -39,6 +43,8 @@ def _message(settings: Settings, email: Email) -> EmailMessage:
     message["Subject"] = email.subject
     message["Message-ID"] = make_msgid(domain="studiohub")
     message.set_content(email.text)
+    if email.html:
+        message.add_alternative(email.html, subtype="html")
     return message
 
 

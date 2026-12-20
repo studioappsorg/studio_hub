@@ -23,7 +23,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from studioapps import customers
 from studioapps.customers import pages
 
-from .. import apps, audit, business, dashboard, jws, messages
+from .. import apps, audit, business, dashboard, emailbrand, jws, messages
 from ..config import Settings
 from ..db import transaction
 from ..deps import Db, Owner, client_ip
@@ -115,7 +115,8 @@ def sign_in(
     settings: Settings = request.app.state.settings
     mailer: SafeMailer = request.app.state.mailer
     link = f"{account_url(settings, account)}/_hub/customer/link/{token}"
-    mailer.deliver(messages.customer_link(to=email.strip(), account=brand.business, link=link))
+    email_out = messages.customer_link(to=email.strip(), account=brand.business, link=link)
+    mailer.deliver(emailbrand.branded(conn, account["id"], email_out, brand.business))
     return _html(pages.sign_in(brand, action=SIGN_IN, email=email, sent=True))
 
 
