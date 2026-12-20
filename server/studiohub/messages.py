@@ -1,4 +1,5 @@
-"""The words of the hub's emails. Plain text: they're short, and every client shows them."""
+"""The words of the hub's emails. Written as plain text; emailbrand.py adds the same words in the
+business's look, with a line that's just a link as a button labelled `button`."""
 
 from __future__ import annotations
 
@@ -9,6 +10,7 @@ def invite(*, to: str, name: str, inviter: str, account: str, link: str) -> Emai
     greeting = f"Hi {name}," if name else "Hi,"
     return Email(
         to=to,
+        button="Choose a password",
         subject=f"{inviter} invited you to {account}",
         text=f"""{greeting}
 
@@ -27,6 +29,7 @@ def reset(*, to: str, name: str, account: str, link: str) -> Email:
     greeting = f"Hi {name}," if name else "Hi,"
     return Email(
         to=to,
+        button="Choose a new password",
         subject=f"Reset your password for {account}",
         text=f"""{greeting}
 
@@ -43,6 +46,7 @@ def welcome(*, to: str, name: str, account: str, address: str, link: str) -> Ema
     greeting = f"Hi {name}," if name else "Hi,"
     return Email(
         to=to,
+        button="Finish setting up",
         subject=f"Finish setting up {account} on Studio Apps",
         text=f"""{greeting}
 
@@ -63,6 +67,7 @@ def moved(*, to: str, name: str, app: str, account: str, link: str) -> Email:
     greeting = f"Hi {name}," if name else "Hi,"
     return Email(
         to=to,
+        button="Choose your password",
         subject=f"{app} now signs in with Studio Apps",
         text=f"""{greeting}
 
@@ -84,6 +89,7 @@ def imported(*, to: str, name: str, app: str, account: str, people: list[str], a
     listing = "\n".join(f"  - {p}" for p in people)
     return Email(
         to=to,
+        button="Open People",
         subject=f"{len(people)} {app} login{'s' if len(people) != 1 else ''} moved to Studio Apps",
         text=f"""{greeting}
 
@@ -104,6 +110,7 @@ def new_device(*, to: str, name: str, account: str, device: str, ip: str, when: 
     where = f" from {ip}" if ip else ""
     return Email(
         to=to,
+        button="Open Your details",
         subject=f"New sign-in to {account}",
         text=f"""{greeting}
 
@@ -138,6 +145,7 @@ def customer_link(*, to: str, account: str, link: str) -> Email:
     """A customer's sign-in link (F10): also how they join, and how they get back in."""
     return Email(
         to=to,
+        button="Sign in",
         subject=f"Sign in to {account}",
         text=f"""Hi,
 

@@ -11,7 +11,20 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Request, Response
 from pydantic import EmailStr, Field
 
-from .. import accounts, apps, audit, imports, install, jobs, links, looks, messages, twostep, usernames
+from .. import (
+    accounts,
+    apps,
+    audit,
+    emailbrand,
+    imports,
+    install,
+    jobs,
+    links,
+    looks,
+    messages,
+    twostep,
+    usernames,
+)
 from ..config import Settings
 from ..db import transaction
 from ..deps import Db, Person, SessionCookie, client_ip, signed_in
@@ -128,14 +141,19 @@ def _send_new_device_email(request: Request, conn: Db, user: Any, user_agent: st
     account = conn.execute("SELECT * FROM accounts WHERE id = ?", (user["account_id"],)).fetchone()
     mailer: Mailer = request.app.state.mailer
     mailer.send(
-        messages.new_device(
-            to=user["email"],
-            name=user["name"],
-            account=account["display_name"],
-            device=accounts.describe_device(user_agent),
-            ip=client_ip(request),
-            when=links.now()[:16].replace("T", " "),
-            address=account_url(settings, account),
+        emailbrand.branded(
+            conn,
+            account["id"],
+            messages.new_device(
+                to=user["email"],
+                name=user["name"],
+                account=account["display_name"],
+                device=accounts.describe_device(user_agent),
+                ip=client_ip(request),
+                when=links.now()[:16].replace("T", " "),
+                address=account_url(settings, account),
+            ),
+            account["display_name"],
         )
     )
 
@@ -255,12 +273,17 @@ def signup(body: Signup, request: Request, conn: Db) -> dict[str, Any]:
         account = conn.execute("SELECT * FROM accounts WHERE id = ?", (account_id,)).fetchone()
     mailer: Mailer = request.app.state.mailer
     mailer.send(
-        messages.welcome(
-            to=email,
-            name=body.name,
-            account=body.business_name,
-            address=account_url(settings, account),
-            link=f"{account_url(settings, account)}/invite/{token}",
+        emailbrand.branded(
+            conn,
+            account["id"],
+            messages.welcome(
+                to=email,
+                name=body.name,
+                account=body.business_name,
+                address=account_url(settings, account),
+                link=f"{account_url(settings, account)}/invite/{token}",
+            ),
+            body.business_name,
         )
     )
     return sent
@@ -512,11 +535,16 @@ def forgot_password(body: EmailOnly, request: Request, conn: Db) -> None:
     settings: Settings = request.app.state.settings
     mailer: Mailer = request.app.state.mailer
     mailer.send(
-        messages.reset(
-            to=email,
-            name=user["name"],
-            account=account["display_name"],
-            link=f"{account_url(settings, account)}/reset/{token}",
+        emailbrand.branded(
+            conn,
+            account["id"],
+            messages.reset(
+                to=email,
+                name=user["name"],
+                account=account["display_name"],
+                link=f"{account_url(settings, account)}/reset/{token}",
+            ),
+            account["display_name"],
         )
     )
 

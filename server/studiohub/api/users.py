@@ -12,7 +12,19 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Request
 from pydantic import BeforeValidator, EmailStr, Field
 
-from .. import accounts, apps, audit, imports, invite_options, jobs, links, messages, teams, twostep
+from .. import (
+    accounts,
+    apps,
+    audit,
+    emailbrand,
+    imports,
+    invite_options,
+    jobs,
+    links,
+    messages,
+    teams,
+    twostep,
+)
 from ..config import Settings
 from ..db import transaction
 from ..deps import Admin, Db
@@ -99,8 +111,17 @@ def send_invite(request: Request, conn: sqlite3.Connection, user: sqlite3.Row, i
         token = links.create(conn, user["id"], "invite")
     link = f"{account_url(settings, account)}/invite/{token}"
     return mailer.deliver(
-        messages.invite(
-            to=user["email"], name=user["name"], inviter=inviter, account=account["display_name"], link=link
+        emailbrand.branded(
+            conn,
+            account["id"],
+            messages.invite(
+                to=user["email"],
+                name=user["name"],
+                inviter=inviter,
+                account=account["display_name"],
+                link=link,
+            ),
+            account["display_name"],
         )
     )
 
@@ -126,9 +147,10 @@ def change_email(conn: sqlite3.Connection, user: sqlite3.Row, given: str) -> str
 def tell_old_address(request: Request, conn: sqlite3.Connection, user: sqlite3.Row, old: str) -> None:
     account = conn.execute("SELECT display_name FROM accounts WHERE id = ?", (user["account_id"],)).fetchone()
     mailer: SafeMailer = request.app.state.mailer
-    mailer.deliver(
-        messages.email_changed(to=old, name=user["name"], account=account["display_name"], new=user["email"])
+    email = messages.email_changed(
+        to=old, name=user["name"], account=account["display_name"], new=user["email"]
     )
+    mailer.deliver(emailbrand.branded(conn, user["account_id"], email, account["display_name"]))
 
 
 ROLE_WORDS = {"owner": "Owner", "admin": "Admin", "user": "User"}

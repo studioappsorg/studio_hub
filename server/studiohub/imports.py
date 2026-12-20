@@ -12,7 +12,7 @@ from __future__ import annotations
 import sqlite3
 from typing import Any
 
-from . import accounts, apps, jobs, links, messages
+from . import accounts, apps, emailbrand, jobs, links, messages
 from .config import Settings
 from .db import now, transaction
 from .mailer import Mailer
@@ -81,19 +81,19 @@ def import_logins(
     for user, invite in moved:
         if invite:
             mailer.send(
-                messages.moved(
+                emailbrand.branded(conn, account["id"], messages.moved(
                     to=user["email"], name=user["name"], app=app["name"], account=account["display_name"],
                     link=f"{address}/invite/{invite}",
-                )
+                ), account["display_name"])
             )  # fmt: skip
     if moved:
         people = [f"{u['name']} <{u['email']}>" if u["name"] else u["email"] for u, _ in moved]
         for admin in admins:
             mailer.send(
-                messages.imported(
+                emailbrand.branded(conn, account["id"], messages.imported(
                     to=admin["email"], name=admin["name"], app=app["name"], account=account["display_name"],
                     people=people, address=address,
-                )
+                ), account["display_name"])
             )  # fmt: skip
     return [u["email"] for u, _ in moved]
 

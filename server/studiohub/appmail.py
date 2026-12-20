@@ -5,8 +5,8 @@ The job runner then sends it, retrying with back-off, by the first of these that
 
 1. **Campaign's Notifications**, when the account uses a Campaign that offers the
    `notifications.send` action: Campaign sends it branded, with the account's settings.
-2. **The account's own sending setup** (Settings > Email): plain text.
-3. **The server's mail** when the account hasn't set up sending yet.
+2. **The account's own sending setup** (Settings > Email), in the business's look (emailbrand.py).
+3. **The server's mail** when the account hasn't set up sending yet, in the same look.
 
 Every message is in one log, `mail_log`, and failures show in Needs attention.
 """
@@ -25,7 +25,7 @@ from studioapps.mail import MailError, Message, Sender, SmtpSender, smtp_sender
 from studioapps.mail.queue import RETRY_AFTER
 from studioapps.settings import Profile, Sending
 
-from . import apps, business
+from . import apps, business, emailbrand
 from .config import Settings
 from .db import now
 from .ids import new_id
@@ -148,6 +148,10 @@ def send_one(
             headers={"Idempotency-Key": row["id"]},
         )
         return "notifications"
+    # No Campaign to brand it: the hub puts it in the business's look, as with its own email.
+    message.html = emailbrand.page(
+        emailbrand.look(conn, row["account_id"], account["display_name"]), message.text, message.html
+    )
     if sending.ready:
         factory(sending, settings).send(message)
         return "account"
@@ -165,7 +169,7 @@ def send_one(
     text = message.text
     if message.reply_to:
         text += f"\n\n--\nReply to {message.reply_to}"
-    email = Email(to=message.to, subject=message.subject, text=text)
+    email = Email(to=message.to, subject=message.subject, text=text, html=message.html)
     deliver = getattr(server_mailer, "deliver", None)  # SafeMailer reports failures as text
     problem = None
     try:

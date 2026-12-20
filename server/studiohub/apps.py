@@ -239,6 +239,12 @@ def register(conn: sqlite3.Connection, manifest: Manifest, upstream: str) -> str
 
             for row in conn.execute("SELECT account_id FROM account_apps WHERE app_id = ?", (app_id,)):
                 business.app_joined(conn, row["account_id"], app_id)
+        elif set(manifest.uses_settings) - set(existing_manifest.uses_settings):
+            # It now uses more sections (Inbox and branding): send them, without asking again.
+            from . import jobs
+
+            for row in conn.execute("SELECT account_id FROM account_apps WHERE app_id = ?", (app_id,)):
+                jobs.enqueue(conn, "settings", app_id, row["account_id"])
         return app_id
     app_id = new_id("app")
     conn.execute(
