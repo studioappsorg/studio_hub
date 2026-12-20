@@ -115,9 +115,11 @@ def create_user(
     name: str,
     role: str,
     password: str | None,
+    user_id: str | None = None,
 ) -> str:
-    """A user with a password is active at once; without one they're invited."""
-    user_id = new_id("user")
+    """A user with a password is active at once; without one they're invited. `user_id`: one made
+    beforehand (new_id("user")), when an app had to hear of them first (invite_options.py)."""
+    user_id = user_id or new_id("user")
     conn.execute(
         "INSERT INTO users (id, account_id, email, name, password_hash, status, created_at)"
         " VALUES (?, ?, ?, ?, ?, ?, ?)",

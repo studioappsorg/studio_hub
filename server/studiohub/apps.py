@@ -146,6 +146,9 @@ class Manifest(BaseModel):
     """Public pages the business may put on a host name of its own (README "App addresses")."""
     search: bool = False
     attention: bool = False
+    invite_options: bool = False
+    """The app asks for more in the Add someone box (Inbox: the mailbox address): it answers
+    `GET /_studio/accounts/{a}/invite-options` and `POST …/invite-options/check` (invite_options.py)."""
     customer_paths: Annotated[list[str], Field(default_factory=list, max_length=50)]
     """Paths under the app for the business's customers (members, people booking), not staff."""
 
@@ -306,6 +309,7 @@ def public_app(row: sqlite3.Row) -> dict[str, Any]:
         "icon": manifest.icon,
         "roles": [r.model_dump() for r in manifest.roles],
         "default_role": manifest.default_role,
+        "invite_options": manifest.invite_options,
         "contract": manifest.contract,
         "declares": {
             "uses_settings": manifest.uses_settings,

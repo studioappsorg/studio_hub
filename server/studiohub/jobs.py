@@ -128,7 +128,7 @@ def user_document(conn: sqlite3.Connection, user_id: str, app_id: str) -> dict[s
     ).fetchone()
     if row is None or row["status"] != "active":
         return None
-    return {
+    doc = {
         "id": row["id"],
         "userName": row["email"],
         "name": {"formatted": row["name"]},
@@ -136,6 +136,12 @@ def user_document(conn: sqlite3.Connection, user_id: str, app_id: str) -> dict[s
         "active": True,
         "role": row["role"],
     }
+    from .invite_options import of as options_of
+
+    options = options_of(conn, user_id, app_id)
+    if options:
+        doc["urn:studioapps:options"] = options  # chosen in the Add someone box (invite_options.py)
+    return doc
 
 
 def account_users(conn: sqlite3.Connection, account_id: str, app_id: str) -> list[dict[str, Any]]:

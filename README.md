@@ -182,6 +182,25 @@ them itself, without anyone visiting People. With its credential:
 Both show in the account's history as the app, for the person who asked ("Bookings, for Ada"), and
 the app hears about the change as usual (`/_studio/accounts/{account}/users/{id}`).
 
+## Apps asking for more when someone's invited
+
+An app can ask for more in the Add someone box: Inbox asks for the person's mailbox address and
+how many domains and addresses of their own they can add. It says so in its manifest with
+`"invite_options": true` and answers, signed as the hub:
+
+- `GET /_studio/accounts/{account}/invite-options?person=&email=` with `{"fields": [...]}`. Each
+  field has `key`, `label`, `type` (`address`, `number` or `text`), and may have `value`, `hint`,
+  `min`, `max`, and for an address `domain` and `domains`. The box sends an address as
+  `local@domain`.
+- `POST /_studio/accounts/{account}/invite-options/check` with `{"user_id", "values"}`:
+  `{"problems": {}}` when it takes them (and holds whatever it must, like the address, for that
+  user id), or `{"problems": {key: why}}`.
+
+The hub asks each app the person is given before saving the invite, with the id the person will
+have. A problem stops the invite (422, `problems` by app and field) and shows beside the field; an
+app that doesn't answer stops it too (503). What the app took is kept with the person and sent with
+them, once they've accepted, as `"urn:studioapps:options"` in the user document.
+
 ## App addresses
 
 A business can put some of an app's public pages on a name of its own: Members' member area on
