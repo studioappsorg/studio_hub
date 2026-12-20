@@ -12,7 +12,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Request
 from pydantic import BeforeValidator, EmailStr, Field
 
-from .. import accounts, apps, audit, imports, jobs, links, messages, teams, twostep
+from .. import accounts, apps, audit, imports, invite_options, jobs, links, messages, teams, twostep
 from ..config import Settings
 from ..db import transaction
 from ..deps import Admin, Db
@@ -40,6 +40,8 @@ class Invite(Strict):
     grants: Annotated[list[GrantIn], Field(default_factory=list, max_length=50)]
     teams: Annotated[list[Annotated[str, Field(max_length=40)]], Field(default_factory=list, max_length=50)]
     """Teams to put them in (F8): they get each team's apps."""
+    app_options: Annotated[dict[str, dict[str, Any]], Field(default_factory=dict, max_length=20)]
+    """{app slug: {field key: value}}: what the box asked for an app that declares invite_options."""
 
 
 class UserPatch(Strict):
@@ -143,6 +145,69 @@ def list_users(conn: Db, admin: Admin) -> dict[str, Any]:
     return {"data": [_user_body(conn, r) for r in rows]}
 
 
+def _check_app_options(
+    request: Request, conn: sqlite3.Connection, admin: Any, body: Invite, user_id: str
+) -> dict[str, dict[str, Any]]:
+    """{app id: values} each app accepted. A problem: 422 with {"problems": {slug: {key: why}}}."""
+    granted = {g.app for g in body.grants}
+    accepted: dict[str, dict[str, Any]] = {}
+    problems: dict[str, dict[str, str]] = {}
+    account = conn.execute("SELECT username FROM accounts WHERE id = ?", (admin.account_id,)).fetchone()
+    for slug, values in body.app_options.items():
+        if slug not in granted or not values:
+            continue
+        app = _app(conn, admin.account_id, slug)
+        if not invite_options.offered(app):
+            continue
+        try:
+            found = invite_options.check(
+                request.app.state.settings,
+                conn,
+                _transport(request),
+                app,
+                account["username"],
+                user_id,
+                values,
+            )
+        except invite_options.OptionsUnavailable as exc:
+            raise ProblemError(
+                503, "app-not-answering", f"{app['name']} isn't answering",
+                f"It has to check what you chose for it ({exc}). Try again in a minute.",
+            ) from None  # fmt: skip
+        if found:
+            problems[slug] = found
+        else:
+            accepted[app["id"]] = values
+    if problems:
+        first = next(iter(next(iter(problems.values())).values()))
+        raise ProblemError(422, "app-options", "Check what you chose for the apps", first, problems=problems)
+    return accepted
+
+
+def _transport(request: Request) -> Any:
+    from .. import dashboard
+
+    return getattr(request.app.state, "app_transport", None) or dashboard.quick_http
+
+
+@router.get("/invite-options/{slug}", summary="What else an app asks for when inviting someone")
+def app_invite_options(
+    slug: str, request: Request, conn: Db, admin: Admin, name: str = "", email: str = ""
+) -> dict[str, Any]:
+    """Fields for the Add someone box, for an app that declares invite_options; [] for others."""
+    app = _app(conn, admin.account_id, slug)
+    if not invite_options.offered(app):
+        return {"fields": []}
+    account = conn.execute("SELECT username FROM accounts WHERE id = ?", (admin.account_id,)).fetchone()
+    try:
+        found = invite_options.fields(
+            request.app.state.settings, conn, _transport(request), app, account["username"], name, email
+        )
+    except invite_options.OptionsUnavailable as exc:
+        return {"fields": [], "problem": f"{app['name']} isn't answering ({exc}). Try again in a minute."}
+    return {"fields": found}
+
+
 @router.post("", status_code=201, summary="Invite someone")
 def invite(body: Invite, request: Request, conn: Db, admin: Admin) -> dict[str, Any]:
     """Creates the user as invited and emails them a link to choose a password."""
@@ -157,9 +222,17 @@ def invite(body: Invite, request: Request, conn: Db, admin: Admin) -> dict[str, 
             raise ProblemError(
                 409, "email-taken", "That person is already here", f"{email} is already a user."
             )
+    # Apps that ask for more (Inbox: the mailbox address) check it first, so nobody's invited to
+    # an address that can't be theirs.
+    user_id = new_id("user")
+    accepted = _check_app_options(request, conn, admin, body, user_id)
+    with transaction(conn):
         user_id = accounts.create_user(
-            conn, account_id=admin.account_id, email=email, name=body.name, role=body.role, password=None
-        )
+            conn, account_id=admin.account_id, email=email, name=body.name, role=body.role, password=None,
+            user_id=user_id,
+        )  # fmt: skip
+        for app_id, values in accepted.items():
+            invite_options.keep(conn, user_id, app_id, values)
         for grant in body.grants:
             try:
                 apps.set_grant(conn, user_id, _app(conn, admin.account_id, grant.app), grant.role)

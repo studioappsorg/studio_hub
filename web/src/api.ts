@@ -21,6 +21,8 @@ export class ApiError extends Error {
   readonly errors: FieldError[];
   /** Everything that stops an automation saving, in words for the owner. */
   readonly problems: string[];
+  /** {app slug: {field key: why}} when an app turned down what was chosen for it (invite options). */
+  readonly appProblems: Record<string, Record<string, string>>;
 
   constructor(status: number, body: Record<string, unknown> | null) {
     super(String(body?.title ?? `Request failed (${status})`));
@@ -29,6 +31,11 @@ export class ApiError extends Error {
     this.detail = typeof body?.detail === 'string' ? body.detail : undefined;
     this.errors = Array.isArray(body?.errors) ? (body.errors as FieldError[]) : [];
     this.problems = Array.isArray(body?.problems) ? (body.problems as unknown[]).map(String) : [];
+    const byApp = body?.problems;
+    this.appProblems =
+      byApp && typeof byApp === 'object' && !Array.isArray(byApp)
+        ? (byApp as Record<string, Record<string, string>>)
+        : {};
   }
 
   /** One line suitable for showing to a person. */
@@ -213,6 +220,8 @@ export interface App {
   icon: string | null;
   roles: AppRole[];
   default_role: string;
+  /** It asks for more in the Add someone box (Inbox: the mailbox address). */
+  invite_options?: boolean;
   sync?: { waiting: number; failed: number; last_error: string | null; last_heard_at: string | null };
 }
 
@@ -458,4 +467,18 @@ export interface TryResult {
     error: string | null;
   }>;
   problems: string[];
+}
+
+/** Something an app asks for when someone's invited (GET /users/invite-options/{slug}). */
+export interface InviteField {
+  key: string;
+  label: string;
+  type: 'address' | 'number' | 'text';
+  value?: string | number;
+  hint?: string;
+  /** address: the domain chosen at first, and the ones to choose from. */
+  domain?: string;
+  domains?: string[];
+  min?: number;
+  max?: number;
 }
