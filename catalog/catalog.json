@@ -141,8 +141,8 @@
     "slug": "_hub",
     "kind": "hub",
     "name": "StudioHub",
-    "version": "0.22.0",
-    "image": "ghcr.io/studioappsorg/studiohub@sha256:611cb7c931d4c69e7e66c9c06b767d4208c83d60e1c73db523f85f2c6eaf927c",
-    "notes": "Off-site copies of backups are encrypted: keep your recovery key (Backups > Off-site copy)."
+    "version": "0.24.0",
+    "image": "ghcr.io/studioappsorg/studiohub@sha256:77397c95ee56b70668cc37243ab32f98fe9c1f34c6c63ac17696cf616d7944a1",
+    "notes": "Add someone asks Inbox for the person's mailbox address and limits. System emails (invites, password resets) are in your business's look from Business > Branding."
   }
 ]
