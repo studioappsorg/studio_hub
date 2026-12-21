@@ -94,8 +94,8 @@
     "slug": "inbox",
     "name": "Inbox",
     "description": "Mailboxes, calendars and files for your team: a firstname@ address for each person, on their phone too, with sending through your provider.",
-    "version": "0.31.0",
-    "image": "ghcr.io/studioappsorg/inbox@sha256:53cc2169a86410dcfc8d147dc6743a6d4b7c2ed34f43e88c5791e556330ee873",
+    "version": "0.32.0",
+    "image": "ghcr.io/studioappsorg/inbox@sha256:a16c9c9f3406f4ba0bb79a9a03321614c526a1e6498e0e3e0a9a2913bafda788",
     "port": 8080,
     "env": {
       "INBOX_BASE_URL": "{public_url}/{slug}"
@@ -124,6 +124,18 @@
       "autodiscover"
     ],
     "min_hub": "0.9.10"
+  },
+  {
+    "slug": "passwords",
+    "name": "Passwords",
+    "description": "A password manager for your team: Bitwarden's apps fill in passwords on websites and phones, from your own server. Signed in with StudioHub; only each person can read their vault.",
+    "version": "0.1.0",
+    "image": "ghcr.io/studioappsorg/passwords@sha256:6a793548c2bc9472c00c93924fd9b84066b53f8178933922caa34b7520126292",
+    "port": 8080,
+    "env": {
+      "PASSWORDS_BASE_URL": "{public_url}/{slug}"
+    },
+    "min_hub": "0.18.0"
   },
   {
     "slug": "demo",
