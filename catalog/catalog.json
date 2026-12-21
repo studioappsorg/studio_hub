@@ -125,16 +125,6 @@
     ],
     "min_hub": "0.9.10"
   },
-  {
-    "slug": "passwords",
-    "name": "Passwords",
-    "description": "A password manager for your team: Bitwarden's apps fill in passwords on websites and phones, from your own server. Signed in with StudioHub; only each person can read their vault.",
-    "version": "0.1.1",
-    "image": "ghcr.io/studioappsorg/passwords@sha256:8075e7778a479be7db9b43c7052d7eb092c6450c7852ff97c5b6264556f30791",
-    "port": 8080,
-    "env": {
-      "PASSWORDS_BASE_URL": "{public_url}/{slug}"
-    },
     "min_hub": "0.18.0"
   },
   {
