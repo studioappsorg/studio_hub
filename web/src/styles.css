@@ -369,3 +369,7 @@ details.advanced .btn { margin-top: 6px; }
 .qr { width: 180px; height: 180px; margin: 4px 0; background: #fff; padding: 6px; border-radius: 6px; }
 .qr svg { width: 100%; height: 100%; }
 .recovery-codes { columns: 2; padding-left: 24px; margin: 0; font-size: 1rem; }
+
+/* The authenticator key: picked whole with one click, and copied whole, so none of it is left behind. */
+.setup-key { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; }
+.setup-key__value { user-select: all; -webkit-user-select: all; letter-spacing: .02em; }
