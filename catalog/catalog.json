@@ -125,8 +125,6 @@
     ],
     "min_hub": "0.9.10"
   },
-    "min_hub": "0.18.0"
-  },
   {
     "slug": "demo",
     "name": "Demo",
