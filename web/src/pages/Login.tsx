@@ -179,8 +179,24 @@ export function AuthenticatorOffer({ offer }: { offer: { secret: string; grouped
       <p class="small">Scan this with an authenticator app (Google Authenticator, 1Password, Authy or similar):</p>
       {/* The QR code is an SVG made on the server from the secret; nothing else is in it. */}
       <div class="qr" dangerouslySetInnerHTML={{ __html: offer.qr_svg }} />
-      <p class="small">Can't scan? Type this key in: <code>{offer.grouped}</code></p>
+      <p class="small">Can't scan? Copy this key into the app, or type it in:</p>
+      <SetupKey shown={offer.grouped} secret={offer.secret} />
     </>
+  );
+}
+
+/** The authenticator key, selected whole with one click, and a Copy button that
+ * copies all of it without spaces. Copying only part of it (a double-click picks one group of
+ * four) gives a key that apps such as Google Authenticator reject as too short. */
+function SetupKey({ shown, secret }: { shown: string; secret: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <span class="copy setup-key">
+      <code class="setup-key__value" onCopy={(e) => { e.preventDefault(); e.clipboardData?.setData('text/plain', secret); }}>{shown}</code>
+      <button type="button" class="copy__button" onClick={() => {
+        void navigator.clipboard?.writeText(secret).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); });
+      }}>{copied ? 'Copied' : 'Copy'}</button>
+    </span>
   );
 }
 
