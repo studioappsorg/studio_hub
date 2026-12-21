@@ -36,7 +36,7 @@
     "slug": "bookings",
     "name": "Bookings",
     "description": "Appointment booking: booking pages customers use without an account, your team's hours and calendars, reminders, and no double bookings; and group classes with places, sessions, rooms and a weekly timetable customers book from. (Formerly Timekeeper.)",
-    "version": "0.32.0",
+    "version": "0.33.0",
     "min_hub": "0.18.0",
     "image": "ghcr.io/studioappsorg/bookings@sha256:db287457e7166fadacc336895f381170124cb6ac35a1b3ecacbed6bd75db0028",
     "port": 8080,
@@ -94,8 +94,8 @@
     "slug": "inbox",
     "name": "Inbox",
     "description": "Mailboxes, calendars and files for your team: a firstname@ address for each person, on their phone too, with sending through your provider.",
-    "version": "0.32.0",
-    "image": "ghcr.io/studioappsorg/inbox@sha256:a16c9c9f3406f4ba0bb79a9a03321614c526a1e6498e0e3e0a9a2913bafda788",
+    "version": "0.33.0",
+    "image": "ghcr.io/studioappsorg/inbox@sha256:a7b7d03f917613af055fe5f8ab56251a93c88320f5bd808e28f8169ac3e135aa",
     "port": 8080,
     "env": {
       "INBOX_BASE_URL": "{public_url}/{slug}"
