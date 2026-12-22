@@ -11,7 +11,7 @@ from datetime import timedelta
 
 from fastapi import APIRouter, FastAPI
 
-from . import __version__, errors, web
+from . import __version__, emailbrand, errors, web
 from .accounts import LoginThrottle
 from .api import (
     account,
@@ -98,6 +98,7 @@ def create_app(
         redoc_url=None,
     )
     app.state.settings = settings
+    emailbrand.configure(settings.data_dir)
     app.state.login_throttle = LoginThrottle()
     app.state.reset_throttle = LoginThrottle(limit=5, window=timedelta(hours=1))
     app.state.signup_throttle = LoginThrottle(limit=5, window=timedelta(hours=1))

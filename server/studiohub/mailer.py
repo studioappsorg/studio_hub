@@ -13,7 +13,7 @@ import ssl
 from dataclasses import dataclass
 from email.message import EmailMessage
 from email.utils import make_msgid
-from typing import Protocol
+from typing import Any, Protocol
 
 from .config import Settings
 from .db import now
@@ -30,6 +30,8 @@ class Email:
     button: str = "Open"
     """The label for a line that's just a link, shown as a button in the HTML."""
     """The same words in the business's look (emailbrand.py)."""
+    pictures: tuple[Any, ...] = ()
+    """The logos the HTML shows as cid:… (emailbrand.Picture), carried in the email."""
 
 
 class Mailer(Protocol):
@@ -45,6 +47,13 @@ def _message(settings: Settings, email: Email) -> EmailMessage:
     message.set_content(email.text)
     if email.html:
         message.add_alternative(email.html, subtype="html")
+        page = message.get_body(preferencelist=("html",))
+        for picture in email.pictures:
+            main, _, sub = picture.content_type.partition("/")
+            if page is not None:
+                page.add_related(
+                    picture.content, maintype=main, subtype=sub, cid=f"<{picture.cid}>", disposition="inline"
+                )
     return message
 
 
