@@ -97,6 +97,13 @@ class MailFile(Strict):
     """Base64."""
 
 
+class MailPicture(Strict):
+    cid: Annotated[str, Field(min_length=1, max_length=100, pattern=r"^[A-Za-z0-9._@-]+$")]
+    content_type: Annotated[str, Field(max_length=100, pattern=r"^image/[a-z0-9.+-]+$")] = "image/png"
+    content: Annotated[str, Field(max_length=3_000_000)]
+    """Base64."""
+
+
 class Mail(Strict):
     """A `studioapps.mail.Message`."""
 
@@ -111,6 +118,10 @@ class Mail(Strict):
     template: Annotated[str, Field(max_length=100)] = ""
     data: dict[str, Any] = Field(default_factory=dict)
     attachments: Annotated[list[MailFile], Field(max_length=10)] = Field(default_factory=list)
+    inline: Annotated[list[MailPicture], Field(max_length=4)] = Field(default_factory=list)
+    """Pictures the HTML shows as cid:… (a logo), carried in the email."""
+    designed: bool = False
+    """The HTML is a whole email in the business's look already: sent as it is."""
 
 
 @router.post("/accounts/{account}/mail", status_code=202, summary="Send an email for the account")

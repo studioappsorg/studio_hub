@@ -457,6 +457,33 @@ def test_without_campaign_it_goes_plain_with_the_accounts_sending(
     assert vias == ["account", "server"]
 
 
+def test_a_designed_email_goes_as_it_is_with_its_pictures(
+    client: TestClient, settings: Settings, fakes: Apps
+) -> None:
+    """An app's own email design (Inbox's Email designs) isn't wrapped in the hub's layout or
+    Campaign's, and the logo it carries stays in the email."""
+    import base64
+
+    creds = _setup(settings)
+    owner = {"X-CSRF-Token": client.get("/_hub/session").json()["csrf_token"]}
+    client.put("/_hub/account/settings/sending", json=SMTP, headers=owner)
+    smtp = Captured()
+    page = '<!doctype html><html><body><img src="cid:logo.1@inbox"><p>Hi</p></body></html>'
+    picture = {
+        "cid": "logo.1@inbox",
+        "content_type": "image/png",
+        "content": base64.b64encode(b"PNG").decode(),
+    }
+    queued = _mail(client, creds["ledger"], html=page, inline=[picture], designed=True)
+    assert queued.status_code == 202, queued.text
+    run(settings, fakes, sender_factory=smtp.factory)
+    [sent] = smtp.sent
+    assert sent.html == page and sent.designed and sent.inline[0].content == b"PNG"
+    assert not [c for c in fakes.mail.take() if "/actions/" in c[1]]  # not through Campaign
+    bad = dict(picture, content_type="text/html")
+    assert _mail(client, creds["ledger"], html=page, inline=[bad], designed=True).status_code == 422
+
+
 def test_failed_email_shows_in_needs_attention_and_can_be_retried(
     client: TestClient, settings: Settings, fakes: Apps
 ) -> None:
