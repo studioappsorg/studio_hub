@@ -94,8 +94,8 @@
     "slug": "inbox",
     "name": "Inbox",
     "description": "Mailboxes, calendars and files for your team: a firstname@ address for each person, on their phone too, with sending through your provider.",
-    "version": "0.40.0",
-    "image": "ghcr.io/studioappsorg/inbox@sha256:7886d81a98b0259f93819a1781d81527cf5453e3996cd857bde57599de7f6a49",
+    "version": "0.41.0",
+    "image": "ghcr.io/studioappsorg/inbox@sha256:ca6b525466e5b94ba5be124c700981990b0357d3eef46ddfeb15b488834195e9",
     "port": 8080,
     "env": {
       "INBOX_BASE_URL": "{public_url}/{slug}"
@@ -141,8 +141,8 @@
     "slug": "_hub",
     "kind": "hub",
     "name": "StudioHub",
-    "version": "0.24.0",
-    "image": "ghcr.io/studioappsorg/studiohub@sha256:77397c95ee56b70668cc37243ab32f98fe9c1f34c6c63ac17696cf616d7944a1",
-    "notes": "Add someone asks Inbox for the person's mailbox address and limits. System emails (invites, password resets) are in your business's look from Business > Branding."
+    "version": "0.26.0",
+    "image": "ghcr.io/studioappsorg/studiohub@sha256:f837d84450cab00c1e596f0a5c9b1447d48a1031ad9479d9b99379516cdcca1e",
+    "notes": "Apps' own email designs (Inbox's) go out as they are, with their logo inside the email. The authenticator setup key copies whole."
   }
 ]
