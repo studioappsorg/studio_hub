@@ -138,7 +138,8 @@ def send_one(
     message = addressed(message, sending, profile)
 
     campaign = notifications_app(conn, row["account_id"])
-    if campaign is not None and row["app_id"] != campaign["id"]:
+    # A designed email (with its pictures) is sent as it is: Campaign would put it in its own layout.
+    if campaign is not None and row["app_id"] != campaign["id"] and not message.designed:
         from_app = conn.execute("SELECT slug, name FROM apps WHERE id = ?", (row["app_id"],)).fetchone()
         call(
             campaign,
@@ -148,10 +149,12 @@ def send_one(
             headers={"Idempotency-Key": row["id"]},
         )
         return "notifications"
-    # No Campaign to brand it: the hub puts it in the business's look, as with its own email.
-    message.html = emailbrand.page(
-        emailbrand.look(conn, row["account_id"], account["display_name"]), message.text, message.html
-    )
+    # No Campaign to brand it: the hub puts it in the business's look, as with its own email,
+    # unless the app made the whole email in that look already (Inbox's Email designs).
+    if not message.designed:
+        message.html = emailbrand.page(
+            emailbrand.look(conn, row["account_id"], account["display_name"]), message.text, message.html
+        )
     if sending.ready:
         factory(sending, settings).send(message)
         return "account"
