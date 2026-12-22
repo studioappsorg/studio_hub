@@ -1,4 +1,4 @@
-# Transparent mode: each app at its own address, without the bar
+# Transparent mode: each app at its own address, without the bar, with Unified Sign-in
 
 Status: design, 22 Dec 2026. Nothing built yet.
 
@@ -26,6 +26,8 @@ It's one setting for the install: **StudioHub > Settings > Apps > How people rea
   one domain. (The hosted code that exists stays switched off and isn't offered with this.)
 - **Every app under the same domain** as StudioHub: StudioHub at `studio.acme.com`, the apps at
   `<name>.acme.com`. That lets one sign-in cookie cover them all (§4).
+- **Unified Sign-in:** people sign in at the address of the app they went to, and that one
+  sign-in opens every app they have (§4).
 - **The default names** are the app's slug: `inbox.`, `bookings.`, `pages.`, `campaign.`,
   `ledger.`, `forms.`, `contact.`, `members.`, `groups.`. An Owner can change any of them.
   `mail.`, `autoconfig.` and `autodiscover.` are kept for Inbox's mail server and can't be used.
@@ -59,7 +61,8 @@ inbox.acme.com {
 }
 ```
 
-`gateway.check` takes the app from `X-Studio-App` when Caddy sets it (Caddy strips any from the
+Without a session, a page load gets the app's own sign-in page (§4) rather than a redirect to
+StudioHub. `gateway.check` takes the app from `X-Studio-App` when Caddy sets it (Caddy strips any from the
 browser), and from the first part of the path otherwise, as now. Public paths, app API keys,
 customers' sign-in and `/_studio/` (always 404 from a browser) work the same.
 
@@ -69,28 +72,57 @@ customers' sign-in and `/_studio/` (always 404 from a browser) work the same.
 **The old addresses** (`studio.acme.com/inbox/…`) redirect to the new ones, keeping the rest of
 the address, so bookmarks and links in old emails still work.
 
-## 4. Signing in
+## 4. Unified Sign-in
 
-StudioHub's session cookie is host-only today (`api/auth.py`): `studio.acme.com` alone gets it.
-In transparent mode it's set for the whole domain (`Domain=acme.com`), so the browser sends it to
-every app's name and the sign-in check sees it. It stays `HttpOnly`, `Secure` and `SameSite=Lax`.
+One sign-in for every app, shown at the address the person went to. Going to `inbox.acme.com`
+signs you in **at `inbox.acme.com`**: the page, its address and its look are Inbox's. But it's
+StudioHub's sign-in underneath, so once you're in, every app you have access to is open too:
+`pages.acme.com`, `bookings.acme.com` and the rest don't ask again. The same from any app.
 
-- **Signing in:** going to `inbox.acme.com` without a session redirects to
-  `studio.acme.com/sign-in?next=https://inbox.acme.com/…`. StudioHub's sign-in page (with
-  two-step and passkeys) is shown in a plain look without the bar, and goes back to `next`.
-  `next` must be one of this install's app names, so the page can't be used to send people
-  elsewhere.
-- **Passkeys** stay registered to `studio.acme.com`, where sign-in happens, so nothing about them
-  changes.
-- **Signing out** anywhere ends the session everywhere: there's one cookie.
+**What people see**
+
+- `inbox.acme.com` without a session shows **Sign in to Inbox** at `inbox.acme.com/sign-in`, in
+  the business's look (logo and accent from Business > Branding), with the app's name and icon.
+  It has everything StudioHub's sign-in has: password, **Forgotten your password?**, two-step,
+  passkeys and recovery codes, and the first-time set-up of two-step when the business requires it.
+- After signing in they're back where they were going (`inbox.acme.com/mail/…`).
+- Signed in but without access to this app: **You don't have Inbox**, with the apps they do have
+  and who to ask (the Owners). No StudioHub screens.
+- **Sign out** in any app signs out of all of them, and lands on that app's sign-in page.
+- Invitation and password-reset links from StudioHub open on the address of the app the person
+  was invited to (`inbox.acme.com/welcome#…`), or StudioHub's own address when it's for several.
+
+**How it works**
+
+- **The page is the hub's, served on the app's host.** Each app name's site block sends
+  `/sign-in`, `/welcome`, `/reset-password` and `/_hub/signin/*` (the page's script, styles and
+  API) to StudioHub, outside the sign-in check; everything else goes through the check to the
+  app (§3). The hub knows which app's name it's on from `X-Studio-App`, for the title, icon and
+  "You don't have Inbox". Apps never handle passwords.
+- **The page is a small sign-in bundle of its own** (`web/src/signin/`), built from the hub's
+  sign-in screens without the dashboard, so it loads fast on every app's host.
+- **One cookie for the domain.** The session cookie is set for the whole domain
+  (`Domain=acme.com`), so every app's name sends it and the sign-in check sees it. It stays
+  `HttpOnly`, `Secure` and `SameSite=Lax`. (Today it's host-only, `api/auth.py`.)
+- **Going back is checked:** the page only returns to addresses on this install's app names, so it
+  can't be used to send people elsewhere.
+- **Passkeys work on every app's name.** They're registered to the domain itself (`rp_id`
+  `acme.com`), not to `studio.acme.com`, so one passkey signs in on `inbox.acme.com`,
+  `pages.acme.com` and StudioHub alike. Passkeys made before the switch are tied to
+  `studio.acme.com` and keep working there only; Your account says so and offers to add a new
+  one. The authenticator app and recovery codes aren't tied to an address and carry on.
 - **Switching modes** ends everyone's sessions once, so no host-only cookie is left beside the
-  domain-wide one. People sign in again.
+  domain-wide one.
 
 **One thing to know (§9):** a cookie for `acme.com` goes to *every* host under it, including ones
-StudioHub doesn't run, such as a website on `www.acme.com` hosted somewhere else. That host would
-receive the sign-in cookie. The cookie can't be read by scripts there (`HttpOnly`), but that
-server's owner could see it in its logs. StudioHub warns when the domain has other names pointing
-elsewhere.
+StudioHub doesn't run, such as a website on `www.acme.com` hosted somewhere else. Scripts there
+can't read it (`HttpOnly`), but that server's owner could see it in its logs. StudioHub warns when
+the domain has other names pointing elsewhere.
+
+**Pages and other apps with public pages.** Unified Sign-in is for the people who *work in* the
+app: `pages.acme.com` is where the site is edited. The sites Pages publishes, Members' member
+areas and anything else on a business's App addresses keep their own sign-in for customers (or
+none), unchanged.
 
 ## 5. Each app: running at the root of its own address
 
@@ -120,7 +152,7 @@ The bar does five things. In transparent mode:
 | App switcher | A small menu in each app's own toolbar listing the apps this person can use, with their addresses (`STUDIO_APP_URLS`, filtered by the sign-in check's answer) |
 | Search everywhere (Ctrl/Cmd + K) | Kept: `search.js` still loads and opens over the page; there's just no button for it |
 | Appearance | In the account menu below |
-| Your account (password, two-step, passkeys) | In the account menu below |
+| Your account (password, two-step, passkeys) | In the account menu below; opens in a box on the app's own address |
 | Sign out | In the account menu below |
 
 **`bar.js` stays loaded** in every app, but in transparent mode it draws nothing: it still applies
@@ -152,7 +184,9 @@ The DNS records can stay.
   see (its own records, and the ones the Owner adds) and warns about any that point elsewhere.
   Where a business has a website elsewhere under the same domain, the safer set-up is apps under a
   name of their own, `*.apps.acme.com`. Settled before building: see §11.
-- **Open redirect** on sign-in: `next` limited to this install's app names (§4).
+- **Open redirect** on sign-in: the return address is limited to this install's app names (§4).
+- **Look-alike sign-in pages:** the page is only ever served on this install's own names, from the
+  hub, so an app can't put up a sign-in page of its own or see a password.
 - **CSRF:** unchanged. Apps take the token from `X-Studio-Csrf` per request, and `SameSite=Lax`
   still stops other sites' forms.
 - **Frames:** apps allow framing by `'self'` behind StudioHub (for the bar's boxes). In
@@ -162,8 +196,8 @@ The DNS records can stay.
 
 | # | What | Where |
 | --- | --- | --- |
-| T1 | The setting, the app names, DNS checks and certificates; site blocks with `X-Studio-App`; the gateway check by host; redirects from the old addresses | StudioHub |
-| T2 | Domain-wide cookie, sign-in page without the bar, `next` checks, sessions ended on switching | StudioHub |
+| T1 | The setting, the app names, DNS checks and certificates; site blocks with `X-Studio-App` and the sign-in paths; the gateway check by host; redirects from the old addresses | StudioHub |
+| T2 | Unified Sign-in: the sign-in bundle served on each app's host, in the business's look with the app's name; domain-wide cookie; passkeys for the domain; "You don't have …"; return-address checks; sessions ended on switching | StudioHub |
 | T3 | Runner env per mode (base path, public URL, `STUDIO_APP_URLS`) and re-creating containers on switch | StudioHub |
 | T4 | `bar.js` transparent mode and its API; `<HubMenu />` and `appUrl()` in `@studioapps/ui` | StudioHub, studioapps-common |
 | T5 | Inbox: runs at the root, `<HubMenu />`, cross-app links, checked end to end on a test server | Inbox |
