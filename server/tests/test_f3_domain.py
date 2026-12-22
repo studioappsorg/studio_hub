@@ -17,7 +17,17 @@ from studiohub.app import create_app
 from studiohub.config import Settings
 from studiohub.db import connect, migrate, transaction
 from tests.conftest import OWNER, CaptureMailer, sign_in
-from tests.test_runner import BROKEN, V1, V2, app_row, job, made, make_runner, queue, server  # noqa: F401  (fixtures)
+from tests.test_runner import (  # noqa: F401  (fixtures)
+    BROKEN,
+    V1,
+    V2,
+    app_row,
+    job,
+    made,
+    make_runner,
+    queue,
+    server,
+)
 
 IP = "203.0.113.10"
 OLD, NEW = "studio.acme.test", "studio.acme2.test"

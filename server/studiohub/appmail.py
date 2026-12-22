@@ -21,7 +21,7 @@ from datetime import UTC, datetime, timedelta
 from email.utils import parseaddr
 from typing import Any
 
-from studioapps.mail import MailError, Message, Sender, SmtpSender, smtp_sender
+from studioapps.mail import Inline, MailError, Message, Sender, SmtpSender, smtp_sender
 from studioapps.mail.queue import RETRY_AFTER
 from studioapps.settings import Profile, Sending
 
@@ -131,6 +131,7 @@ def send_one(
     server_sender: Sender | None = None,
 ) -> str:
     """Send one logged message by the first way that applies. Returns the way it went."""
+    emailbrand.configure(settings.data_dir)
     account = conn.execute("SELECT * FROM accounts WHERE id = ?", (row["account_id"],)).fetchone()
     message = Message.from_json(json.loads(row["message"]))
     sending: Sending = business.section(conn, row["account_id"], "sending")
@@ -152,9 +153,11 @@ def send_one(
     # No Campaign to brand it: the hub puts it in the business's look, as with its own email,
     # unless the app made the whole email in that look already (Inbox's Email designs).
     if not message.designed:
-        message.html = emailbrand.page(
-            emailbrand.look(conn, row["account_id"], account["display_name"]), message.text, message.html
+        shown, pictures = emailbrand.carried(
+            emailbrand.look(conn, row["account_id"], account["display_name"])
         )
+        message.html = emailbrand.page(shown, message.text, message.html)
+        message.inline = [*message.inline, *(Inline(p.cid, p.content, p.content_type) for p in pictures)]
     if sending.ready:
         factory(sending, settings).send(message)
         return "account"
@@ -172,7 +175,8 @@ def send_one(
     text = message.text
     if message.reply_to:
         text += f"\n\n--\nReply to {message.reply_to}"
-    email = Email(to=message.to, subject=message.subject, text=text, html=message.html)
+    pictures = tuple(emailbrand.Picture(p.cid, p.content, p.content_type) for p in message.inline)
+    email = Email(to=message.to, subject=message.subject, text=text, html=message.html, pictures=pictures)
     deliver = getattr(server_mailer, "deliver", None)  # SafeMailer reports failures as text
     problem = None
     try:

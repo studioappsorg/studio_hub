@@ -1,11 +1,13 @@
 [project]
 name = "studiohub"
-version = "0.26.0"
+version = "0.27.0"
 description = "Sign-in, users and app management for Studio Apps"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"
 dependencies = [
+  # Draws an SVG logo as a PNG for emails: mail apps don't show SVG.
+  "resvg-py>=0.5",
   "fastapi>=0.115",
   # FastAPI 0.165's built-in telemetry calls get_logger() the pre-1.46 way; 1.46.0 changed it
   # (5 Dec 2026) and every request fails. Lift once FastAPI catches up.
