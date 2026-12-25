@@ -25,8 +25,8 @@
     "slug": "pages",
     "name": "Pages",
     "description": "Websites built from templates and sections: a blog, downloads, forms from Forms and newsletter signups from Campaign.",
-    "version": "0.46.0",
-    "image": "ghcr.io/studioappsorg/pages@sha256:5e3db3936924f34f8f6a4f9b9e40e7fe9ec855a4a43e064f8e9119aaa9b5e0f2",
+    "version": "0.47.0",
+    "image": "ghcr.io/studioappsorg/pages@sha256:07b7139a56b1d1d7f29effc74c5fb57981cc347e5b586e6c88a3fe727b9db144",
     "port": 8080,
     "env": {
       "PAGES_BASE_URL": "{public_url}/{slug}"
@@ -124,6 +124,18 @@
       "autodiscover"
     ],
     "min_hub": "0.9.10"
+  },
+  {
+    "slug": "shop",
+    "name": "Shop",
+    "description": "Sell reports, downloads and goods: product pages, birth details and other questions, a cart, Stripe and PayPal, and orders. It can wear your Pages website's design.",
+    "version": "0.1.0",
+    "min_hub": "0.13.0",
+    "image": "ghcr.io/studioappsorg/shop@sha256:914fa8f82749e0c26584fc489c9a1a672d0385ecddcad66e754fd9def0e7600b",
+    "port": 8080,
+    "env": {
+      "SHOP_BASE_URL": "{public_url}/{slug}"
+    }
   },
   {
     "slug": "demo",
