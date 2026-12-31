@@ -94,8 +94,8 @@
     "slug": "inbox",
     "name": "Inbox",
     "description": "Mailboxes, calendars and files for your team: a firstname@ address for each person, on their phone too, with sending through your provider.",
-    "version": "0.48.2",
-    "image": "ghcr.io/studioappsorg/inbox@sha256:cb2540e04d3fb92894567d7ad69b8d1b268862c2c6e79f5fad4a5dc4db506b18",
+    "version": "0.48.3",
+    "image": "ghcr.io/studioappsorg/inbox@sha256:4ee69682f48e1e93e0cc2eb7979ed3938e86f5a20fe19e675d001ed2759717af",
     "port": 8080,
     "env": {
       "INBOX_BASE_URL": "{public_url}/{slug}"
